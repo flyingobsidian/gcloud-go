@@ -30,6 +30,9 @@ func (s *emulatorsCmds) runEmuDatastoreStart(cmd *cobra.Command, args []string) 
 	if s.flagEmuDatastoreFirestore && s.flagEmuDatastoreConsistency != "" {
 		return fmt.Errorf("--use-firestore-in-datastore-mode and --consistency are mutually exclusive")
 	}
+	if _, err := s.java.requireJava(datastoreEmulatorTitle, 25); err != nil {
+		return err
+	}
 	argv := []string{"start", "--host=" + hostFrom(s.flagEmuDatastoreHostPort), "--port=" + portFrom(s.flagEmuDatastoreHostPort)}
 	if s.flagEmuDatastoreDataDir != "" {
 		argv = append(argv, "--data_dir="+s.flagEmuDatastoreDataDir)
