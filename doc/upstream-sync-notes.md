@@ -1062,6 +1062,41 @@ gcloud-go follows the GA track (its `firebase` group carries the GA
   (`internal/cli/telco_automation*.go`), so `gcloud telco-automation` is
   an unknown command, as in gcloud-python.
 
+## Breaking Changes 590.0.0–594.0.0 (#2132)
+
+- **`ACCOUNT_NAME` positional takes precedence over `--account`** on
+  `gcloud auth print-access-token`, `print-identity-token`, `login`,
+  `application-default login` and `activate-service-account` (594.0.0) —
+  gcloud-go's `auth print-access-token` already preferred the positional
+  (now covered by `TestAuthPrintAccessTokenPositionalWins`); its usage line
+  and `activate-service-account`'s now say `ACCOUNT_NAME`. gcloud-go's
+  `print-identity-token`, `login` (with `--cred-file`) and
+  `application-default login` take no account positional.
+- **`ACCOUNT_ID` positional of `gcloud billing accounts
+  get-iam-policy|set-iam-policy|add-iam-policy-binding|remove-iam-policy-binding`
+  always required and preferred over `--account`** (594.0.0) — gcloud-go
+  already requires `ACCOUNT_ID` (`cobra.ExactArgs`) and never fell back to
+  `--account`; no change.
+- **`PROJECT_ID` positional of `gcloud compute shared-vpc` commands always
+  required** (594.0.0) — gcloud-go's `compute shared-vpc` commands are
+  not-yet-implemented stubs; the rule applies when they are ported.
+- **`--evaluation-spec` of `gcloud beta app-lifecycle-manager flags
+  create|update` uses `defaultVariant`/`defaultAllocation`/`variantId`/
+  `allocationId`** (593.0.0) — gcloud-go has not ported
+  `app-lifecycle-manager flags`.
+- **Datastore and Firestore emulators require Java 25** (592.0.0) —
+  `gcloud emulators datastore start` now checks for a Java 25+ JRE on PATH
+  before starting the emulator, with gcloud-python's
+  `java.RequireJavaInstalled` error messages (`internal/cli/emulators_java.go`).
+  `emulators firestore start` is still a stub in gcloud-go.
+- **Docker images drop the system Python and C compiler; `CLOUDSDK_PYTHON`
+  must be unset** (592.0.0) — packaging of Google's Docker images only;
+  gcloud-go is a single static binary and does not use Python.
+- **`gcloud components update` stuck on macOS for 590.0.x** (591.0.0) and
+  **removed `gcloud-man-pages`, `app-engine-grpc` and `cloud-build-local`
+  components** (590.0.0) — gcloud-go has no component manager (only
+  `components repositories`), so nothing to change.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys

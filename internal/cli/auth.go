@@ -502,7 +502,7 @@ Use --all to revoke all accounts.`,
 		RunE: s.runAuthRevoke,
 	}
 	s.authActivateServiceAccountCmd = &cobra.Command{
-		Use:   "activate-service-account [ACCOUNT]",
+		Use:   "activate-service-account [ACCOUNT_NAME]",
 		Short: "Authorize access using a service account key file",
 		Long: `Activate credentials for a service account using a JSON key file.
 
@@ -513,7 +513,7 @@ Example:
 		RunE: s.runAuthActivateServiceAccount,
 	}
 	s.authPrintAccessTokenCmd = &cobra.Command{
-		Use:   "print-access-token [ACCOUNT]",
+		Use:   "print-access-token [ACCOUNT_NAME]",
 		Short: "Print an access token for the specified account",
 		Args:  cobra.MaximumNArgs(1),
 		RunE:  s.runAuthPrintAccessToken,
