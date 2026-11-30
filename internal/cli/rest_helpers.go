@@ -63,6 +63,26 @@ func (c *restClient) debugWriter() io.Writer {
 }
 
 func (c *restClient) do(ctx context.Context, method, path string, query url.Values, body any, out any) error {
+	respBody, err := c.send(ctx, method, path, query, body)
+	if err != nil {
+		return err
+	}
+	if out != nil && len(respBody) > 0 {
+		if err := json.Unmarshal(respBody, out); err != nil {
+			return fmt.Errorf("unmarshaling response: %w", err)
+		}
+	}
+	return nil
+}
+
+// getRaw GETs path and returns the response body as-is (for media
+// downloads such as ?alt=media).
+func (c *restClient) getRaw(ctx context.Context, path string, query url.Values) ([]byte, error) {
+	return c.send(ctx, http.MethodGet, path, query, nil)
+}
+
+// send makes one authenticated call and returns the raw 2xx response body.
+func (c *restClient) send(ctx context.Context, method, path string, query url.Values, body any) ([]byte, error) {
 	// Resolve the billing / quota project up front (--billing-project,
 	// billing/quota_project config, or ADC quota_project_id) and refuse to
 	// make the call without one. Google's APIs charge quota against this
@@ -71,11 +91,11 @@ func (c *restClient) do(ctx context.Context, method, path string, query url.Valu
 	// PERMISSION_DENIED does not.
 	qp := c.userProject()
 	if qp == "" {
-		return errNoBillingProject(endpointHost(c.endpoint))
+		return nil, errNoBillingProject(endpointHost(c.endpoint))
 	}
 	ts, err := c.tokenSource(ctx, "https://www.googleapis.com/auth/cloud-platform")
 	if err != nil {
-		return fmt.Errorf("obtaining credentials: %w", err)
+		return nil, fmt.Errorf("obtaining credentials: %w", err)
 	}
 	client := oauth2.NewClient(ctx, ts)
 	// Log below the oauth2 transport rather than above it, so the printed
@@ -93,13 +113,13 @@ func (c *restClient) do(ctx context.Context, method, path string, query url.Valu
 	if body != nil {
 		data, err := json.Marshal(body)
 		if err != nil {
-			return fmt.Errorf("marshaling body: %w", err)
+			return nil, fmt.Errorf("marshaling body: %w", err)
 		}
 		reqBody = bytes.NewReader(data)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, u, reqBody)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
@@ -110,27 +130,22 @@ func (c *restClient) do(ctx context.Context, method, path string, query url.Valu
 	req.Header.Set("X-Goog-User-Project", qp)
 	resp, err := client.Do(req)
 	if err != nil {
-		return fmt.Errorf("HTTP %s %s: %w", method, u, err)
+		return nil, fmt.Errorf("HTTP %s %s: %w", method, u, err)
 	}
 	defer resp.Body.Close()
 	respBody, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return fmt.Errorf("reading response: %w", err)
+		return nil, fmt.Errorf("reading response: %w", err)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return &restError{
+		return nil, &restError{
 			Method:     method,
 			URL:        u,
 			StatusCode: resp.StatusCode,
 			Body:       strings.TrimSpace(string(respBody)),
 		}
 	}
-	if out != nil && len(respBody) > 0 {
-		if err := json.Unmarshal(respBody, out); err != nil {
-			return fmt.Errorf("unmarshaling response: %w", err)
-		}
-	}
-	return nil
+	return respBody, nil
 }
 
 // logPageProgress reports how far a paginated listing has got, once per page,

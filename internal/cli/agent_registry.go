@@ -166,6 +166,7 @@ func (g *agentRegistryCmds) initAgentRegistry() {
 	g.agentRegistryServicesCmd.AddCommand(g.arSvcCreateCmd, g.arSvcDeleteCmd, g.arSvcDescribeCmd, g.arSvcListCmd, g.arSvcUpdateCmd)
 	g.agentRegistryCmd.AddCommand(g.agentRegistryServicesCmd)
 
+	g.initAgentRegistryGA()
 }
 
 // --- agents impl ---
@@ -854,6 +855,10 @@ type agentRegistryCmds struct {
 	arSvcDescribeCmd           *cobra.Command
 	arSvcListCmd               *cobra.Command
 	arSvcUpdateCmd             *cobra.Command
+
+	// arGA holds the GA skills/publishers/findings/skill-encryption-spec
+	// groups' flag values (agent_registry_ga.go).
+	arGA *arGACmds
 }
 
 // newAgentRegistryCmd returns the "agentRegistry" command group for inv.
