@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	agentidentityalpha "google.golang.org/api/agentidentity/v1alpha"
+	agentidentity "google.golang.org/api/agentidentity/v1"
 )
 
 func TestAgentIdentityAuthorizationsSubcommands(t *testing.T) {
@@ -93,7 +93,7 @@ func TestAIAuthzEndpoint(t *testing.T) {
 }
 
 func TestAIAuthzAddBinding(t *testing.T) {
-	pol := &agentidentityalpha.Policy{Bindings: []*agentidentityalpha.Binding{
+	pol := &agentidentity.Policy{Bindings: []*agentidentity.Binding{
 		{Role: "roles/a", Members: []string{"user:x"}},
 	}}
 	aiAuthzAddBinding(pol, "roles/a", "user:x")
@@ -111,7 +111,7 @@ func TestAIAuthzAddBinding(t *testing.T) {
 }
 
 func TestAIAuthzRemoveBinding(t *testing.T) {
-	pol := &agentidentityalpha.Policy{Bindings: []*agentidentityalpha.Binding{
+	pol := &agentidentity.Policy{Bindings: []*agentidentity.Binding{
 		{Role: "roles/a", Members: []string{"user:x", "user:y"}},
 		{Role: "roles/b", Members: []string{"user:x"}},
 	}}

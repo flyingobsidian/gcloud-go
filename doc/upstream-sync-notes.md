@@ -1115,6 +1115,30 @@ gcloud-go follows the GA track (its `firebase` group carries the GA
   `--runtime` flag** — alpha/beta or hidden surfaces gcloud-go has not
   ported.
 
+## Agent Identity 590.0.0–593.0.0 (#2134)
+
+- **`gcloud agent-identity auth-providers authorizations
+  get-iam-policy|set-iam-policy|add-iam-policy-binding|remove-iam-policy-binding|test-iam-permissions`
+  promoted to GA** (593.0.0) — the GA track calls the agentidentity **v1**
+  API (alpha/beta still use v1alpha). gcloud-go follows GA, so these
+  commands now use the v1 client (`gcp.Clients.AgentIdentityAt`, which
+  replaces `AgentIdentityAlpha`); `--endpoint-mode` is unchanged
+  (`regional_endpoint_compatibility: SUPPORTED`). v1 `getIamPolicy` is a GET.
+- **Cross-App Access (`--xaa-auth-provider-*`) and Connector Reference
+  (`--connector-reference-auth-provider*`) flags on `gcloud agent-identity
+  auth-providers create|update`** (593.0.0) — gcloud-go builds the
+  `AuthProvider` body from `--config-file`, where these map to
+  `authProviderTypeParams.xaaAuthProvider` and
+  `authProviderTypeParams.connectorReferenceAuthProvider`. The vendored
+  `google.golang.org/api` v0.307.0 `agentidentity/v1` client has no such
+  fields, so they are dropped from the request until the module is bumped
+  (v0.317.0 has them, but that bump also removes APIs gcloud-go uses, e.g.
+  the Data Catalog v1 entry groups and Bigtable `RestoreTableRequest.Table`).
+- **`gcloud beta agent-identity auth-providers resolve-authorization`**
+  (590.0.0) — alpha/beta only; not ported.
+- **auth-provider IAM command YAMLs split per track** — GA uses the v1 API,
+  which gcloud-go's auth-provider IAM commands already call.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
