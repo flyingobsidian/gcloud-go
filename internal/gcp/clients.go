@@ -13,7 +13,6 @@ import (
 	accessapproval "google.golang.org/api/accessapproval/v1"
 	accesscontextmanager "google.golang.org/api/accesscontextmanager/v1"
 	agentidentity "google.golang.org/api/agentidentity/v1"
-	agentidentityalpha "google.golang.org/api/agentidentity/v1alpha"
 	agentregistry "google.golang.org/api/agentregistry/v1alpha"
 	aiplatform "google.golang.org/api/aiplatform/v1"
 	aiplatformbeta "google.golang.org/api/aiplatform/v1beta1"
@@ -674,16 +673,14 @@ func (c *Clients) AgentIdentity(ctx context.Context) (*agentidentity.Service, er
 	return newService(ctx, c, agentidentity.NewService)
 }
 
-// AgentIdentityAlpha returns an agentidentity v1alpha client. The
-// v1alpha surface carries the auth-provider authorization IAM methods that
-// v1 does not expose. A non-empty endpoint overrides the global base URL
-// (used for --endpoint-mode=regional).
-func (c *Clients) AgentIdentityAlpha(ctx context.Context, endpoint string) (*agentidentityalpha.Service, error) {
+// AgentIdentityAt returns an agentidentity v1 client. A non-empty endpoint
+// overrides the global base URL (used for --endpoint-mode=regional).
+func (c *Clients) AgentIdentityAt(ctx context.Context, endpoint string) (*agentidentity.Service, error) {
 	var opts []option.ClientOption
 	if endpoint != "" {
 		opts = append(opts, option.WithEndpoint(endpoint))
 	}
-	return newService(ctx, c, agentidentityalpha.NewService, opts...)
+	return newService(ctx, c, agentidentity.NewService, opts...)
 }
 
 // CloudIdentity returns a client for the CloudIdentity API.
