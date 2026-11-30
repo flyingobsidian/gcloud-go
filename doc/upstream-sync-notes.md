@@ -1139,6 +1139,32 @@ gcloud-go follows the GA track (its `firebase` group carries the GA
 - **auth-provider IAM command YAMLs split per track** — GA uses the v1 API,
   which gcloud-go's auth-provider IAM commands already call.
 
+## AlloyDB 590.0.0–594.0.0 (#2136)
+
+gcloud-go's `alloydb instances create|create-secondary|update` take the
+`Instance` body from `--config-file` and call
+`google.golang.org/api/alloydb/v1` (v0.307.0), so the new flags map to body
+fields rather than gcloud-go flags:
+
+- **`--[no-]enable-psc-auto-dns` and `--[no-]enable-psc-auto-connection-policy`**
+  (593.0.0, GA) — set `pscInstanceConfig.pscAutoDnsState`
+  (`PSC_AUTO_DNS_STATE_ENABLED|…_DISABLED`) and
+  `pscInstanceConfig.pscAutoConnectionPolicyState` (`ENABLED|DISABLED`) in
+  the config file; both fields exist in the vendored v1 client.
+- **`--autoscaler-target-connections-count`** (592.0.0, GA) — maps to
+  `autoScalingConfig.policy.connectionsCount.targetCount`. The vendored v1
+  client has no `connectionsCount`, so the field is dropped until
+  `google.golang.org/api` is bumped.
+- **Autoscaler flags promoted to GA** (592.0.0) — `autoScalingConfig` is
+  already settable via `--config-file`; gcloud-go has no track split.
+- **`z4d-highmem-16-standardlssd` machine type** (594.0.0) —
+  `machineConfig.machineType` is a free-form string in the config file.
+- **`--connection-pooling-authproxy-pooler-scaling-type`** (592.0.0) and
+  **`--enable-public-dns`** (590.0.0) — beta-only; `--enable-lakehouse-integration`
+  on `clusters update` is alpha-only.
+- **AlloyDB Auth Proxy v1.17.2 in `gcloud alloydb connect`** (592.0.0) —
+  gcloud-go has not ported `alloydb connect`.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
