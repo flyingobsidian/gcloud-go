@@ -1097,6 +1097,24 @@ gcloud-go follows the GA track (its `firebase` group carries the GA
   components** (590.0.0) — gcloud-go has no component manager (only
   `components repositories`), so nothing to change.
 
+## AI 590.0.0–594.0.0 (#2133)
+
+- **`--system-labels` of `gcloud ai model-garden models deploy` no longer
+  ignored for Model Garden and Hugging Face models** (594.0.0) — gcloud-go
+  has not ported `ai model-garden models deploy` (only `describe` and
+  `list`).
+- **`gcloud beta ai endpoints deploy-model` requests automatic resources
+  for Gemini on GDC connected endpoints** (590.0.0) — beta-only client-side
+  defaulting driven by `--machine-type`/`--accelerator`/replica flags.
+  gcloud-go's `ai endpoints deploy-model` sends the `DeployModelRequest`
+  from `--config-file` as written, so callers choose `automaticResources`
+  or `dedicatedResources` themselves.
+- **Agent runtimes (`--to-revisions`, `--always-latest`,
+  `--clear-dns-peering-configs`, hidden `update-traffic` and `revisions`
+  commands), `ai task-stores`, `endpoints mutate-deployed-model` and the
+  `--runtime` flag** — alpha/beta or hidden surfaces gcloud-go has not
+  ported.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
