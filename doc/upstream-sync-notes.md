@@ -1115,6 +1115,27 @@ gcloud-go follows the GA track (its `firebase` group carries the GA
   `--runtime` flag** — alpha/beta or hidden surfaces gcloud-go has not
   ported.
 
+## Agent Registry 591.0.0–594.0.0 (#2135)
+
+- **`gcloud agent-registry skills` (incl. IAM commands), `skills revisions`,
+  `publishers`, `findings` (591.0.0) and `skill-encryption-spec`,
+  `skills revisions download` (594.0.0) promoted to GA** — ported in
+  `internal/cli/agent_registry_ga.go` against the agentregistry **v1** API.
+  The vendored `google.golang.org/api/agentregistry/v1` client only carries
+  the skills IAM methods, so these commands call the v1 REST API directly;
+  they honour `api_endpoint_overrides/agentregistry` and `--endpoint-mode`
+  (gcloud-python's API map lists no agentregistry regional endpoints, so
+  `regional-preferred` uses the global endpoint). `revisions download` GETs
+  `download/v1/{name}?alt=media` in one request (Python's ranged/parallel
+  download is an optimisation), then, like Python, extracts a ZIP payload
+  next to it and removes the archive.
+- **`--scanning-state` removed from `skills create|update`** (592.0.0) —
+  never added in gcloud-go; `--scanning-policy` sets
+  `scanningConfig.policy` (update mask `scanningConfig`).
+- **`skills create --payload` uploads the ZIP as the initial revision**
+  (594.0.0) — gcloud-go sends it as
+  `initialRevision.archiveUploadSource.archiveContent`.
+
 ## Agent Identity 590.0.0–593.0.0 (#2134)
 
 - **`gcloud agent-identity auth-providers authorizations
