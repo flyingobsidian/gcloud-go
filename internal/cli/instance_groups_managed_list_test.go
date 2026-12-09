@@ -109,6 +109,39 @@ func TestManagedListDefaultTable(t *testing.T) {
 	}
 }
 
+// TestManagedListFilter checks --filter matches the MIG fields and the added
+// size/autoscaled properties (#2211).
+func TestManagedListFilter(t *testing.T) {
+	migs, groups, autoscalers := migTestFixtures()
+	records, _, err := managedListRecords(migs, groups, autoscalers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		filter string
+		want   []string
+	}{
+		{"", []string{"zonal", "regional", "broken"}},
+		{"name=regional", []string{"regional"}},
+		{"name=nope", nil},
+		{"autoscaled=no", []string{"zonal"}},
+		{"size=2", []string{"zonal"}},
+		{"zone:europe-west2-a", []string{"zonal"}},
+	} {
+		got, err := filterRecords(records, tc.filter)
+		if err != nil {
+			t.Fatalf("%q: %v", tc.filter, err)
+		}
+		var names []string
+		for _, r := range got {
+			names = append(names, r["name"].(string))
+		}
+		if strings.Join(names, ",") != strings.Join(tc.want, ",") {
+			t.Errorf("filter %q = %v, want %v", tc.filter, names, tc.want)
+		}
+	}
+}
+
 func TestManagedListScope(t *testing.T) {
 	zonal := &compute.InstanceGroupManager{Zone: "z"}
 	regional := &compute.InstanceGroupManager{Region: "r"}

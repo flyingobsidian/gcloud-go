@@ -76,7 +76,8 @@ func (s *computeCmds) runManagedList(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	if s.flagManagedListURI {
+	filter := s.inv.flags.filter
+	if s.flagManagedListURI && filter == "" {
 		for _, m := range migs {
 			fmt.Fprintln(s.inv.stdout, m.SelfLink)
 		}
@@ -96,6 +97,17 @@ func (s *computeCmds) runManagedList(cmd *cobra.Command, args []string) error {
 	records, hadErrors, err := managedListRecords(migs, groups, autoscalers)
 	if err != nil {
 		return err
+	}
+	// gcloud applies --filter to the resources Run returns: the MIGs with
+	// their added size/autoscaler/autoscaled properties (#2211).
+	if records, err = filterRecords(records, filter); err != nil {
+		return err
+	}
+	if s.flagManagedListURI {
+		for _, rec := range records {
+			fmt.Fprintln(s.inv.stdout, rec["selfLink"])
+		}
+		return nil
 	}
 
 	switch {
