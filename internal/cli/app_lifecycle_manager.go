@@ -1,0 +1,984 @@
+package cli
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"path"
+	"reflect"
+	"regexp"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+	"unicode"
+
+	"github.com/spf13/cobra"
+)
+
+// --- gcloud app-lifecycle-manager (#2218, GA in gcloud-python 593.0.0) ---
+//
+// gcloud-python's app-lifecycle-manager group is declarative YAML over the
+// saasservicemgmt v1 API (lib/surface/app_lifecycle_manager,
+// command_lib/saas_runtime). Each GA subgroup is the same five commands
+// (create, delete, describe, list, update) over one collection, so gcloud-go
+// describes each subgroup with an almResource table and builds the commands
+// from it, calling the v1 REST API through the shared restClient. The API's
+// methods are synchronous: no long-running operations.
+//
+// The `flags` subgroup is ALPHA/BETA only and the deprecated `saas-runtime`
+// alias is not ported.
+
+const almV1GlobalEndpoint = "https://saasservicemgmt.googleapis.com/"
+
+// almKind is the type of a declarative argument.
+type almKind int
+
+const (
+	almString  almKind = iota // a string field
+	almInt                    // an integer field
+	almEnum                   // a choice mapped to an enum value
+	almObjects                // a repeated message field set with ArgObject syntax
+	almLabels                 // a map field of labels
+	almRef                    // a resource reference stored as a relative name
+)
+
+// almChoice maps a choice flag value to its enum value.
+type almChoice struct{ arg, enum string }
+
+// almSpecField is one key of an ArgObject message.
+type almSpecField struct {
+	key  string // the key on the command line and in the JSON body
+	kind almKind
+}
+
+// almArg is one declarative argument of a create or update command.
+type almArg struct {
+	flag  string // flag name, without "--"
+	field string // dotted API field path within the resource
+	kind  almKind
+	help  string
+
+	required  bool
+	requires  string // a flag that must be set when this one is (a required group member)
+	clearable bool   // update: add the --clear-/--add-/--remove- variants
+
+	collection string // almRef: the referenced collection, e.g. "saas"
+	refNoun    string // almRef: the resource name in parse errors, e.g. "saas"
+	choices    []almChoice
+	spec       []almSpecField // almObjects: the message keys
+}
+
+// almGroupClear is an update command's --clear-FLAG for a clearable argument
+// group: gcloud-python drops the group's field from the read-modify-update
+// body without adding it to the update mask.
+type almGroupClear struct {
+	flag, field, help string
+}
+
+// almResource describes one app-lifecycle-manager subgroup.
+type almResource struct {
+	use        string // subgroup name, e.g. "rollout-kinds"
+	short      string
+	collection string // REST collection, e.g. "rolloutKinds"
+	idParam    string // create's ID query parameter, e.g. "rolloutKindId"
+	noun       string // the resource in messages, e.g. "saas"
+	positional string // the positional metavar, e.g. "SAAS"
+	argName    string // the positional in parse errors, e.g. "saas"
+	plural     string // used in brief help, e.g. "SaaS offerings"
+
+	create       []almArg
+	update       []almArg
+	updateClears []almGroupClear
+}
+
+// almCmds holds the app-lifecycle-manager group of one invocation.
+type almCmds struct {
+	inv    *invocation
+	almCmd *cobra.Command
+}
+
+// newAppLifecycleManagerCmd returns the "app-lifecycle-manager" command group
+// for inv.
+func newAppLifecycleManagerCmd(inv *invocation) *cobra.Command {
+	return newAppLifecycleManagerCmds(inv).almCmd
+}
+
+// newAppLifecycleManagerCmds builds the "app-lifecycle-manager" command group
+// for inv and returns its state.
+func newAppLifecycleManagerCmds(inv *invocation) *almCmds {
+	g := &almCmds{inv: inv}
+	g.almCmd = &cobra.Command{Use: "app-lifecycle-manager", Short: "Commands for App Lifecycle Manager"}
+	for _, r := range almResources() {
+		g.almCmd.AddCommand(g.newResourceCmd(r))
+	}
+	return g
+}
+
+// almResources returns the ported subgroups.
+func almResources() []almResource {
+	return []almResource{almSaasResource()}
+}
+
+// rest returns the v1 REST client for the api_endpoint_overrides/
+// saasservicemgmt property, else the global endpoint.
+func (g *almCmds) rest() (*restClient, error) {
+	override, err := g.inv.env.Property("api_endpoint_overrides", "saasservicemgmt")
+	if err != nil {
+		return nil, err
+	}
+	ep := almV1GlobalEndpoint
+	if override != "" {
+		ep = override
+	}
+	return g.inv.restClient(strings.TrimRight(ep, "/") + "/v1"), nil
+}
+
+var almLocationRE = regexp.MustCompile(`^projects/[^/]+/locations/[^/]+$`)
+
+// almNotSpecified is gcloud-python's error for a resource argument whose
+// location cannot be resolved.
+func almNotSpecified(noun, arg string) error {
+	return fmt.Errorf("Error parsing [%s].\nThe [%s] resource is not properly specified.\n"+
+		"Failed to find attribute [location]. The attribute can be set in the following ways:\n"+
+		"- provide the argument `%s` on the command line with a fully specified name\n"+
+		"- provide the argument `--location` on the command line", noun, noun, arg)
+}
+
+// resourceName resolves a resource ID (or full resource name) in collection,
+// with the project from --project/core/project and the location from
+// --location.
+func (g *almCmds) resourceName(cmd *cobra.Command, collection, id, noun, arg string) (string, error) {
+	full := regexp.MustCompile(`^projects/[^/]+/locations/[^/]+/` + regexp.QuoteMeta(collection) + `/[^/]+$`)
+	if full.MatchString(id) {
+		return id, nil
+	}
+	location, _ := cmd.Flags().GetString("location")
+	if location == "" {
+		return "", almNotSpecified(noun, arg)
+	}
+	project, err := g.inv.project()
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("projects/%s/locations/%s/%s/%s", project, location, collection, id), nil
+}
+
+// --- command construction ---
+
+func (g *almCmds) newResourceCmd(r almResource) *cobra.Command {
+	group := &cobra.Command{Use: r.use, Short: r.short}
+	create := &cobra.Command{
+		Use: "create " + r.positional, Short: "Create " + r.article() + ".", Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error { return g.runCreate(cmd, r, args[0]) },
+	}
+	del := &cobra.Command{
+		Use: "delete " + r.positional, Short: "Delete " + r.article() + ".", Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error { return g.runDelete(cmd, r, args[0]) },
+	}
+	describe := &cobra.Command{
+		Use: "describe " + r.positional, Short: "Describe " + r.article() + ".", Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error { return g.runDescribe(cmd, r, args[0]) },
+	}
+	list := &cobra.Command{
+		Use: "list", Short: "List " + r.plural + ".", Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error { return g.runList(cmd, r) },
+	}
+	update := &cobra.Command{
+		Use: "update " + r.positional, Short: "Update " + r.article() + ".", Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error { return g.runUpdate(cmd, r, args[0]) },
+	}
+	for _, c := range []*cobra.Command{create, del, describe, update} {
+		c.Flags().String("location", "", "Location of the "+r.noun+" (unless "+r.positional+" is a full resource name)")
+	}
+	list.Flags().String("location", "", `Location of the `+r.plural+` to list; "-" (the default) lists all locations`)
+	list.Flags().Int("limit", 0, "Maximum number of resources to list")
+	list.Flags().Int64("page-size", 0, "Number of resources to fetch per page")
+	list.Flags().StringSlice("sort-by", nil, "Comma-separated list of resource field keys to sort by (prefix with ~ to reverse)")
+	list.Flags().Bool("uri", false, "Print a list of resource URIs instead of the default output")
+	for _, a := range r.create {
+		addALMArgFlags(create, a, false)
+	}
+	for _, a := range r.update {
+		addALMArgFlags(update, a, true)
+	}
+	for _, c := range r.updateClears {
+		update.Flags().Bool("clear-"+c.flag, false, c.help)
+	}
+	group.AddCommand(create, del, describe, list, update)
+	return group
+}
+
+func (r almResource) article() string {
+	switch r.noun[0] {
+	case 'a', 'e', 'i', 'o', 'u':
+		return "an " + r.label()
+	}
+	return "a " + r.label()
+}
+
+// label is the resource in brief help, e.g. "SaaS offering".
+func (r almResource) label() string {
+	return strings.TrimSuffix(r.plural, "s")
+}
+
+func addALMArgFlags(c *cobra.Command, a almArg, update bool) {
+	f := c.Flags()
+	switch a.kind {
+	case almObjects:
+		f.StringArray(a.flag, nil, a.help)
+		if update && a.clearable {
+			f.StringArray("add-"+a.flag, nil, "Add items to --"+a.flag)
+			f.StringArray("remove-"+a.flag, nil, "Remove items from --"+a.flag)
+			f.Bool("clear-"+a.flag, false, "Clear --"+a.flag)
+		}
+	case almLabels:
+		f.StringArray(a.flag, nil, a.help)
+		if update && a.clearable {
+			f.StringArray("update-"+a.flag, nil, "List of label KEY=VALUE pairs to update; labels not listed are kept")
+			f.StringSlice("remove-"+a.flag, nil, "List of label keys to remove")
+			f.Bool("clear-"+a.flag, false, "Remove all labels")
+		}
+	default:
+		f.String(a.flag, "", a.help)
+		if update && a.clearable {
+			f.Bool("clear-"+a.flag, false, "Clear --"+a.flag)
+		}
+	}
+}
+
+// --- argument parsing ---
+
+// almArgValue converts the value of a scalar argument.
+func (g *almCmds) almArgValue(cmd *cobra.Command, a almArg) (any, error) {
+	v, _ := cmd.Flags().GetString(a.flag)
+	switch a.kind {
+	case almInt:
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("argument --%s: invalid int value: '%s'", a.flag, v)
+		}
+		return n, nil
+	case almEnum:
+		var order []string
+		for _, c := range a.choices {
+			if c.arg == v {
+				return c.enum, nil
+			}
+			order = append(order, c.arg)
+		}
+		return nil, fmt.Errorf("argument --%s: Invalid choice: '%s'.\n\nValid choices are [%s].", a.flag, v, strings.Join(order, ", "))
+	case almRef:
+		return g.resourceName(cmd, a.collection, v, a.refNoun, "--"+a.flag)
+	}
+	return v, nil
+}
+
+// almLoadStructured parses a JSON value, or a .json/.yaml file, as gcloud's
+// ArgObject/ArgDict do. It returns ok=false for shorthand syntax.
+func almLoadStructured(v string) (any, bool, error) {
+	t := strings.TrimSpace(v)
+	if strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[") {
+		var out any
+		if err := json.Unmarshal([]byte(t), &out); err != nil {
+			return nil, false, err
+		}
+		return out, true, nil
+	}
+	lower := strings.ToLower(t)
+	if strings.HasSuffix(lower, ".json") || strings.HasSuffix(lower, ".yaml") || strings.HasSuffix(lower, ".yml") {
+		if _, err := os.Stat(t); err == nil {
+			var out any
+			if err := loadYAMLOrJSONInto(t, &out); err != nil {
+				return nil, false, err
+			}
+			return out, true, nil
+		}
+	}
+	return nil, false, nil
+}
+
+// almParseShorthand parses ArgObject shorthand KEY=VALUE[,KEY=VALUE...],
+// where a VALUE may be a nested {KEY=VALUE,...} message or a [A,B] list.
+// A repeated KEY keeps its last value.
+func almParseShorthand(s string) (map[string]any, error) {
+	p := &almShorthand{s: s}
+	m, err := p.dict('\x00')
+	if err != nil {
+		return nil, err
+	}
+	if p.i < len(p.s) {
+		return nil, fmt.Errorf("unexpected %q", p.s[p.i:])
+	}
+	return m, nil
+}
+
+type almShorthand struct {
+	s string
+	i int
+}
+
+func (p *almShorthand) dict(end byte) (map[string]any, error) {
+	m := map[string]any{}
+	for p.i < len(p.s) && p.s[p.i] != end {
+		start := p.i
+		for p.i < len(p.s) && p.s[p.i] != '=' && p.s[p.i] != ',' && p.s[p.i] != end {
+			p.i++
+		}
+		key := p.s[start:p.i]
+		if p.i >= len(p.s) || p.s[p.i] != '=' {
+			return nil, fmt.Errorf("expected KEY=VALUE, received: %s", key)
+		}
+		p.i++
+		v, err := p.value(end)
+		if err != nil {
+			return nil, err
+		}
+		m[key] = v
+		if p.i < len(p.s) && p.s[p.i] == ',' {
+			p.i++
+		}
+	}
+	return m, nil
+}
+
+func (p *almShorthand) value(end byte) (any, error) {
+	if p.i < len(p.s) && p.s[p.i] == '{' {
+		p.i++
+		m, err := p.dict('}')
+		if err != nil {
+			return nil, err
+		}
+		if p.i >= len(p.s) {
+			return nil, fmt.Errorf("missing closing }")
+		}
+		p.i++
+		return m, nil
+	}
+	if p.i < len(p.s) && p.s[p.i] == '[' {
+		p.i++
+		var list []any
+		for p.i < len(p.s) && p.s[p.i] != ']' {
+			v, err := p.value(']')
+			if err != nil {
+				return nil, err
+			}
+			list = append(list, v)
+			if p.i < len(p.s) && p.s[p.i] == ',' {
+				p.i++
+			}
+		}
+		if p.i >= len(p.s) {
+			return nil, fmt.Errorf("missing closing ]")
+		}
+		p.i++
+		return list, nil
+	}
+	start := p.i
+	for p.i < len(p.s) && p.s[p.i] != ',' && p.s[p.i] != end {
+		p.i++
+	}
+	return p.s[start:p.i], nil
+}
+
+// almObjectsValue parses every occurrence of an ArgObject flag into the
+// messages it lists.
+func almObjectsValue(flag string, values []string, spec []almSpecField) ([]any, error) {
+	var out []any
+	for _, v := range values {
+		parsed, ok, err := almLoadStructured(v)
+		if err != nil {
+			return nil, fmt.Errorf("argument --%s: %v", flag, err)
+		}
+		var items []any
+		switch {
+		case !ok:
+			m, err := almParseShorthand(v)
+			if err != nil {
+				return nil, fmt.Errorf("argument --%s: %v", flag, err)
+			}
+			items = []any{m}
+		case reflect.TypeOf(parsed) == reflect.TypeOf([]any{}):
+			items = parsed.([]any)
+		default:
+			items = []any{parsed}
+		}
+		for _, it := range items {
+			m, ok := it.(map[string]any)
+			if !ok {
+				return nil, fmt.Errorf("argument --%s: expected a message, received: %v", flag, it)
+			}
+			conv, err := almConvertMessage(flag, m, spec)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, conv)
+		}
+	}
+	return out, nil
+}
+
+// almConvertMessage validates the keys of an ArgObject message and converts
+// its values to their field types.
+func almConvertMessage(flag string, m map[string]any, spec []almSpecField) (map[string]any, error) {
+	out := map[string]any{}
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		i := slices.IndexFunc(spec, func(f almSpecField) bool { return f.key == k })
+		if i < 0 {
+			var valid []string
+			for _, f := range spec {
+				valid = append(valid, f.key)
+			}
+			sort.Strings(valid)
+			return nil, fmt.Errorf("argument --%s: valid keys are [%s]; received: %s", flag, strings.Join(valid, ", "), k)
+		}
+		v := m[k]
+		switch spec[i].kind {
+		case almEnum:
+			if s, ok := v.(string); ok {
+				v = strings.ToUpper(strings.ReplaceAll(s, "-", "_"))
+			}
+		case almInt:
+			if s, ok := v.(string); ok {
+				n, err := strconv.ParseInt(s, 10, 64)
+				if err != nil {
+					return nil, fmt.Errorf("argument --%s: invalid int value: '%s'", flag, s)
+				}
+				v = n
+			}
+		}
+		out[k] = v
+	}
+	return out, nil
+}
+
+// almIsValidLabelValue is gcloud-python's labels_util.IsValidLabelValue.
+func almIsValidLabelValue(v string) bool {
+	if len([]rune(v)) > 63 {
+		return false
+	}
+	for _, c := range v {
+		if c != '_' && c != '-' && !unicode.IsDigit(c) && !almIsLower(c) {
+			return false
+		}
+	}
+	return true
+}
+
+// almIsLower is gcloud-python's labels_util._IsLower: a lowercase letter, or
+// a letter with no case.
+func almIsLower(c rune) bool {
+	return unicode.IsLower(c) || (unicode.IsLetter(c) && !unicode.IsUpper(c) && !unicode.IsTitle(c))
+}
+
+// almIsValidLabelKey is gcloud-python's labels_util.IsValidLabelKey.
+func almIsValidLabelKey(k string) bool {
+	r := []rune(k)
+	return len(r) > 0 && almIsLower(r[0]) && almIsValidLabelValue(k)
+}
+
+const (
+	almLabelKeyError = "Only hyphens (-), underscores (_), lowercase characters, and numbers are allowed. " +
+		"Keys must start with a lowercase character. International characters are allowed. " +
+		"Key length must not exceed 63 characters."
+	almLabelValueError = "Only hyphens (-), underscores (_), lowercase characters, and numbers are allowed. " +
+		"International characters are allowed."
+)
+
+// almLabelsValue parses the last occurrence of a labels flag (KEY=VALUE
+// pairs, a JSON object or a file), validating keys and values.
+func almLabelsValue(flag string, values []string) (map[string]any, error) {
+	out := map[string]any{}
+	if len(values) == 0 {
+		return out, nil
+	}
+	v := values[len(values)-1]
+	parsed, ok, err := almLoadStructured(v)
+	if err != nil {
+		return nil, fmt.Errorf("argument --%s: %v", flag, err)
+	}
+	if ok {
+		m, isMap := parsed.(map[string]any)
+		if !isMap {
+			return nil, fmt.Errorf("argument --%s: expected a dictionary of labels", flag)
+		}
+		for k, val := range m {
+			out[k] = fmt.Sprint(val)
+		}
+	} else if v != "" {
+		for _, kv := range strings.Split(v, ",") {
+			k, val, _ := strings.Cut(kv, "=")
+			out[k] = val
+		}
+	}
+	keys := make([]string, 0, len(out))
+	for k := range out {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		if !almIsValidLabelKey(k) {
+			return nil, fmt.Errorf("argument --%s: Bad value [%s]: %s", flag, k, almLabelKeyError)
+		}
+		if val := out[k].(string); !almIsValidLabelValue(val) {
+			return nil, fmt.Errorf("argument --%s: Bad value [%s]: %s", flag, val, almLabelValueError)
+		}
+	}
+	return out, nil
+}
+
+// --- request bodies ---
+
+func almSetPath(body map[string]any, field string, v any) {
+	parts := strings.Split(field, ".")
+	m := body
+	for _, p := range parts[:len(parts)-1] {
+		next, ok := m[p].(map[string]any)
+		if !ok {
+			next = map[string]any{}
+			m[p] = next
+		}
+		m = next
+	}
+	m[parts[len(parts)-1]] = v
+}
+
+func almGetPath(body map[string]any, field string) any {
+	parts := strings.Split(field, ".")
+	m := body
+	for _, p := range parts[:len(parts)-1] {
+		next, ok := m[p].(map[string]any)
+		if !ok {
+			return nil
+		}
+		m = next
+	}
+	return m[parts[len(parts)-1]]
+}
+
+func almDeletePath(body map[string]any, field string) {
+	parts := strings.Split(field, ".")
+	m := body
+	for _, p := range parts[:len(parts)-1] {
+		next, ok := m[p].(map[string]any)
+		if !ok {
+			return
+		}
+		m = next
+	}
+	delete(m, parts[len(parts)-1])
+}
+
+// checkRequires enforces required arguments and required members of
+// argument groups.
+func almCheckRequired(cmd *cobra.Command, args []almArg) error {
+	for _, a := range args {
+		if a.required && !cmd.Flags().Changed(a.flag) {
+			return fmt.Errorf("argument --%s: Must be specified.", a.flag)
+		}
+	}
+	for _, a := range args {
+		if a.requires != "" && cmd.Flags().Changed(a.flag) && !cmd.Flags().Changed(a.requires) {
+			return fmt.Errorf("argument --%s: --%s must be specified.", a.flag, a.requires)
+		}
+	}
+	return nil
+}
+
+// createBody builds a create request body from the flags set.
+func (g *almCmds) createBody(cmd *cobra.Command, r almResource) (map[string]any, error) {
+	if err := almCheckRequired(cmd, r.create); err != nil {
+		return nil, err
+	}
+	body := map[string]any{}
+	for _, a := range r.create {
+		if !cmd.Flags().Changed(a.flag) {
+			continue
+		}
+		switch a.kind {
+		case almObjects:
+			vals, _ := cmd.Flags().GetStringArray(a.flag)
+			items, err := almObjectsValue(a.flag, vals, a.spec)
+			if err != nil {
+				return nil, err
+			}
+			almSetPath(body, a.field, items)
+		case almLabels:
+			vals, _ := cmd.Flags().GetStringArray(a.flag)
+			labels, err := almLabelsValue(a.flag, vals)
+			if err != nil {
+				return nil, err
+			}
+			almSetPath(body, a.field, labels)
+		default:
+			v, err := g.almArgValue(cmd, a)
+			if err != nil {
+				return nil, err
+			}
+			almSetPath(body, a.field, v)
+		}
+	}
+	return body, nil
+}
+
+// applyUpdate applies the flags set to the current resource, as
+// gcloud-python's read_modify_update does, and returns the update mask paths.
+func (g *almCmds) applyUpdate(cmd *cobra.Command, r almResource, res map[string]any) ([]string, error) {
+	fl := cmd.Flags()
+	for _, a := range r.update {
+		if !a.clearable {
+			continue
+		}
+		var others []string
+		switch a.kind {
+		case almObjects:
+			others = []string{"add-" + a.flag, "clear-" + a.flag, "remove-" + a.flag}
+		case almLabels:
+			others = []string{"update-" + a.flag, "clear-" + a.flag, "remove-" + a.flag}
+		default:
+			continue
+		}
+		if fl.Changed(a.flag) && slices.ContainsFunc(others, fl.Changed) {
+			return nil, fmt.Errorf("argument --%s: At most one of --%s | --%s --%s | --%s can be specified.",
+				a.flag, a.flag, others[0], others[1], others[2])
+		}
+	}
+	if err := almCheckRequired(cmd, r.update); err != nil {
+		return nil, err
+	}
+	var mask []string
+	for _, a := range r.update {
+		changed := false
+		switch a.kind {
+		case almObjects:
+			current, _ := almGetPath(res, a.field).([]any)
+			if fl.Changed(a.flag) {
+				vals, _ := fl.GetStringArray(a.flag)
+				items, err := almObjectsValue(a.flag, vals, a.spec)
+				if err != nil {
+					return nil, err
+				}
+				current, changed = items, true
+			}
+			if a.clearable {
+				if on, _ := fl.GetBool("clear-" + a.flag); on {
+					current, changed = nil, true
+				}
+				if fl.Changed("remove-" + a.flag) {
+					vals, _ := fl.GetStringArray("remove-" + a.flag)
+					rm, err := almObjectsValue("remove-"+a.flag, vals, a.spec)
+					if err != nil {
+						return nil, err
+					}
+					current = slices.DeleteFunc(current, func(it any) bool {
+						return slices.ContainsFunc(rm, func(x any) bool { return reflect.DeepEqual(almJSONNormal(x), almJSONNormal(it)) })
+					})
+					changed = true
+				}
+				if fl.Changed("add-" + a.flag) {
+					vals, _ := fl.GetStringArray("add-" + a.flag)
+					add, err := almObjectsValue("add-"+a.flag, vals, a.spec)
+					if err != nil {
+						return nil, err
+					}
+					for _, it := range add {
+						if !slices.ContainsFunc(current, func(x any) bool { return reflect.DeepEqual(almJSONNormal(x), almJSONNormal(it)) }) {
+							current = append(current, it)
+						}
+					}
+					changed = true
+				}
+			}
+			if changed {
+				if len(current) == 0 {
+					almDeletePath(res, a.field)
+				} else {
+					almSetPath(res, a.field, current)
+				}
+			}
+		case almLabels:
+			current := map[string]string{}
+			if m, ok := almGetPath(res, a.field).(map[string]any); ok {
+				for k, v := range m {
+					current[k] = fmt.Sprint(v)
+				}
+			}
+			var next map[string]string
+			if fl.Changed(a.flag) {
+				vals, _ := fl.GetStringArray(a.flag)
+				labels, err := almLabelsValue(a.flag, vals)
+				if err != nil {
+					return nil, err
+				}
+				next, changed = map[string]string{}, true
+				for k, v := range labels {
+					next[k] = v.(string)
+				}
+			} else if a.clearable {
+				clear, _ := fl.GetBool("clear-" + a.flag)
+				remove, _ := fl.GetStringSlice("remove-" + a.flag)
+				vals, _ := fl.GetStringArray("update-" + a.flag)
+				upd, err := almLabelsValue("update-"+a.flag, vals)
+				if err != nil {
+					return nil, err
+				}
+				update := map[string]string{}
+				for k, v := range upd {
+					update[k] = v.(string)
+				}
+				if clear || fl.Changed("remove-"+a.flag) || fl.Changed("update-"+a.flag) {
+					next, _ = applyLabelsDiff(current, clear, remove, update)
+					changed = true
+				}
+			}
+			if changed {
+				m := map[string]any{}
+				for k, v := range next {
+					m[k] = v
+				}
+				almSetPath(res, a.field, m)
+			}
+		default:
+			if fl.Changed(a.flag) {
+				v, err := g.almArgValue(cmd, a)
+				if err != nil {
+					return nil, err
+				}
+				almSetPath(res, a.field, v)
+				changed = true
+			}
+			if a.clearable {
+				if on, _ := fl.GetBool("clear-" + a.flag); on {
+					almDeletePath(res, a.field)
+					changed = true
+				}
+			}
+		}
+		if changed && !slices.Contains(mask, a.field) {
+			mask = append(mask, a.field)
+		}
+	}
+	for _, c := range r.updateClears {
+		if on, _ := fl.GetBool("clear-" + c.flag); on {
+			almDeletePath(res, c.field)
+		}
+	}
+	sort.Strings(mask)
+	return mask, nil
+}
+
+// almJSONNormal round-trips v through JSON so values parsed from flags
+// compare equal to values decoded from API responses.
+func almJSONNormal(v any) any {
+	data, err := json.Marshal(v)
+	if err != nil {
+		return v
+	}
+	var out any
+	if err := json.Unmarshal(data, &out); err != nil {
+		return v
+	}
+	return out
+}
+
+// --- commands ---
+
+func (g *almCmds) runCreate(cmd *cobra.Command, r almResource, id string) error {
+	name, err := g.resourceName(cmd, r.collection, id, r.noun, r.argName)
+	if err != nil {
+		return err
+	}
+	body, err := g.createBody(cmd, r)
+	if err != nil {
+		return err
+	}
+	c, err := g.rest()
+	if err != nil {
+		return err
+	}
+	parent, rid := path.Dir(path.Dir(name)), path.Base(name)
+	var out map[string]any
+	if err := c.do(cmd.Context(), http.MethodPost, "/"+parent+"/"+r.collection, url.Values{r.idParam: {rid}}, body, &out); err != nil {
+		return err
+	}
+	fmt.Fprintf(g.inv.stderr, "Created %s [%s].\n", r.noun, rid)
+	return g.emitIfFormat(out)
+}
+
+// emitIfFormat prints a create or delete response only when --format is
+// set: gcloud-python's declarative create and delete print no resource by
+// default.
+func (g *almCmds) emitIfFormat(v map[string]any) error {
+	if g.inv.flags.format == "" {
+		return nil
+	}
+	return g.emit(v)
+}
+
+func (g *almCmds) runDelete(cmd *cobra.Command, r almResource, id string) error {
+	name, err := g.resourceName(cmd, r.collection, id, r.noun, r.argName)
+	if err != nil {
+		return err
+	}
+	rid := path.Base(name)
+	if err := g.inv.promptContinue(fmt.Sprintf("You are about to delete %s [%s]", r.noun, rid), ""); err != nil {
+		return err
+	}
+	c, err := g.rest()
+	if err != nil {
+		return err
+	}
+	var out map[string]any
+	if err := c.do(cmd.Context(), http.MethodDelete, "/"+name, nil, nil, &out); err != nil {
+		return err
+	}
+	fmt.Fprintf(g.inv.stderr, "Deleted %s [%s].\n", r.noun, rid)
+	return g.emitIfFormat(out)
+}
+
+func (g *almCmds) runDescribe(cmd *cobra.Command, r almResource, id string) error {
+	name, err := g.resourceName(cmd, r.collection, id, r.noun, r.argName)
+	if err != nil {
+		return err
+	}
+	c, err := g.rest()
+	if err != nil {
+		return err
+	}
+	var out map[string]any
+	if err := c.do(cmd.Context(), http.MethodGet, "/"+name, nil, nil, &out); err != nil {
+		return err
+	}
+	return g.emit(out)
+}
+
+// emit prints a resource in the --format output format; the default yaml
+// format is gcloud-python's PyYAML layout.
+func (g *almCmds) emit(v map[string]any) error {
+	format := g.inv.flags.format
+	if format != "" && format != "yaml" {
+		return emitFormattedTo(g.inv.stdout, v, format)
+	}
+	e := &pyYAMLEncoder{w: g.inv.stdout, implicit: pyYAMLImplicit()}
+	if len(v) == 0 {
+		e.printf("{}\n")
+		return e.err
+	}
+	e.mapping(v, 0, false)
+	return e.err
+}
+
+func (g *almCmds) runList(cmd *cobra.Command, r almResource) error {
+	location, _ := cmd.Flags().GetString("location")
+	parent := location
+	if !almLocationRE.MatchString(location) {
+		if location == "" {
+			location = "-"
+		}
+		project, err := g.inv.project()
+		if err != nil {
+			return err
+		}
+		parent = fmt.Sprintf("projects/%s/locations/%s", project, location)
+	}
+	limit, _ := cmd.Flags().GetInt("limit")
+	pageSize, _ := cmd.Flags().GetInt64("page-size")
+	if pageSize > 0 && limit > 0 && int64(limit) < pageSize {
+		pageSize = int64(limit)
+	}
+	sortBy, _ := cmd.Flags().GetStringSlice("sort-by")
+	uri, _ := cmd.Flags().GetBool("uri")
+	c, err := g.rest()
+	if err != nil {
+		return err
+	}
+	items, err := c.paginate(cmd.Context(), "/"+parent+"/"+r.collection, nil, r.collection, pageSize)
+	if err != nil {
+		return err
+	}
+	return g.inv.emitRESTList(c, items, sortBy, limit, uri)
+}
+
+func (g *almCmds) runUpdate(cmd *cobra.Command, r almResource, id string) error {
+	name, err := g.resourceName(cmd, r.collection, id, r.noun, r.argName)
+	if err != nil {
+		return err
+	}
+	// Validate the flags before reading the resource, as gcloud-python parses
+	// arguments before making any request.
+	if _, err := g.applyUpdate(cmd, r, map[string]any{}); err != nil {
+		return err
+	}
+	c, err := g.rest()
+	if err != nil {
+		return err
+	}
+	ctx := cmd.Context()
+	res := map[string]any{}
+	if err := c.do(ctx, http.MethodGet, "/"+name, nil, nil, &res); err != nil {
+		return err
+	}
+	if res == nil {
+		res = map[string]any{}
+	}
+	mask, err := g.applyUpdate(cmd, r, res)
+	if err != nil {
+		return err
+	}
+	var out map[string]any
+	q := url.Values{"updateMask": {strings.Join(mask, ",")}}
+	if err := c.do(ctx, http.MethodPatch, "/"+name, q, res, &out); err != nil {
+		return err
+	}
+	fmt.Fprintf(g.inv.stderr, "Updated %s [%s].\n", r.noun, path.Base(name))
+	return g.emit(out)
+}
+
+// --- saas ---
+
+func almLabelsArg(clearable bool) almArg {
+	return almArg{
+		flag: "labels", field: "labels", kind: almLabels, clearable: clearable,
+		help: "Labels on the resource, which can be used for categorization, similar to Kubernetes resource labels (KEY=VALUE pairs)",
+	}
+}
+
+func almSaasResource() almResource {
+	locations := func(required, clearable bool) almArg {
+		return almArg{
+			flag: "locations", field: "locations", kind: almObjects, required: required, clearable: clearable,
+			spec: []almSpecField{{key: "name"}},
+			help: "Locations in which the SaaS offering is available (name=NAME; repeat the flag for multiple locations)",
+		}
+	}
+	const (
+		templateHelp = "Full resource name of the Application Design Center composite application template to import"
+		revisionHelp = "Revision of the application template to use; if empty, the application template is ignored"
+	)
+	return almResource{
+		use: "saas", short: "Manage App Lifecycle Manager SaaS offerings.",
+		collection: "saas", idParam: "saasId", noun: "saas", positional: "SAAS", argName: "saas",
+		plural: "SaaS offerings",
+		create: []almArg{
+			locations(true, false),
+			{flag: "application-template", field: "applicationTemplate.applicationTemplate", help: templateHelp},
+			{flag: "application-template-revision", field: "applicationTemplate.revision", requires: "application-template", help: revisionHelp},
+			almLabelsArg(false),
+		},
+		update: []almArg{
+			{flag: "application-template", field: "applicationTemplate.applicationTemplate", help: templateHelp},
+			{flag: "application-template-revision", field: "applicationTemplate.revision", help: revisionHelp},
+			almLabelsArg(true),
+			locations(false, true),
+		},
+		updateClears: []almGroupClear{{flag: "application-template", field: "applicationTemplate",
+			help: "Clear the composite application template"}},
+	}
+}
