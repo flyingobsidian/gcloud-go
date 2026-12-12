@@ -1201,6 +1201,21 @@ No code change needed:
   keeps returning the non-mTLS `googleapis.com` hosts, which match Python's
   default configuration.
 
+## App Engine 590.0.0–592.0.0 (#2138)
+
+No code change needed:
+
+- **`vpc_access` in `app.yaml` for `gcloud app deploy`** (592.0.0, Direct VPC
+  egress for the standard environment) — gcloud-go's `app deploy` is still a
+  stub (#299). The setting applies once `app deploy` is ported.
+- **`gcloud beta app migrate-to-run` changes** (590.0.0 region defaulting to
+  the App Engine application's region; 591.0.0 masked environment variable
+  values in the printed `service.yaml`; 592.0.0 `--from-image`,
+  `--destination-repository` and the export-failure reason) — the command is
+  beta-only and gcloud-go has not ported it (see the 589.0.0 note below).
+- **Java SDK 5.2.0** (592.0.0) and **`app-engine-python` 1.9.119** (590.0.1)
+  — bundled SDK components that gcloud-go does not ship.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
