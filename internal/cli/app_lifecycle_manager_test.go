@@ -39,7 +39,7 @@ func almSubcommands(t *testing.T, group string) []string {
 }
 
 func TestALMGroups(t *testing.T) {
-	for _, group := range []string{"saas", "tenants", "unit-kinds", "releases"} {
+	for _, group := range []string{"saas", "tenants", "unit-kinds", "releases", "rollout-kinds"} {
 		if got := strings.Join(almSubcommands(t, group), ","); got != "create,delete,describe,list,update" {
 			t.Errorf("app-lifecycle-manager %s subcommands = %s", group, got)
 		}
@@ -509,6 +509,66 @@ func TestALMReleasesUpdate(t *testing.T) {
 		got := reqs()
 		if len(got) != 2 || got[1].query != "updateMask="+tc.wantMask || !tc.check(got[1].body) {
 			t.Errorf("%v: requests = %+v", tc.args, got)
+		}
+	}
+}
+
+func TestALMRolloutKinds(t *testing.T) {
+	inv, _, stderr, reqs := newALMInvocation(t, func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"name":"projects/p/locations/l/rolloutKinds/k","errorBudget":{"allowedCount":3}}`)
+	})
+	if err := runInvocation(inv, "app-lifecycle-manager", "rollout-kinds", "create", "k", "--location=l", "--project=p",
+		"--unit-kind=u", "--rollout-orchestration-strategy=Google.Cloud.Simple.AllAtOnce", "--unit-filter=f",
+		"--update-unit-kind-strategy=on-start", "--error-budget-allowed-count=2", "--error-budget-allowed-percentage=10"); err != nil {
+		t.Fatal(err)
+	}
+	// --clear-error-budget drops the budget before the member flags apply.
+	if err := runInvocation(inv, "app-lifecycle-manager", "rollout-kinds", "update", "k", "--location=l", "--project=p",
+		"--clear-error-budget", "--error-budget-allowed-percentage=5"); err != nil {
+		t.Fatal(err)
+	}
+	got := reqs()
+	if len(got) != 3 {
+		t.Fatalf("requests = %+v", got)
+	}
+	want := map[string]any{
+		"unitKind":                     "projects/p/locations/l/unitKinds/u",
+		"rolloutOrchestrationStrategy": "Google.Cloud.Simple.AllAtOnce",
+		"unitFilter":                   "f",
+		"updateUnitKindStrategy":       "UPDATE_UNIT_KIND_STRATEGY_ON_START",
+		"errorBudget":                  map[string]any{"allowedCount": float64(2), "allowedPercentage": float64(10)},
+	}
+	if got[0].query != "rolloutKindId=k" || !reflect.DeepEqual(got[0].body, want) {
+		t.Errorf("create = %s %v", got[0].query, got[0].body)
+	}
+	if got[2].query != "updateMask=errorBudget.allowedPercentage" ||
+		!reflect.DeepEqual(got[2].body["errorBudget"], map[string]any{"allowedPercentage": float64(5)}) {
+		t.Errorf("update = %s %v", got[2].query, got[2].body)
+	}
+	if !strings.HasPrefix(stderr.String(), "Created rolloutKindId [k].\nUpdated rolloutKindId [k].\n") {
+		t.Errorf("stderr = %q", stderr.String())
+	}
+	err := runInvocation(inv, "app-lifecycle-manager", "rollout-kinds", "create", "k", "--project=p", "--unit-kind=u")
+	if want := "Error parsing [rollout_kind].\nThe [rolloutKindId] resource is not properly specified."; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("err = %v", err)
+	}
+	err = runInvocation(inv, "app-lifecycle-manager", "rollout-kinds", "create", "k", "--location=l", "--project=p", "--unit-kind=u",
+		"--error-budget-allowed-count=x")
+	if want := "argument --error-budget-allowed-count: invalid int value: 'x'"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestALMBriefHelp(t *testing.T) {
+	root := newAppLifecycleManagerCmd(legacyTestInvocation())
+	for path, want := range map[string]string{
+		"unit-kinds create": "Create a unit kind.",
+		"saas delete":       "Delete a SaaS offering.",
+		"releases list":     "List releases.",
+	} {
+		c, _, err := root.Find(strings.Fields(path))
+		if err != nil || c.Short != want {
+			t.Errorf("%s: Short = %q, %v; want %q", path, c.Short, err, want)
 		}
 	}
 }

@@ -130,7 +130,8 @@ func newAppLifecycleManagerCmds(inv *invocation) *almCmds {
 
 // almResources returns the ported subgroups.
 func almResources() []almResource {
-	return []almResource{almSaasResource(), almTenantsResource(), almUnitKindsResource(), almReleasesResource()}
+	return []almResource{almSaasResource(), almTenantsResource(), almUnitKindsResource(), almReleasesResource(),
+		almRolloutKindsResource()}
 }
 
 // rest returns the v1 REST client for the api_endpoint_overrides/
@@ -217,7 +218,7 @@ func (g *almCmds) newResourceCmd(r almResource) *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error { return g.runUpdate(cmd, r, args[0]) },
 	}
 	for _, c := range []*cobra.Command{create, del, describe, update} {
-		c.Flags().String("location", "", "Location of the "+r.noun+" (unless "+r.positional+" is a full resource name)")
+		c.Flags().String("location", "", "Location of the "+r.label()+" (unless "+r.positional+" is a full resource name)")
 	}
 	list.Flags().String("location", "", `Location of the `+r.plural+` to list; "-" (the default) lists all locations`)
 	list.Flags().Int("limit", 0, "Maximum number of resources to list")
@@ -237,9 +238,11 @@ func (g *almCmds) newResourceCmd(r almResource) *cobra.Command {
 	return group
 }
 
+// article is the resource in brief help with its indefinite article, e.g.
+// "a unit kind".
 func (r almResource) article() string {
-	switch r.noun[0] {
-	case 'a', 'e', 'i', 'o', 'u':
+	switch r.label()[0] {
+	case 'a', 'e', 'i', 'o':
 		return "an " + r.label()
 	}
 	return "a " + r.label()
@@ -758,6 +761,12 @@ func (g *almCmds) applyUpdate(cmd *cobra.Command, r almResource, res map[string]
 	if err := almCheckRequired(cmd, r.update); err != nil {
 		return nil, err
 	}
+	// A cleared group is dropped before the flags of its members are applied.
+	for _, c := range r.updateClears {
+		if on, _ := fl.GetBool("clear-" + c.flag); on {
+			almDeletePath(res, c.field)
+		}
+	}
 	var mask []string
 	for _, a := range r.update {
 		changed := false
@@ -872,11 +881,6 @@ func (g *almCmds) applyUpdate(cmd *cobra.Command, r almResource, res map[string]
 		}
 		if changed && !slices.Contains(mask, a.field) {
 			mask = append(mask, a.field)
-		}
-	}
-	for _, c := range r.updateClears {
-		if on, _ := fl.GetBool("clear-" + c.flag); on {
-			almDeletePath(res, c.field)
 		}
 	}
 	sort.Strings(mask)
@@ -1270,5 +1274,43 @@ func almReleasesResource() almResource {
 		},
 		update: []almArg{upgradeable(true), defaults(true), almLabelsArg(true)},
 		hook:   almAddParentToUpgradeableFromReleases,
+	}
+}
+
+// --- rollout-kinds ---
+
+// almRolloutArgs are the arguments rollout kinds share with rollouts.
+func almRolloutArgs() []almArg {
+	return []almArg{
+		{flag: "rollout-orchestration-strategy", field: "rolloutOrchestrationStrategy",
+			help: "Strategy used for executing a rollout, e.g. Google.Cloud.Simple.AllAtOnce or Google.Cloud.Simple.OneLocationAtATime"},
+		{flag: "unit-filter", field: "unitFilter",
+			help: "CEL (https://github.com/google/cel-spec) formatted filter string against unit, selecting the units to roll out to"},
+	}
+}
+
+func almRolloutKindsResource() almResource {
+	shared := func() []almArg {
+		return append(almRolloutArgs(),
+			almArg{flag: "update-unit-kind-strategy", field: "updateUnitKindStrategy", kind: almEnum,
+				choices: []almChoice{{"on-start", "UPDATE_UNIT_KIND_STRATEGY_ON_START"}, {"never", "UPDATE_UNIT_KIND_STRATEGY_NEVER"}},
+				help:    "Whether rollouts update the unit kind of the units: on-start or never"},
+			almArg{flag: "error-budget-allowed-count", field: "errorBudget.allowedCount", kind: almInt,
+				help: "Maximum number of failed units allowed in a location without pausing the rollout"},
+			almArg{flag: "error-budget-allowed-percentage", field: "errorBudget.allowedPercentage", kind: almInt,
+				help: "Maximum percentage of failed units allowed in a location without pausing the rollout"},
+		)
+	}
+	create := append([]almArg{{flag: "unit-kind", field: "unitKind", kind: almRef, required: true,
+		collection: "unitKinds", refNoun: "unitKind",
+		help: "ID or fully qualified identifier of the unit kind that this rollout kind applies to"}}, shared()...)
+	return almResource{
+		use: "rollout-kinds", short: "Manage App Lifecycle Manager rollout kinds.",
+		collection: "rolloutKinds", idParam: "rolloutKindId", noun: "rolloutKindId", positional: "ROLLOUT_KIND",
+		argName: "rollout_kind", plural: "rollout kinds",
+		create: append(create, almLabelsArg(false)),
+		update: append(shared(), almLabelsArg(true)),
+		updateClears: []almGroupClear{{flag: "error-budget", field: "errorBudget",
+			help: "Clear the error budget"}},
 	}
 }
