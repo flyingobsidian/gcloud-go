@@ -1186,6 +1186,21 @@ fields rather than gcloud-go flags:
 - **AlloyDB Auth Proxy v1.17.2 in `gcloud alloydb connect`** (592.0.0) —
   gcloud-go has not ported `alloydb connect`.
 
+## Apigee 590.0.0 (#2137)
+
+No code change needed:
+
+- **mTLS `UnauthorizedRequestError` fix** (590.0.0) — Python's
+  `command_lib/apigee/request.py` now builds the organization's host from
+  parts: it inserts `mtls` when `context_aware/always_use_mtls_endpoint` or
+  `context_aware/use_client_certificate` is set (e.g.
+  `apigee.us.rep.mtls.googleapis.com`), and ends the host with
+  `core/universe_domain` rather than a hard-coded `googleapis.com`. gcloud-go
+  does not implement mTLS client certificates (see #1806). Its API clients
+  also do not honour `core/universe_domain`. So `gcp.ApigeeHostForLocation`
+  keeps returning the non-mTLS `googleapis.com` hosts, which match Python's
+  default configuration.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
