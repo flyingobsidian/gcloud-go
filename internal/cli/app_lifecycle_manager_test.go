@@ -558,3 +558,17 @@ func TestALMRolloutKinds(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+func TestALMBriefHelp(t *testing.T) {
+	root := newAppLifecycleManagerCmd(legacyTestInvocation())
+	for path, want := range map[string]string{
+		"unit-kinds create": "Create a unit kind.",
+		"saas delete":       "Delete a SaaS offering.",
+		"releases list":     "List releases.",
+	} {
+		c, _, err := root.Find(strings.Fields(path))
+		if err != nil || c.Short != want {
+			t.Errorf("%s: Short = %q, %v; want %q", path, c.Short, err, want)
+		}
+	}
+}

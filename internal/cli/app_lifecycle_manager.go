@@ -239,8 +239,8 @@ func (g *almCmds) newResourceCmd(r almResource) *cobra.Command {
 }
 
 func (r almResource) article() string {
-	switch r.noun[0] {
-	case 'a', 'e', 'i', 'o', 'u':
+	switch r.label()[0] {
+	case 'a', 'e', 'i', 'o':
 		return "an " + r.label()
 	}
 	return "a " + r.label()
