@@ -119,7 +119,7 @@ func newAppLifecycleManagerCmds(inv *invocation) *almCmds {
 
 // almResources returns the ported subgroups.
 func almResources() []almResource {
-	return []almResource{almSaasResource()}
+	return []almResource{almSaasResource(), almTenantsResource()}
 }
 
 // rest returns the v1 REST client for the api_endpoint_overrides/
@@ -251,8 +251,9 @@ func addALMArgFlags(c *cobra.Command, a almArg, update bool) {
 
 // --- argument parsing ---
 
-// almArgValue converts the value of a scalar argument.
-func (g *almCmds) almArgValue(cmd *cobra.Command, a almArg) (any, error) {
+// almArgValue converts the value of a scalar argument. With dry set it only
+// validates it: resource references are not resolved.
+func (g *almCmds) almArgValue(cmd *cobra.Command, a almArg, dry bool) (any, error) {
 	v, _ := cmd.Flags().GetString(a.flag)
 	switch a.kind {
 	case almInt:
@@ -271,6 +272,9 @@ func (g *almCmds) almArgValue(cmd *cobra.Command, a almArg) (any, error) {
 		}
 		return nil, fmt.Errorf("argument --%s: Invalid choice: '%s'.\n\nValid choices are [%s].", a.flag, v, strings.Join(order, ", "))
 	case almRef:
+		if dry {
+			return v, nil
+		}
 		return g.resourceName(cmd, a.collection, v, a.refNoun, "--"+a.flag)
 	}
 	return v, nil
@@ -592,8 +596,9 @@ func almCheckRequired(cmd *cobra.Command, args []almArg) error {
 	return nil
 }
 
-// createBody builds a create request body from the flags set.
-func (g *almCmds) createBody(cmd *cobra.Command, r almResource) (map[string]any, error) {
+// createBody builds a create request body from the flags set; see
+// almArgValue for dry.
+func (g *almCmds) createBody(cmd *cobra.Command, r almResource, dry bool) (map[string]any, error) {
 	if err := almCheckRequired(cmd, r.create); err != nil {
 		return nil, err
 	}
@@ -618,7 +623,7 @@ func (g *almCmds) createBody(cmd *cobra.Command, r almResource) (map[string]any,
 			}
 			almSetPath(body, a.field, labels)
 		default:
-			v, err := g.almArgValue(cmd, a)
+			v, err := g.almArgValue(cmd, a, dry)
 			if err != nil {
 				return nil, err
 			}
@@ -630,7 +635,7 @@ func (g *almCmds) createBody(cmd *cobra.Command, r almResource) (map[string]any,
 
 // applyUpdate applies the flags set to the current resource, as
 // gcloud-python's read_modify_update does, and returns the update mask paths.
-func (g *almCmds) applyUpdate(cmd *cobra.Command, r almResource, res map[string]any) ([]string, error) {
+func (g *almCmds) applyUpdate(cmd *cobra.Command, r almResource, res map[string]any, dry bool) ([]string, error) {
 	fl := cmd.Flags()
 	for _, a := range r.update {
 		if !a.clearable {
@@ -747,7 +752,7 @@ func (g *almCmds) applyUpdate(cmd *cobra.Command, r almResource, res map[string]
 			}
 		default:
 			if fl.Changed(a.flag) {
-				v, err := g.almArgValue(cmd, a)
+				v, err := g.almArgValue(cmd, a, dry)
 				if err != nil {
 					return nil, err
 				}
@@ -791,11 +796,16 @@ func almJSONNormal(v any) any {
 // --- commands ---
 
 func (g *almCmds) runCreate(cmd *cobra.Command, r almResource, id string) error {
+	// gcloud-python validates the flags before parsing resource arguments,
+	// and parses the positional resource before the referenced ones.
+	if _, err := g.createBody(cmd, r, true); err != nil {
+		return err
+	}
 	name, err := g.resourceName(cmd, r.collection, id, r.noun, r.argName)
 	if err != nil {
 		return err
 	}
-	body, err := g.createBody(cmd, r)
+	body, err := g.createBody(cmd, r, false)
 	if err != nil {
 		return err
 	}
@@ -907,13 +917,16 @@ func (g *almCmds) runList(cmd *cobra.Command, r almResource) error {
 }
 
 func (g *almCmds) runUpdate(cmd *cobra.Command, r almResource, id string) error {
+	// Validate the flags before parsing resource arguments and reading the
+	// resource, as gcloud-python does.
+	if _, err := g.applyUpdate(cmd, r, map[string]any{}, true); err != nil {
+		return err
+	}
 	name, err := g.resourceName(cmd, r.collection, id, r.noun, r.argName)
 	if err != nil {
 		return err
 	}
-	// Validate the flags before reading the resource, as gcloud-python parses
-	// arguments before making any request.
-	if _, err := g.applyUpdate(cmd, r, map[string]any{}); err != nil {
+	if _, err := g.applyUpdate(cmd, r, map[string]any{}, false); err != nil {
 		return err
 	}
 	c, err := g.rest()
@@ -928,7 +941,7 @@ func (g *almCmds) runUpdate(cmd *cobra.Command, r almResource, id string) error 
 	if res == nil {
 		res = map[string]any{}
 	}
-	mask, err := g.applyUpdate(cmd, r, res)
+	mask, err := g.applyUpdate(cmd, r, res, false)
 	if err != nil {
 		return err
 	}
@@ -980,5 +993,23 @@ func almSaasResource() almResource {
 		},
 		updateClears: []almGroupClear{{flag: "application-template", field: "applicationTemplate",
 			help: "Clear the composite application template"}},
+	}
+}
+
+// --- tenants ---
+
+func almTenantsResource() almResource {
+	return almResource{
+		use: "tenants", short: "Manage App Lifecycle Manager tenants.",
+		collection: "tenants", idParam: "tenantId", noun: "tenant", positional: "TENANT", argName: "tenant",
+		plural: "tenants",
+		create: []almArg{
+			{flag: "saas", field: "saas", kind: almRef, required: true, collection: "saas", refNoun: "saas",
+				help: "ID or fully qualified identifier of the SaaS offering that defines the product; it cannot be changed after the tenant is created"},
+			{flag: "consumer-resource", field: "consumerResource",
+				help: "Consumer resource that this tenant represents; it cannot be changed after it is set"},
+			almLabelsArg(false),
+		},
+		update: []almArg{almLabelsArg(true)},
 	}
 }
