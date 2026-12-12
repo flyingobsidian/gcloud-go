@@ -39,7 +39,7 @@ func almSubcommands(t *testing.T, group string) []string {
 }
 
 func TestALMGroups(t *testing.T) {
-	for _, group := range []string{"saas", "tenants"} {
+	for _, group := range []string{"saas", "tenants", "unit-kinds"} {
 		if got := strings.Join(almSubcommands(t, group), ","); got != "create,delete,describe,list,update" {
 			t.Errorf("app-lifecycle-manager %s subcommands = %s", group, got)
 		}
@@ -283,5 +283,151 @@ func TestALMErrorOrder(t *testing.T) {
 	}
 	if len(reqs()) != 0 {
 		t.Errorf("made requests: %+v", reqs())
+	}
+}
+
+func TestALMUnitKindsCreate(t *testing.T) {
+	inv, _, stderr, reqs := newALMInvocation(t, func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, `{}`) })
+	if err := runInvocation(inv, "app-lifecycle-manager", "unit-kinds", "create", "u", "--location=l", "--project=p",
+		"--saas=s", "--default-release=r",
+		"--dependencies=unitKind=d,alias=net", "--dependencies=unitKind=projects/q/locations/m/unitKinds/e",
+		"--input-variable-mappings=variable=vpc,from={dependency=net,outputVariable=vpc}",
+		"--output-variable-mappings=variable=o,to={dependency=net,inputVariable=i,ignoreForLookup=yes}",
+		"--app-params-group=g", "--scope-type=type-global",
+		"--application-template-component=c", "--application-template-component-revision=cr",
+		"--composite-ref-application-template=at", "--composite-ref-revision=r"); err != nil {
+		t.Fatal(err)
+	}
+	got := reqs()
+	if len(got) != 1 || got[0].path != "/v1/projects/p/locations/l/unitKinds" || got[0].query != "unitKindId=u" {
+		t.Fatalf("requests = %+v", got)
+	}
+	want := map[string]any{
+		"saas":           "projects/p/locations/l/saas/s",
+		"defaultRelease": "projects/p/locations/l/releases/r",
+		"dependencies": []any{
+			map[string]any{"unitKind": "projects/p/locations/l/unitKinds/d", "alias": "net"},
+			map[string]any{"unitKind": "projects/q/locations/m/unitKinds/e"},
+		},
+		"inputVariableMappings": []any{map[string]any{"variable": "vpc",
+			"from": map[string]any{"dependency": "net", "outputVariable": "vpc"}}},
+		"outputVariableMappings": []any{map[string]any{"variable": "o",
+			"to": map[string]any{"dependency": "net", "inputVariable": "i", "ignoreForLookup": true}}},
+		"appParams": map[string]any{"group": "g", "scope": map[string]any{"type": "TYPE_GLOBAL"}},
+		"applicationTemplateComponent": map[string]any{"component": "c", "revision": "cr",
+			"compositeRef": map[string]any{"applicationTemplate": "at", "revision": "r"}},
+	}
+	if !reflect.DeepEqual(got[0].body, want) {
+		t.Errorf("body = %v\nwant %v", got[0].body, want)
+	}
+	if stderr.String() != "Created unitKind [u].\n" {
+		t.Errorf("stderr = %q", stderr.String())
+	}
+}
+
+func TestALMUnitKindsCreateErrors(t *testing.T) {
+	inv, _, _, reqs := newALMInvocation(t, func(w http.ResponseWriter, r *http.Request) {})
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--scope-type=bogus"}, "argument --scope-type: Invalid choice: 'bogus'.\n\nValid choices are [type-global, type-regional]."},
+		{[]string{"--composite-ref-revision=r"}, "argument --composite-ref-revision: --composite-ref-application-template must be specified."},
+		{[]string{"--input-variable-mappings=variable=v,from={dependency=net}"},
+			"argument --input-variable-mappings: Key [outputVariable] required in dict arg but not provided"},
+		{[]string{"--input-variable-mappings=from={dependency=n,outputVariable=o}"},
+			"argument --input-variable-mappings: Key [variable] required in dict arg but not provided"},
+		{[]string{"--output-variable-mappings=variable=o,to={dependency=n,inputVariable=i,ignoreForLookup=maybe}"},
+			"argument --output-variable-mappings: Invalid flag value [maybe], expected one of [true, yes, false, no]"},
+	} {
+		args := append([]string{"app-lifecycle-manager", "unit-kinds", "create", "u", "--project=p", "--location=l", "--saas=s"}, tc.args...)
+		if err := runInvocation(inv, args...); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%v: err = %v, want %q", tc.args, err, tc.want)
+		}
+	}
+	err := runInvocation(inv, "app-lifecycle-manager", "unit-kinds", "create", "u", "--project=p", "--saas=s")
+	if want := "Error parsing [unit_kind].\nThe [unitKind] resource is not properly specified."; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("err = %v, want %q", err, want)
+	}
+	if len(reqs()) != 0 {
+		t.Errorf("made requests: %+v", reqs())
+	}
+}
+
+func TestALMUnitKindsUpdate(t *testing.T) {
+	const current = `{"name":"projects/p/locations/l/unitKinds/u","defaultRelease":"projects/p/locations/l/releases/r",` +
+		`"dependencies":[{"unitKind":"projects/p/locations/l/unitKinds/d","alias":"a"}],` +
+		`"appParams":{"group":"g","scope":{"type":"TYPE_REGIONAL"}},` +
+		`"applicationTemplateComponent":{"component":"c","compositeRef":{"applicationTemplate":"at","revision":"r"}}}`
+	for _, tc := range []struct {
+		args     []string
+		wantMask string
+		check    func(body map[string]any) bool
+	}{
+		// Clearing a group drops it without adding it to the mask.
+		{[]string{"--clear-default-release", "--clear-app-params", "--clear-application-template-component"}, "defaultRelease",
+			func(b map[string]any) bool {
+				_, rel := b["defaultRelease"]
+				_, app := b["appParams"]
+				_, atc := b["applicationTemplateComponent"]
+				return !rel && !app && !atc
+			}},
+		{[]string{"--scope-type=type-global", "--composite-ref-revision=r9", "--saas=s2"},
+			"appParams.scope.type%2CapplicationTemplateComponent.compositeRef.revision%2Csaas",
+			func(b map[string]any) bool {
+				return reflect.DeepEqual(b["appParams"], map[string]any{"group": "g", "scope": map[string]any{"type": "TYPE_GLOBAL"}}) &&
+					b["saas"] == "projects/p/locations/l/saas/s2"
+			}},
+		// Dependencies given by ID are expanded after --add/--remove compare them.
+		{[]string{"--add-dependencies=unitKind=d,alias=a", "--remove-dependencies=unitKind=d,alias=a"}, "dependencies",
+			func(b map[string]any) bool {
+				d := map[string]any{"unitKind": "projects/p/locations/l/unitKinds/d", "alias": "a"}
+				return reflect.DeepEqual(b["dependencies"], []any{d, d})
+			}},
+	} {
+		inv, _, _, reqs := newALMInvocation(t, func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, current) })
+		args := append([]string{"app-lifecycle-manager", "unit-kinds", "update", "u", "--location=l", "--project=p"}, tc.args...)
+		if err := runInvocation(inv, args...); err != nil {
+			t.Fatalf("%v: %v", tc.args, err)
+		}
+		got := reqs()
+		if len(got) != 2 || got[1].method != http.MethodPatch {
+			t.Fatalf("%v: requests = %+v", tc.args, got)
+		}
+		if got[1].query != "updateMask="+tc.wantMask {
+			t.Errorf("%v: query = %q, want updateMask=%s", tc.args, got[1].query, tc.wantMask)
+		}
+		if !tc.check(got[1].body) {
+			t.Errorf("%v: body = %v", tc.args, got[1].body)
+		}
+	}
+}
+
+// An optional resource reference that cannot be resolved is left unset, as
+// gcloud-python does; an update still lists it in the mask.
+func TestALMUnresolvedOptionalReference(t *testing.T) {
+	inv, _, _, reqs := newALMInvocation(t, func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, `{}`) })
+	if err := runInvocation(inv, "app-lifecycle-manager", "unit-kinds", "create", "projects/q/locations/m/unitKinds/u",
+		"--saas=projects/q/locations/m/saas/s", "--default-release=r"); err != nil {
+		t.Fatal(err)
+	}
+	if err := runInvocation(inv, "app-lifecycle-manager", "unit-kinds", "update", "projects/q/locations/m/unitKinds/u",
+		"--default-release=r"); err != nil {
+		t.Fatal(err)
+	}
+	got := reqs()
+	if len(got) != 3 {
+		t.Fatalf("requests = %+v", got)
+	}
+	if _, ok := got[0].body["defaultRelease"]; ok {
+		t.Errorf("create body = %v", got[0].body)
+	}
+	if _, ok := got[2].body["defaultRelease"]; ok || got[2].query != "updateMask=defaultRelease" {
+		t.Errorf("update = %s %v", got[2].query, got[2].body)
+	}
+	err := runInvocation(inv, "app-lifecycle-manager", "unit-kinds", "update", "u", "--location=l", "--project=p",
+		"--clear-default-release", "--default-release=x")
+	if want := "argument --clear-default-release: At most one of --clear-default-release | --default-release can be specified."; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("err = %v", err)
 	}
 }
