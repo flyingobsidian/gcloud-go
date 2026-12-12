@@ -1226,6 +1226,28 @@ No code change needed:
   `scope.type` is a free-form string in the vendored `apphub/v1` client, so
   `scope: {type: MULTI_REGIONAL}` already reaches the API.
 
+## App Lifecycle Manager 593.0.0–594.0.0 (#2140)
+
+Not yet implemented:
+
+- **`gcloud app-lifecycle-manager` promoted to GA** (593.0.0) — the group
+  (`flags`, `releases`, `rollout-kinds`, `rollouts`, `saas`, `tenants`,
+  `unit-kinds`, `unit-operations`, `units`; about 60 commands, mostly
+  declarative YAML over `saasservicemgmt/v1`) is now on the GA track, which
+  gcloud-go follows. gcloud-go has not ported it. Porting the whole group is
+  separate work beyond this sync. As noted for 589.0.0, the deprecated
+  `saas-runtime` alias should not be added.
+
+When the group is ported, it should include:
+
+- **`flags create --with-default-evaluation`** (594.0.0) — populates a
+  boolean flag with `Enabled`/`Disabled` variants and
+  `defaultVariant: Disabled`.
+- **`unit-kinds create|update --application-template-component`,
+  `--application-template-component-revision`,
+  `--composite-ref-application-template`, `--composite-ref-revision`** and
+  **`unit-kinds update --clear-application-template-component`** (593.0.0).
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
