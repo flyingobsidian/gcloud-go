@@ -1216,6 +1216,16 @@ No code change needed:
 - **Java SDK 5.2.0** (592.0.0) and **`app-engine-python` 1.9.119** (590.0.1)
   — bundled SDK components that gcloud-go does not ship.
 
+## App Hub 592.0.0 (#2139)
+
+No code change needed:
+
+- **`MULTI_REGIONAL` choice for `--scope-type` on `apphub applications
+  create`** (592.0.0) — gcloud-go's `applications create` takes the
+  `Application` body from `--config-file` and has no `--scope-type` flag.
+  `scope.type` is a free-form string in the vendored `apphub/v1` client, so
+  `scope: {type: MULTI_REGIONAL}` already reaches the API.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
