@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 // newALMInvocation returns an invocation whose saasservicemgmt calls go to
@@ -39,7 +40,7 @@ func almSubcommands(t *testing.T, group string) []string {
 }
 
 func TestALMGroups(t *testing.T) {
-	for _, group := range []string{"saas", "tenants", "unit-kinds", "releases", "rollout-kinds", "rollouts"} {
+	for _, group := range []string{"saas", "tenants", "unit-kinds", "releases", "rollout-kinds", "rollouts", "units"} {
 		if got := strings.Join(almSubcommands(t, group), ","); got != "create,delete,describe,list,update" {
 			t.Errorf("app-lifecycle-manager %s subcommands = %s", group, got)
 		}
@@ -616,5 +617,74 @@ func TestALMRollouts(t *testing.T) {
 		if err := runInvocation(inv, args...); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%v: err = %v, want %q", tc.args, err, tc.want)
 		}
+	}
+}
+
+func TestALMUnits(t *testing.T) {
+	inv, _, stderr, reqs := newALMInvocation(t, func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"name":"projects/p/locations/l/units/x","tenant":"projects/p/locations/l/tenants/t","application":"a"}`)
+	})
+	if err := runInvocation(inv, "app-lifecycle-manager", "units", "create", "x", "--location=l", "--project=p",
+		"--unit-kind=k", "--tenant=t", "--maintenance-pinned-until-time=2026-12-31T10:00:00.123456+01:00",
+		"--management-mode=system", "--application=app"); err != nil {
+		t.Fatal(err)
+	}
+	if err := runInvocation(inv, "app-lifecycle-manager", "units", "update", "x", "--location=l", "--project=p",
+		"--clear-tenant", "--clear-application"); err != nil {
+		t.Fatal(err)
+	}
+	got := reqs()
+	if len(got) != 3 {
+		t.Fatalf("requests = %+v", got)
+	}
+	want := map[string]any{
+		"unitKind":       "projects/p/locations/l/unitKinds/k",
+		"tenant":         "projects/p/locations/l/tenants/t",
+		"maintenance":    map[string]any{"pinnedUntilTime": "2026-12-31T10:00:00.123+01:00"},
+		"managementMode": "MANAGEMENT_MODE_SYSTEM",
+		"application":    "app",
+	}
+	if got[0].query != "unitId=x" || !reflect.DeepEqual(got[0].body, want) {
+		t.Errorf("create = %s %v", got[0].query, got[0].body)
+	}
+	if got[2].query != "updateMask=application%2Ctenant" || !reflect.DeepEqual(got[2].body, map[string]any{"name": "projects/p/locations/l/units/x"}) {
+		t.Errorf("update = %s %v", got[2].query, got[2].body)
+	}
+	if !strings.HasPrefix(stderr.String(), "Created unit [x].\nUpdated unit [x].\n") {
+		t.Errorf("stderr = %q", stderr.String())
+	}
+	err := runInvocation(inv, "app-lifecycle-manager", "units", "update", "x", "--location=l", "--project=p",
+		"--tenant=t2", "--clear-tenant")
+	if want := "argument --clear-tenant: At most one of --clear-tenant | --tenant can be specified."; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestALMParseDateTime(t *testing.T) {
+	now := time.Date(2026, 12, 12, 15, 36, 5, 630_000_000, time.UTC)
+	ny, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Skip(err)
+	}
+	for _, tc := range []struct {
+		in   string
+		loc  *time.Location
+		want string
+	}{
+		{"2026-12-31", time.UTC, "2026-12-31T00:00:00.000Z"},
+		{"20261231", time.UTC, "2026-12-31T00:00:00.000Z"},
+		{"2026-12-31T10:00:00.123456Z", ny, "2026-12-31T10:00:00.123Z"},
+		{"2026-12-31T10:00:00+01:00", time.UTC, "2026-12-31T10:00:00.000+01:00"},
+		{"2026-07-01 10:00", ny, "2026-07-01T10:00:00.000-04:00"},
+		{"P1D", time.UTC, "2026-12-13T15:36:05.630Z"},
+		{"-PT1H", time.UTC, "2026-12-12T14:36:05.630Z"},
+	} {
+		got, err := almParseDateTime(tc.in, now, tc.loc)
+		if err != nil || got != tc.want {
+			t.Errorf("almParseDateTime(%q) = %q, %v; want %q", tc.in, got, err, tc.want)
+		}
+	}
+	if _, err := almParseDateTime("bogus", now, time.UTC); err == nil || err.Error() != "Unknown string format: bogus" {
+		t.Errorf("bogus: err = %v", err)
 	}
 }
