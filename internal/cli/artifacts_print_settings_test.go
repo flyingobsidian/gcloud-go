@@ -1,6 +1,9 @@
 package cli
 
 import (
+	"encoding/base64"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -256,6 +259,37 @@ func TestSelectMavenTemplateMatrix(t *testing.T) {
 		}
 		if got := selectMavenTemplate(cfg, sa); got != tt.want {
 			t.Errorf("selectMavenTemplate(policy=%q, hasSA=%v) picked wrong template", tt.policy, tt.hasSA)
+		}
+	}
+}
+
+// TestGetServiceAccountCredsUniverseDomain checks --json-key rejects keys
+// from a non-default universe domain (gcloud-python 592.0.0, #2141).
+func TestGetServiceAccountCredsUniverseDomain(t *testing.T) {
+	grp := newArtifactsCmds(legacyTestInvocation())
+	dir := t.TempDir()
+	for _, tc := range []struct {
+		key     string
+		wantErr bool
+	}{
+		{`{"type":"service_account"}`, false},
+		{`{"type":"service_account","universe_domain":"googleapis.com"}`, false},
+		{`{"type":"service_account","universe_domain":"example.goog"}`, true},
+		{`["not","an","object"]`, false},
+	} {
+		p := filepath.Join(dir, "key.json")
+		if err := os.WriteFile(p, []byte(tc.key), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		got, err := grp.getServiceAccountCreds(p)
+		if tc.wantErr {
+			if err == nil || !strings.Contains(err.Error(), "non-default universe domains") {
+				t.Errorf("%s: err = %v, want non-default universe error", tc.key, err)
+			}
+			continue
+		}
+		if err != nil || got != base64.StdEncoding.EncodeToString([]byte(tc.key)) {
+			t.Errorf("%s: got %q, %v; want base64 of key", tc.key, got, err)
 		}
 	}
 }

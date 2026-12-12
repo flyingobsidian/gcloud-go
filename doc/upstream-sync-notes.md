@@ -1248,6 +1248,35 @@ When the group is ported, it should include:
   `--composite-ref-application-template`, `--composite-ref-revision`** and
   **`unit-kinds update --clear-application-template-component`** (593.0.0).
 
+## Artifact Registry 592.0.0–594.0.0 (#2141)
+
+Implemented:
+
+- **`artifacts attachments download` validates attachment file names**
+  (592.0.0). gcloud-go now names each downloaded file the way Python does:
+  the file's `artifactregistry.googleapis.com/file_name` annotation (fetched
+  with `files.get`), else the unescaped part of the file ID after its last
+  `:`. It previously used the file resource's base name. It then rejects
+  names that are empty or blank, `.` or `..`, contain `/`, `\` or NUL, start
+  with a Windows drive, or resolve through a symlink to outside
+  `--destination`. The error is `Invalid attachment file name: NAME`.
+- **`artifacts print-settings` rejects non-default-universe service account
+  credentials** (`command_lib/artifacts/print_settings/credentials.py`). A
+  `--json-key` file, or a stored service account credential, whose
+  `universe_domain` is not `googleapis.com` now fails with Python's
+  messages.
+
+No code change needed:
+
+- **`URI` positional of `artifacts vulnerabilities list` renamed to
+  `ARTIFACT_URI` in help text** (594.0.0) — help text only. gcloud-go's
+  `vulnerabilities list` takes the image via `--image` rather than a
+  positional.
+- **Help-text example updates** for `artifacts docker images list`
+  (regional `*-docker.pkg.dev` hosts) and `artifacts repositories
+  add-iam-policy-binding` (adds `--location`) — gcloud-go does not carry
+  these examples.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
