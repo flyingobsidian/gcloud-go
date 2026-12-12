@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -43,6 +44,8 @@ const (
 	almObjects                // a repeated message field set with ArgObject syntax
 	almLabels                 // a map field of labels
 	almRef                    // a resource reference stored as a relative name
+	almBool                   // an ArgObject boolean key
+	almMessage                // an ArgObject nested message key
 )
 
 // almChoice maps a choice flag value to its enum value.
@@ -50,8 +53,10 @@ type almChoice struct{ arg, enum string }
 
 // almSpecField is one key of an ArgObject message.
 type almSpecField struct {
-	key  string // the key on the command line and in the JSON body
-	kind almKind
+	key      string // the key on the command line and in the JSON body
+	kind     almKind
+	required bool
+	sub      []almSpecField // almMessage: the nested message keys
 }
 
 // almArg is one declarative argument of a create or update command.
@@ -92,6 +97,10 @@ type almResource struct {
 	create       []almArg
 	update       []almArg
 	updateClears []almGroupClear
+
+	// hook, when set, is gcloud-python's modify_request_hook: it adjusts the
+	// create or update body; parent is projects/P/locations/L of the resource.
+	hook func(parent string, body map[string]any)
 }
 
 // almCmds holds the app-lifecycle-manager group of one invocation.
@@ -119,7 +128,7 @@ func newAppLifecycleManagerCmds(inv *invocation) *almCmds {
 
 // almResources returns the ported subgroups.
 func almResources() []almResource {
-	return []almResource{almSaasResource(), almTenantsResource()}
+	return []almResource{almSaasResource(), almTenantsResource(), almUnitKindsResource()}
 }
 
 // rest returns the v1 REST client for the api_endpoint_overrides/
@@ -138,26 +147,41 @@ func (g *almCmds) rest() (*restClient, error) {
 
 var almLocationRE = regexp.MustCompile(`^projects/[^/]+/locations/[^/]+$`)
 
+// errALMUnresolved is resourceName's error for an optional resource
+// reference whose location cannot be resolved: gcloud-python leaves such an
+// argument unset.
+var errALMUnresolved = errors.New("resource reference not resolved")
+
 // almNotSpecified is gcloud-python's error for a resource argument whose
-// location cannot be resolved.
-func almNotSpecified(noun, arg string) error {
+// location cannot be resolved: parse is the argument's name ("unit_kind"),
+// noun the resource's ("unitKind") and arg how it is given ("--unit-kind").
+func almNotSpecified(parse, noun, arg string) error {
 	return fmt.Errorf("Error parsing [%s].\nThe [%s] resource is not properly specified.\n"+
 		"Failed to find attribute [location]. The attribute can be set in the following ways:\n"+
 		"- provide the argument `%s` on the command line with a fully specified name\n"+
-		"- provide the argument `--location` on the command line", noun, noun, arg)
+		"- provide the argument `--location` on the command line", parse, noun, arg)
+}
+
+// primaryName resolves the positional resource of a command of r.
+func (g *almCmds) primaryName(cmd *cobra.Command, r almResource, id string) (string, error) {
+	name, err := g.resourceName(cmd, r.collection, id)
+	if errors.Is(err, errALMUnresolved) {
+		return "", almNotSpecified(r.argName, r.noun, r.argName)
+	}
+	return name, err
 }
 
 // resourceName resolves a resource ID (or full resource name) in collection,
 // with the project from --project/core/project and the location from
-// --location.
-func (g *almCmds) resourceName(cmd *cobra.Command, collection, id, noun, arg string) (string, error) {
+// --location; it returns errALMUnresolved without a location.
+func (g *almCmds) resourceName(cmd *cobra.Command, collection, id string) (string, error) {
 	full := regexp.MustCompile(`^projects/[^/]+/locations/[^/]+/` + regexp.QuoteMeta(collection) + `/[^/]+$`)
 	if full.MatchString(id) {
 		return id, nil
 	}
 	location, _ := cmd.Flags().GetString("location")
 	if location == "" {
-		return "", almNotSpecified(noun, arg)
+		return "", errALMUnresolved
 	}
 	project, err := g.inv.project()
 	if err != nil {
@@ -270,12 +294,17 @@ func (g *almCmds) almArgValue(cmd *cobra.Command, a almArg, dry bool) (any, erro
 			}
 			order = append(order, c.arg)
 		}
+		sort.Strings(order)
 		return nil, fmt.Errorf("argument --%s: Invalid choice: '%s'.\n\nValid choices are [%s].", a.flag, v, strings.Join(order, ", "))
 	case almRef:
 		if dry {
 			return v, nil
 		}
-		return g.resourceName(cmd, a.collection, v, a.refNoun, "--"+a.flag)
+		name, err := g.resourceName(cmd, a.collection, v)
+		if errors.Is(err, errALMUnresolved) && a.required {
+			return nil, almNotSpecified(strings.ReplaceAll(a.flag, "-", "_"), a.refNoun, "--"+a.flag)
+		}
+		return name, err
 	}
 	return v, nil
 }
@@ -425,7 +454,8 @@ func almObjectsValue(flag string, values []string, spec []almSpecField) ([]any, 
 }
 
 // almConvertMessage validates the keys of an ArgObject message and converts
-// its values to their field types.
+// its values to their field types. Like gcloud-python, it reports errors in
+// nested messages before missing required keys.
 func almConvertMessage(flag string, m map[string]any, spec []almSpecField) (map[string]any, error) {
 	out := map[string]any{}
 	keys := make([]string, 0, len(m))
@@ -443,24 +473,54 @@ func almConvertMessage(flag string, m map[string]any, spec []almSpecField) (map[
 			sort.Strings(valid)
 			return nil, fmt.Errorf("argument --%s: valid keys are [%s]; received: %s", flag, strings.Join(valid, ", "), k)
 		}
-		v := m[k]
-		switch spec[i].kind {
-		case almEnum:
-			if s, ok := v.(string); ok {
-				v = strings.ToUpper(strings.ReplaceAll(s, "-", "_"))
-			}
-		case almInt:
-			if s, ok := v.(string); ok {
-				n, err := strconv.ParseInt(s, 10, 64)
-				if err != nil {
-					return nil, fmt.Errorf("argument --%s: invalid int value: '%s'", flag, s)
-				}
-				v = n
-			}
+		v, err := almConvertValue(flag, m[k], spec[i])
+		if err != nil {
+			return nil, err
 		}
 		out[k] = v
 	}
+	for _, f := range spec {
+		if _, ok := out[f.key]; f.required && !ok {
+			return nil, fmt.Errorf("argument --%s: Key [%s] required in dict arg but not provided", flag, f.key)
+		}
+	}
 	return out, nil
+}
+
+// almConvertValue converts one ArgObject value to the type of its key.
+func almConvertValue(flag string, v any, f almSpecField) (any, error) {
+	s, isString := v.(string)
+	switch f.kind {
+	case almEnum:
+		if isString {
+			return strings.ToUpper(strings.ReplaceAll(s, "-", "_")), nil
+		}
+	case almInt:
+		if isString {
+			n, err := strconv.ParseInt(s, 10, 64)
+			if err != nil {
+				return nil, fmt.Errorf("argument --%s: invalid int value: '%s'", flag, s)
+			}
+			return n, nil
+		}
+	case almBool:
+		if isString {
+			switch strings.ToLower(s) {
+			case "true", "yes":
+				return true, nil
+			case "false", "no":
+				return false, nil
+			}
+			return nil, fmt.Errorf("argument --%s: Invalid flag value [%s], expected one of [true, yes, false, no]", flag, s)
+		}
+	case almMessage:
+		sub, ok := v.(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("argument --%s: expected a message for [%s], received: %v", flag, f.key, v)
+		}
+		return almConvertMessage(flag, sub, f.sub)
+	}
+	return v, nil
 }
 
 // almIsValidLabelValue is gcloud-python's labels_util.IsValidLabelValue.
@@ -624,6 +684,9 @@ func (g *almCmds) createBody(cmd *cobra.Command, r almResource, dry bool) (map[s
 			almSetPath(body, a.field, labels)
 		default:
 			v, err := g.almArgValue(cmd, a, dry)
+			if errors.Is(err, errALMUnresolved) {
+				continue
+			}
 			if err != nil {
 				return nil, err
 			}
@@ -648,6 +711,10 @@ func (g *almCmds) applyUpdate(cmd *cobra.Command, r almResource, res map[string]
 		case almLabels:
 			others = []string{"update-" + a.flag, "clear-" + a.flag, "remove-" + a.flag}
 		default:
+			if fl.Changed(a.flag) && fl.Changed("clear-"+a.flag) {
+				return nil, fmt.Errorf("argument --clear-%s: At most one of --clear-%s | --%s can be specified.",
+					a.flag, a.flag, a.flag)
+			}
 			continue
 		}
 		if fl.Changed(a.flag) && slices.ContainsFunc(others, fl.Changed) {
@@ -753,10 +820,14 @@ func (g *almCmds) applyUpdate(cmd *cobra.Command, r almResource, res map[string]
 		default:
 			if fl.Changed(a.flag) {
 				v, err := g.almArgValue(cmd, a, dry)
-				if err != nil {
+				switch {
+				case errors.Is(err, errALMUnresolved):
+					// Left unset, but still in the update mask.
+				case err != nil:
 					return nil, err
+				default:
+					almSetPath(res, a.field, v)
 				}
-				almSetPath(res, a.field, v)
 				changed = true
 			}
 			if a.clearable {
@@ -801,13 +872,16 @@ func (g *almCmds) runCreate(cmd *cobra.Command, r almResource, id string) error 
 	if _, err := g.createBody(cmd, r, true); err != nil {
 		return err
 	}
-	name, err := g.resourceName(cmd, r.collection, id, r.noun, r.argName)
+	name, err := g.primaryName(cmd, r, id)
 	if err != nil {
 		return err
 	}
 	body, err := g.createBody(cmd, r, false)
 	if err != nil {
 		return err
+	}
+	if r.hook != nil {
+		r.hook(path.Dir(path.Dir(name)), body)
 	}
 	c, err := g.rest()
 	if err != nil {
@@ -833,7 +907,7 @@ func (g *almCmds) emitIfFormat(v map[string]any) error {
 }
 
 func (g *almCmds) runDelete(cmd *cobra.Command, r almResource, id string) error {
-	name, err := g.resourceName(cmd, r.collection, id, r.noun, r.argName)
+	name, err := g.primaryName(cmd, r, id)
 	if err != nil {
 		return err
 	}
@@ -854,7 +928,7 @@ func (g *almCmds) runDelete(cmd *cobra.Command, r almResource, id string) error 
 }
 
 func (g *almCmds) runDescribe(cmd *cobra.Command, r almResource, id string) error {
-	name, err := g.resourceName(cmd, r.collection, id, r.noun, r.argName)
+	name, err := g.primaryName(cmd, r, id)
 	if err != nil {
 		return err
 	}
@@ -922,7 +996,7 @@ func (g *almCmds) runUpdate(cmd *cobra.Command, r almResource, id string) error 
 	if _, err := g.applyUpdate(cmd, r, map[string]any{}, true); err != nil {
 		return err
 	}
-	name, err := g.resourceName(cmd, r.collection, id, r.noun, r.argName)
+	name, err := g.primaryName(cmd, r, id)
 	if err != nil {
 		return err
 	}
@@ -944,6 +1018,9 @@ func (g *almCmds) runUpdate(cmd *cobra.Command, r almResource, id string) error 
 	mask, err := g.applyUpdate(cmd, r, res, false)
 	if err != nil {
 		return err
+	}
+	if r.hook != nil {
+		r.hook(path.Dir(path.Dir(name)), res)
 	}
 	var out map[string]any
 	q := url.Values{"updateMask": {strings.Join(mask, ",")}}
@@ -1011,5 +1088,101 @@ func almTenantsResource() almResource {
 			almLabelsArg(false),
 		},
 		update: []almArg{almLabelsArg(true)},
+	}
+}
+
+// --- unit-kinds ---
+
+// almVariableMappingSpec returns the VariableMapping message of
+// --input-variable-mappings and --output-variable-mappings.
+func almVariableMappingSpec() []almSpecField {
+	return []almSpecField{
+		{key: "variable", required: true},
+		{key: "from", kind: almMessage, sub: []almSpecField{
+			{key: "dependency", required: true},
+			{key: "outputVariable", required: true},
+		}},
+		{key: "to", kind: almMessage, sub: []almSpecField{
+			{key: "dependency", required: true},
+			{key: "inputVariable", required: true},
+			{key: "ignoreForLookup", kind: almBool},
+		}},
+	}
+}
+
+// almAddParentToDependencies is gcloud-python's AddParentToDependencies:
+// dependency unit kinds given by ID become relative names in parent.
+func almAddParentToDependencies(parent string, body map[string]any) {
+	deps, _ := body["dependencies"].([]any)
+	for _, d := range deps {
+		m, ok := d.(map[string]any)
+		if !ok {
+			continue
+		}
+		if uk, ok := m["unitKind"].(string); ok && !strings.HasPrefix(uk, "projects/") {
+			m["unitKind"] = parent + "/unitKinds/" + uk
+		}
+	}
+}
+
+func almUnitKindsResource() almResource {
+	defaultRelease := func(clearable bool) almArg {
+		return almArg{flag: "default-release", field: "defaultRelease", kind: almRef, clearable: clearable,
+			collection: "releases", refNoun: "release",
+			help: "ID or fully qualified identifier of the release to use by default when creating new units of this unit kind"}
+	}
+	saas := func(required bool) almArg {
+		return almArg{flag: "saas", field: "saas", kind: almRef, required: required, collection: "saas", refNoun: "saas",
+			help: "ID or fully qualified identifier of the SaaS offering that defines the product; it cannot be changed after it is set"}
+	}
+	objects := func(clearable bool) []almArg {
+		return []almArg{
+			{flag: "dependencies", field: "dependencies", kind: almObjects, clearable: clearable,
+				spec: []almSpecField{{key: "unitKind"}, {key: "alias"}},
+				help: "Dependencies on other unit kinds (unitKind=UNIT_KIND,alias=ALIAS; repeat the flag for multiple dependencies)"},
+			{flag: "input-variable-mappings", field: "inputVariableMappings", kind: almObjects, clearable: clearable,
+				spec: almVariableMappingSpec(),
+				help: "Mappings of input variables to dependency output variables (variable=VARIABLE,from={dependency=DEPENDENCY,outputVariable=OUTPUT_VARIABLE})"},
+			{flag: "output-variable-mappings", field: "outputVariableMappings", kind: almObjects, clearable: clearable,
+				spec: almVariableMappingSpec(),
+				help: "Mappings of output variables to dependency input variables (variable=VARIABLE,to={dependency=DEPENDENCY,inputVariable=INPUT_VARIABLE[,ignoreForLookup=BOOL]})"},
+		}
+	}
+	groups := func(create bool) []almArg {
+		revision := almArg{flag: "composite-ref-revision", field: "applicationTemplateComponent.compositeRef.revision",
+			help: "Revision of the composite application template"}
+		if create {
+			revision.requires = "composite-ref-application-template"
+		}
+		return []almArg{
+			{flag: "app-params-group", field: "appParams.group", help: "Group of the application parameters"},
+			{flag: "scope-type", field: "appParams.scope.type", kind: almEnum,
+				choices: []almChoice{{"type-regional", "TYPE_REGIONAL"}, {"type-global", "TYPE_GLOBAL"}},
+				help:    "Scope type of the application: type-regional or type-global"},
+			{flag: "composite-ref-application-template", field: "applicationTemplateComponent.compositeRef.applicationTemplate",
+				help: "Full resource name of the composite application template"},
+			revision,
+			{flag: "application-template-component", field: "applicationTemplateComponent.component",
+				help: "Component of the Application Design Center application template that this unit kind imports"},
+			{flag: "application-template-component-revision", field: "applicationTemplateComponent.revision",
+				help: "Revision of the application template component"},
+		}
+	}
+	create := append([]almArg{defaultRelease(false), saas(true)}, objects(false)...)
+	create = append(append(create, groups(true)...), almLabelsArg(false))
+	update := append([]almArg{defaultRelease(true), saas(false)}, objects(true)...)
+	update = append(append(update, groups(false)...), almLabelsArg(true))
+	return almResource{
+		use: "unit-kinds", short: "Manage App Lifecycle Manager unit kinds.",
+		collection: "unitKinds", idParam: "unitKindId", noun: "unitKind", positional: "UNIT_KIND", argName: "unit_kind",
+		plural: "unit kinds",
+		create: create,
+		update: update,
+		updateClears: []almGroupClear{
+			{flag: "app-params", field: "appParams", help: "Clear the application parameters"},
+			{flag: "application-template-component", field: "applicationTemplateComponent",
+				help: "Clear the application template component"},
+		},
+		hook: almAddParentToDependencies,
 	}
 }
