@@ -39,7 +39,7 @@ func almSubcommands(t *testing.T, group string) []string {
 }
 
 func TestALMGroups(t *testing.T) {
-	for _, group := range []string{"saas", "tenants", "unit-kinds"} {
+	for _, group := range []string{"saas", "tenants", "unit-kinds", "releases"} {
 		if got := strings.Join(almSubcommands(t, group), ","); got != "create,delete,describe,list,update" {
 			t.Errorf("app-lifecycle-manager %s subcommands = %s", group, got)
 		}
@@ -429,5 +429,86 @@ func TestALMUnresolvedOptionalReference(t *testing.T) {
 		"--clear-default-release", "--default-release=x")
 	if want := "argument --clear-default-release: At most one of --clear-default-release | --default-release can be specified."; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("err = %v", err)
+	}
+}
+
+func TestALMReleasesCreate(t *testing.T) {
+	inv, _, stderr, reqs := newALMInvocation(t, func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, `{}`) })
+	if err := runInvocation(inv, "app-lifecycle-manager", "releases", "create", "r", "--location=l", "--project=p",
+		"--unit-kind=u", "--blueprint-package=pkg",
+		"--upgradeable-from-releases=ignored", "--upgradeable-from-releases=a,projects/q/locations/m/releases/b",
+		"--input-variable-defaults=variable=v,value=x,type=string", "--input-variable-defaults=variable=w,type=type-unspecified"); err != nil {
+		t.Fatal(err)
+	}
+	got := reqs()
+	if len(got) != 1 || got[0].path != "/v1/projects/p/locations/l/releases" || got[0].query != "releaseId=r" {
+		t.Fatalf("requests = %+v", got)
+	}
+	want := map[string]any{
+		"unitKind":  "projects/p/locations/l/unitKinds/u",
+		"blueprint": map[string]any{"package": "pkg"},
+		"releaseRequirements": map[string]any{"upgradeableFromReleases": []any{
+			"projects/p/locations/l/releases/a", "projects/q/locations/m/releases/b"}},
+		"inputVariableDefaults": []any{
+			map[string]any{"variable": "v", "value": "x", "type": "STRING"},
+			map[string]any{"variable": "w", "type": "TYPE_UNSPECIFIED"},
+		},
+	}
+	if !reflect.DeepEqual(got[0].body, want) {
+		t.Errorf("body = %v\nwant %v", got[0].body, want)
+	}
+	if stderr.String() != "Created release [r].\n" {
+		t.Errorf("stderr = %q", stderr.String())
+	}
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{nil, "argument --blueprint-package --unit-kind: Must be specified."},
+		{[]string{"--unit-kind=u", "--blueprint-package=p", "--input-variable-defaults=variable=v,type=bogus"},
+			"argument --input-variable-defaults: Invalid choice: bogus. Valid choices are: [bool, int, list, string, struct, type-unspecified]."},
+	} {
+		args := append([]string{"app-lifecycle-manager", "releases", "create", "r", "--location=l", "--project=p"}, tc.args...)
+		if err := runInvocation(inv, args...); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%v: err = %v, want %q", tc.args, err, tc.want)
+		}
+	}
+}
+
+func TestALMReleasesUpdate(t *testing.T) {
+	const current = `{"name":"projects/p/locations/l/releases/r",` +
+		`"releaseRequirements":{"upgradeableFromReleases":["projects/p/locations/l/releases/r0"]},` +
+		`"inputVariableDefaults":[{"variable":"v","type":"STRING","value":"x"}]}`
+	for _, tc := range []struct {
+		args     []string
+		wantMask string
+		check    func(body map[string]any) bool
+	}{
+		// --add skips items already present, but not duplicates among the
+		// added ones; IDs are expanded after the comparison.
+		{[]string{"--add-upgradeable-from-releases=projects/p/locations/l/releases/r0,b,b,r0"},
+			"releaseRequirements.upgradeableFromReleases",
+			func(b map[string]any) bool {
+				return reflect.DeepEqual(almGetPath(b, "releaseRequirements.upgradeableFromReleases"), []any{
+					"projects/p/locations/l/releases/r0", "projects/p/locations/l/releases/b",
+					"projects/p/locations/l/releases/b", "projects/p/locations/l/releases/r0"})
+			}},
+		{[]string{"--remove-upgradeable-from-releases=projects/p/locations/l/releases/r0",
+			"--remove-input-variable-defaults=variable=v,type=string,value=x"},
+			"inputVariableDefaults%2CreleaseRequirements.upgradeableFromReleases",
+			func(b map[string]any) bool {
+				_, ok := b["inputVariableDefaults"]
+				return !ok && reflect.DeepEqual(b["releaseRequirements"], map[string]any{})
+			}},
+	} {
+		inv, _, _, reqs := newALMInvocation(t, func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, current) })
+		args := append([]string{"app-lifecycle-manager", "releases", "update", "r", "--location=l", "--project=p"}, tc.args...)
+		if err := runInvocation(inv, args...); err != nil {
+			t.Fatalf("%v: %v", tc.args, err)
+		}
+		got := reqs()
+		if len(got) != 2 || got[1].query != "updateMask="+tc.wantMask || !tc.check(got[1].body) {
+			t.Errorf("%v: requests = %+v", tc.args, got)
+		}
 	}
 }
