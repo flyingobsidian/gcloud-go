@@ -218,7 +218,7 @@ func (g *almCmds) newResourceCmd(r almResource) *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error { return g.runUpdate(cmd, r, args[0]) },
 	}
 	for _, c := range []*cobra.Command{create, del, describe, update} {
-		c.Flags().String("location", "", "Location of the "+r.noun+" (unless "+r.positional+" is a full resource name)")
+		c.Flags().String("location", "", "Location of the "+r.label()+" (unless "+r.positional+" is a full resource name)")
 	}
 	list.Flags().String("location", "", `Location of the `+r.plural+` to list; "-" (the default) lists all locations`)
 	list.Flags().Int("limit", 0, "Maximum number of resources to list")
@@ -238,6 +238,8 @@ func (g *almCmds) newResourceCmd(r almResource) *cobra.Command {
 	return group
 }
 
+// article is the resource in brief help with its indefinite article, e.g.
+// "a unit kind".
 func (r almResource) article() string {
 	switch r.label()[0] {
 	case 'a', 'e', 'i', 'o':
