@@ -40,7 +40,7 @@ func almSubcommands(t *testing.T, group string) []string {
 }
 
 func TestALMGroups(t *testing.T) {
-	for _, group := range []string{"saas", "tenants", "unit-kinds", "releases", "rollout-kinds", "rollouts", "units"} {
+	for _, group := range []string{"saas", "tenants", "unit-kinds", "releases", "rollout-kinds", "rollouts", "units", "unit-operations"} {
 		if got := strings.Join(almSubcommands(t, group), ","); got != "create,delete,describe,list,update" {
 			t.Errorf("app-lifecycle-manager %s subcommands = %s", group, got)
 		}
@@ -686,5 +686,88 @@ func TestALMParseDateTime(t *testing.T) {
 	}
 	if _, err := almParseDateTime("bogus", now, time.UTC); err == nil || err.Error() != "Unknown string format: bogus" {
 		t.Errorf("bogus: err = %v", err)
+	}
+}
+
+func TestALMUnitOperationsCreate(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want map[string]any
+	}{
+		{[]string{"--provision", "--provision-release=r", "--provision-input-variables=variable=v,value=x,type=string",
+			"--parent-unit-operation=po", "--rollout=ro", "--cancel", "--schedule-start-time=2099-01-01T10:00:00Z"},
+			map[string]any{"unit": "projects/p/locations/l/units/u", "cancel": true,
+				"provision": map[string]any{"release": "projects/p/locations/l/releases/r",
+					"inputVariables": []any{map[string]any{"variable": "v", "value": "x", "type": "STRING"}}},
+				"parentUnitOperation": "projects/p/locations/l/unitOperations/po",
+				"rollout":             "projects/p/locations/l/rollouts/ro",
+				"schedule":            map[string]any{"startTime": "2099-01-01T10:00:00.000Z"}}},
+		// --upgrade alone sends an empty operation; cancel defaults to false.
+		{[]string{"--upgrade"}, map[string]any{"unit": "projects/p/locations/l/units/u", "cancel": false, "upgrade": map[string]any{}}},
+		{[]string{"--deprovision"}, map[string]any{"unit": "projects/p/locations/l/units/u", "cancel": false, "deprovision": map[string]any{}}},
+	} {
+		inv, _, stderr, reqs := newALMInvocation(t, func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, `{}`) })
+		args := append([]string{"app-lifecycle-manager", "unit-operations", "create", "o", "--location=l", "--project=p", "--unit=u"}, tc.args...)
+		if err := runInvocation(inv, args...); err != nil {
+			t.Fatalf("%v: %v", tc.args, err)
+		}
+		got := reqs()
+		if len(got) != 1 || got[0].query != "unitOperationId=o" || !reflect.DeepEqual(got[0].body, tc.want) {
+			t.Errorf("%v: requests = %+v", tc.args, got)
+		}
+		if stderr.String() != "Created unitOperation [o].\n" {
+			t.Errorf("stderr = %q", stderr.String())
+		}
+	}
+	inv, _, _, reqs := newALMInvocation(t, func(w http.ResponseWriter, r *http.Request) {})
+	err := runInvocation(inv, "app-lifecycle-manager", "unit-operations", "create", "o", "--location=l", "--project=p",
+		"--unit=u", "--upgrade", "--provision-release=r")
+	if want := "argument --provision --provision-input-variables --provision-release: At most one of --deprovision | " +
+		"--provision --provision-input-variables --provision-release | --upgrade --upgrade-input-variables --upgrade-release can be specified."; err == nil || err.Error() != want {
+		t.Errorf("err = %v", err)
+	}
+	if len(reqs()) != 0 {
+		t.Errorf("made requests: %+v", reqs())
+	}
+}
+
+func TestALMUnitOperationsUpdate(t *testing.T) {
+	const current = `{"name":"projects/p/locations/l/unitOperations/o","unit":"projects/p/locations/l/units/u",` +
+		`"provision":{"release":"projects/p/locations/l/releases/r","inputVariables":[{"variable":"v","value":"x"}]}}`
+	for _, tc := range []struct {
+		args     []string
+		wantMask string
+		want     map[string]any
+	}{
+		// Operation types without a flag set are dropped from the body.
+		{[]string{"--update-labels=n=1"}, "labels",
+			map[string]any{"name": "projects/p/locations/l/unitOperations/o", "unit": "projects/p/locations/l/units/u",
+				"labels": map[string]any{"n": "1"}}},
+		{[]string{"--add-provision-input-variables=variable=w"}, "provision.inputVariables",
+			map[string]any{"name": "projects/p/locations/l/unitOperations/o", "unit": "projects/p/locations/l/units/u",
+				"provision": map[string]any{"release": "projects/p/locations/l/releases/r",
+					"inputVariables": []any{map[string]any{"variable": "v", "value": "x"}, map[string]any{"variable": "w"}}}}},
+		// HandleEmptyUpgrade ignores --add-upgrade-input-variables.
+		{[]string{"--upgrade", "--add-upgrade-input-variables=variable=w"}, "upgrade.inputVariables",
+			map[string]any{"name": "projects/p/locations/l/unitOperations/o", "unit": "projects/p/locations/l/units/u",
+				"upgrade": map[string]any{}}},
+		{[]string{"--cancel"}, "cancel",
+			map[string]any{"name": "projects/p/locations/l/unitOperations/o", "unit": "projects/p/locations/l/units/u", "cancel": true}},
+	} {
+		inv, _, _, reqs := newALMInvocation(t, func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, current) })
+		args := append([]string{"app-lifecycle-manager", "unit-operations", "update", "o", "--location=l", "--project=p"}, tc.args...)
+		if err := runInvocation(inv, args...); err != nil {
+			t.Fatalf("%v: %v", tc.args, err)
+		}
+		got := reqs()
+		if len(got) != 2 || got[1].query != "updateMask="+tc.wantMask || !reflect.DeepEqual(got[1].body, tc.want) {
+			t.Errorf("%v: requests = %+v", tc.args, got)
+		}
+	}
+	inv, _, _, _ := newALMInvocation(t, func(w http.ResponseWriter, r *http.Request) {})
+	err := runInvocation(inv, "app-lifecycle-manager", "unit-operations", "update", "o", "--location=l", "--project=p",
+		"--upgrade", "--deprovision")
+	if want := "argument --deprovision: At most one of --deprovision | --provision --clear-provision-release | "; err == nil || !strings.HasPrefix(err.Error(), want) {
+		t.Errorf("err = %v", err)
 	}
 }
