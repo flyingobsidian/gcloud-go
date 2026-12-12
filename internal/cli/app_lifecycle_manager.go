@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/spf13/cobra"
@@ -48,6 +49,7 @@ const (
 	almMessage                 // an ArgObject nested message key
 	almStrings                 // a repeated string field (comma-separated values)
 	almFlagBool                // a boolean field set with --FLAG or --no-FLAG
+	almTime                    // a timestamp parsed as gcloud's times.ParseDateTime
 )
 
 // almChoice maps a choice flag value to its enum value.
@@ -133,7 +135,7 @@ func newAppLifecycleManagerCmds(inv *invocation) *almCmds {
 // almResources returns the ported subgroups.
 func almResources() []almResource {
 	return []almResource{almSaasResource(), almTenantsResource(), almUnitKindsResource(), almReleasesResource(),
-		almRolloutKindsResource(), almRolloutsResource()}
+		almRolloutKindsResource(), almRolloutsResource(), almUnitsResource()}
 }
 
 // rest returns the v1 REST client for the api_endpoint_overrides/
@@ -311,6 +313,8 @@ func (g *almCmds) almArgValue(cmd *cobra.Command, a almArg, dry bool) (any, erro
 		}
 		sort.Strings(order)
 		return nil, fmt.Errorf("argument --%s: Invalid choice: '%s'.\n\nValid choices are [%s].", a.flag, v, strings.Join(order, ", "))
+	case almTime:
+		return almParseDateTime(v, time.Now(), time.Local)
 	case almRef:
 		if dry {
 			return v, nil
@@ -322,6 +326,53 @@ func (g *almCmds) almArgValue(cmd *cobra.Command, a almArg, dry bool) (any, erro
 		return name, err
 	}
 	return v, nil
+}
+
+// almDateTimeLayouts are the date/time forms almParseDateTime accepts,
+// without and with a zone.
+func almDateTimeLayouts() []string {
+	return []string{
+		"2006-01-02T15:04:05.999999999Z07:00", "2006-01-02T15:04:05.999999999Z0700",
+		"2006-01-02 15:04:05.999999999Z07:00", "2006-01-02T15:04Z07:00",
+		"2006-01-02T15:04:05.999999999", "2006-01-02 15:04:05.999999999",
+		"2006-01-02T15:04", "2006-01-02 15:04", "2006-01-02", "20060102",
+	}
+}
+
+// almParseDateTime parses a timestamp as gcloud-python's
+// times.ParseDateTime does (an RFC 3339 / ISO 8601 date and time, a time
+// without a zone being in loc, or an ISO 8601 duration after now, before now
+// with a leading "-") and formats it as times.FormatDateTime does:
+// millisecond precision and a "Z" or ±HH:MM offset.
+func almParseDateTime(s string, now time.Time, loc *time.Location) (string, error) {
+	var t time.Time
+	parsed := false
+	if d, neg := strings.CutPrefix(s, "-"); strings.HasPrefix(strings.ToUpper(d), "P") {
+		dur, err := parseGcloudDuration(d)
+		if err != nil {
+			return "", fmt.Errorf("Unknown string format: %s", s)
+		}
+		if neg {
+			dur = -dur
+		}
+		t, parsed = now.In(loc).Add(dur), true
+	}
+	for _, layout := range almDateTimeLayouts() {
+		if parsed {
+			break
+		}
+		if v, err := time.ParseInLocation(layout, s, loc); err == nil {
+			t, parsed = v, true
+		}
+	}
+	if !parsed {
+		return "", fmt.Errorf("Unknown string format: %s", s)
+	}
+	out := t.Format("2006-01-02T15:04:05.000")
+	if _, off := t.Zone(); off == 0 {
+		return out + "Z", nil
+	}
+	return out + t.Format("-07:00"), nil
 }
 
 // almLoadStructured parses a JSON value, or a .json/.yaml file, as gcloud's
@@ -1376,5 +1427,34 @@ func almRolloutsResource() almResource {
 		plural: "rollouts",
 		create: create, update: update,
 		updateClears: []almGroupClear{{flag: "control", field: "control", help: "Clear the rollout control"}},
+	}
+}
+
+// --- units ---
+
+func almUnitsResource() almResource {
+	refs := func(clearable bool) []almArg {
+		return []almArg{
+			{flag: "unit-kind", field: "unitKind", kind: almRef, clearable: clearable, collection: "unitKinds", refNoun: "unitKind",
+				help: "ID or fully qualified identifier of the unit kind of the unit"},
+			{flag: "tenant", field: "tenant", kind: almRef, clearable: clearable, collection: "tenants", refNoun: "tenant",
+				help: "ID or fully qualified identifier of the tenant that the unit belongs to"},
+			{flag: "maintenance-pinned-until-time", field: "maintenance.pinnedUntilTime", kind: almTime,
+				help: "Time until which the release of the unit is pinned (see $ gcloud topic datetimes)"},
+		}
+	}
+	application := func(clearable bool) almArg {
+		return almArg{flag: "application", field: "application", clearable: clearable,
+			help: "Reference to the Application Design Center application that the unit belongs to"}
+	}
+	create := append(refs(false), almArg{flag: "management-mode", field: "managementMode", kind: almEnum,
+		choices: []almChoice{{"user", "MANAGEMENT_MODE_USER"}, {"system", "MANAGEMENT_MODE_SYSTEM"}},
+		help:    "Management mode of the unit: user or system"})
+	return almResource{
+		use: "units", short: "Manage App Lifecycle Manager units.",
+		collection: "units", idParam: "unitId", noun: "unit", positional: "UNIT", argName: "unit",
+		plural: "units",
+		create: append(create, application(false), almLabelsArg(false)),
+		update: append(refs(true), application(true), almLabelsArg(true)),
 	}
 }
