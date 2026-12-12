@@ -224,33 +224,39 @@ func (g *arGACmds) finishOp(ctx context.Context, c *restClient, op map[string]an
 	return op["response"], true, nil
 }
 
-// emitList prints list results as gcloud-python does: --sort-by and --limit
-// are applied after --filter, --uri prints resource URIs, and the default
-// output is one YAML document per resource ("Listed 0 items." when empty).
+// emitList prints list results; see emitRESTList.
 func (g *arGACmds) emitList(c *restClient, items []map[string]any) error {
-	records, err := filterRecords(items, g.inv.flags.filter)
+	return g.inv.emitRESTList(c, items, g.sortBy, g.limit, g.uri)
+}
+
+// emitRESTList prints list results as gcloud-python does: --sort-by and
+// --limit are applied after --filter, --uri prints resource URIs, and the
+// default output is one YAML document per resource ("Listed 0 items." when
+// empty).
+func (inv *invocation) emitRESTList(c *restClient, items []map[string]any, sortBy []string, limit int, uri bool) error {
+	records, err := filterRecords(items, inv.flags.filter)
 	if err != nil {
 		return err
 	}
-	sortRecordsBy(records, g.sortBy)
-	if g.limit > 0 && len(records) > g.limit {
-		records = records[:g.limit]
+	sortRecordsBy(records, sortBy)
+	if limit > 0 && len(records) > limit {
+		records = records[:limit]
 	}
-	if g.uri {
+	if uri {
 		for _, r := range records {
-			fmt.Fprintf(g.inv.stdout, "%s/%s\n", c.endpoint, r["name"])
+			fmt.Fprintf(inv.stdout, "%s/%s\n", c.endpoint, r["name"])
 		}
 		return nil
 	}
-	format := g.inv.flags.format
+	format := inv.flags.format
 	if len(records) == 0 && format == "" {
-		fmt.Fprintln(g.inv.stderr, "Listed 0 items.")
+		fmt.Fprintln(inv.stderr, "Listed 0 items.")
 		return nil
 	}
 	if format == "" || format == "yaml" {
-		return emitPyYAMLDocuments(g.inv.stdout, records)
+		return emitPyYAMLDocuments(inv.stdout, records)
 	}
-	return emitFormattedTo(g.inv.stdout, records, format)
+	return emitFormattedTo(inv.stdout, records, format)
 }
 
 // filterRecords applies a client-side --filter expression.
