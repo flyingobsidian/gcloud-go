@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -98,9 +99,15 @@ func (s *artifactsCmds) getServiceAccountCreds(jsonKey string) (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("reading JSON key file %s: %w", jsonKey, err)
 		}
-		var probe map[string]any
-		if err := json.Unmarshal(content, &probe); err != nil {
+		var parsed any
+		if err := json.Unmarshal(content, &parsed); err != nil {
 			return "", fmt.Errorf("could not read JSON file %s: %w", jsonKey, err)
+		}
+		if key, ok := parsed.(map[string]any); ok {
+			if u, _ := key["universe_domain"].(string); u != "" && u != artDefaultUniverseDomain {
+				return "", errors.New("Service account key files from non-default universe domains are not" +
+					" supported for default-universe Artifact Registry endpoints.")
+			}
 		}
 		return base64.StdEncoding.EncodeToString(content), nil
 	}
@@ -130,8 +137,17 @@ func (s *artifactsCmds) getServiceAccountCreds(jsonKey string) (string, error) {
 	if probe["type"] != "service_account" {
 		return "", nil
 	}
+	if u, _ := probe["universe_domain"].(string); u != "" && u != artDefaultUniverseDomain {
+		return "", errors.New("Service account credentials from non-default universe domains are" +
+			" not supported for default-universe Artifact Registry endpoints.")
+	}
 	return base64.StdEncoding.EncodeToString(data), nil
 }
+
+// artDefaultUniverseDomain is the default of gcloud's core/universe_domain.
+// Since 592.0.0 gcloud-python's print-settings rejects service account
+// credentials from any other universe (#2141).
+const artDefaultUniverseDomain = "googleapis.com"
 
 // --- gradle ---
 
