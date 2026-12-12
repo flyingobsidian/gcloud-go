@@ -46,6 +46,7 @@ const (
 	almRef                    // a resource reference stored as a relative name
 	almBool                   // an ArgObject boolean key
 	almMessage                // an ArgObject nested message key
+	almStrings                // a repeated string field (comma-separated values)
 )
 
 // almChoice maps a choice flag value to its enum value.
@@ -56,6 +57,7 @@ type almSpecField struct {
 	key      string // the key on the command line and in the JSON body
 	kind     almKind
 	required bool
+	enums    []string       // almEnum: the enum's values, when gcloud-python validates them
 	sub      []almSpecField // almMessage: the nested message keys
 }
 
@@ -128,7 +130,7 @@ func newAppLifecycleManagerCmds(inv *invocation) *almCmds {
 
 // almResources returns the ported subgroups.
 func almResources() []almResource {
-	return []almResource{almSaasResource(), almTenantsResource(), almUnitKindsResource()}
+	return []almResource{almSaasResource(), almTenantsResource(), almUnitKindsResource(), almReleasesResource()}
 }
 
 // rest returns the v1 REST client for the api_endpoint_overrides/
@@ -251,7 +253,7 @@ func (r almResource) label() string {
 func addALMArgFlags(c *cobra.Command, a almArg, update bool) {
 	f := c.Flags()
 	switch a.kind {
-	case almObjects:
+	case almObjects, almStrings:
 		f.StringArray(a.flag, nil, a.help)
 		if update && a.clearable {
 			f.StringArray("add-"+a.flag, nil, "Add items to --"+a.flag)
@@ -453,6 +455,23 @@ func almObjectsValue(flag string, values []string, spec []almSpecField) ([]any, 
 	return out, nil
 }
 
+// almListValue parses the repeated values of flag (a.flag or one of its
+// --add-/--remove- variants): ArgObject messages, or for almStrings the
+// comma-separated values of the flag's last occurrence.
+func almListValue(cmd *cobra.Command, a almArg, flag string) ([]any, error) {
+	vals, _ := cmd.Flags().GetStringArray(flag)
+	if a.kind == almObjects {
+		return almObjectsValue(flag, vals, a.spec)
+	}
+	var out []any
+	if len(vals) > 0 && vals[len(vals)-1] != "" {
+		for _, v := range strings.Split(vals[len(vals)-1], ",") {
+			out = append(out, v)
+		}
+	}
+	return out, nil
+}
+
 // almConvertMessage validates the keys of an ArgObject message and converts
 // its values to their field types. Like gcloud-python, it reports errors in
 // nested messages before missing required keys.
@@ -492,9 +511,19 @@ func almConvertValue(flag string, v any, f almSpecField) (any, error) {
 	s, isString := v.(string)
 	switch f.kind {
 	case almEnum:
-		if isString {
-			return strings.ToUpper(strings.ReplaceAll(s, "-", "_")), nil
+		if !isString {
+			break
 		}
+		enum := strings.ToUpper(strings.ReplaceAll(s, "-", "_"))
+		if f.enums != nil && !slices.Contains(f.enums, enum) {
+			var choices []string
+			for _, e := range f.enums {
+				choices = append(choices, strings.ToLower(strings.ReplaceAll(e, "_", "-")))
+			}
+			sort.Strings(choices)
+			return nil, fmt.Errorf("argument --%s: Invalid choice: %s. Valid choices are: [%s].", flag, s, strings.Join(choices, ", "))
+		}
+		return enum, nil
 	case almInt:
 		if isString {
 			n, err := strconv.ParseInt(s, 10, 64)
@@ -640,13 +669,18 @@ func almDeletePath(body map[string]any, field string) {
 	delete(m, parts[len(parts)-1])
 }
 
-// checkRequires enforces required arguments and required members of
+// almCheckRequired enforces required arguments and required members of
 // argument groups.
 func almCheckRequired(cmd *cobra.Command, args []almArg) error {
+	var missing []string
 	for _, a := range args {
 		if a.required && !cmd.Flags().Changed(a.flag) {
-			return fmt.Errorf("argument --%s: Must be specified.", a.flag)
+			missing = append(missing, "--"+a.flag)
 		}
+	}
+	if len(missing) > 0 {
+		sort.Strings(missing)
+		return fmt.Errorf("argument %s: Must be specified.", strings.Join(missing, " "))
 	}
 	for _, a := range args {
 		if a.requires != "" && cmd.Flags().Changed(a.flag) && !cmd.Flags().Changed(a.requires) {
@@ -668,9 +702,8 @@ func (g *almCmds) createBody(cmd *cobra.Command, r almResource, dry bool) (map[s
 			continue
 		}
 		switch a.kind {
-		case almObjects:
-			vals, _ := cmd.Flags().GetStringArray(a.flag)
-			items, err := almObjectsValue(a.flag, vals, a.spec)
+		case almObjects, almStrings:
+			items, err := almListValue(cmd, a, a.flag)
 			if err != nil {
 				return nil, err
 			}
@@ -706,7 +739,7 @@ func (g *almCmds) applyUpdate(cmd *cobra.Command, r almResource, res map[string]
 		}
 		var others []string
 		switch a.kind {
-		case almObjects:
+		case almObjects, almStrings:
 			others = []string{"add-" + a.flag, "clear-" + a.flag, "remove-" + a.flag}
 		case almLabels:
 			others = []string{"update-" + a.flag, "clear-" + a.flag, "remove-" + a.flag}
@@ -729,11 +762,10 @@ func (g *almCmds) applyUpdate(cmd *cobra.Command, r almResource, res map[string]
 	for _, a := range r.update {
 		changed := false
 		switch a.kind {
-		case almObjects:
+		case almObjects, almStrings:
 			current, _ := almGetPath(res, a.field).([]any)
 			if fl.Changed(a.flag) {
-				vals, _ := fl.GetStringArray(a.flag)
-				items, err := almObjectsValue(a.flag, vals, a.spec)
+				items, err := almListValue(cmd, a, a.flag)
 				if err != nil {
 					return nil, err
 				}
@@ -744,8 +776,7 @@ func (g *almCmds) applyUpdate(cmd *cobra.Command, r almResource, res map[string]
 					current, changed = nil, true
 				}
 				if fl.Changed("remove-" + a.flag) {
-					vals, _ := fl.GetStringArray("remove-" + a.flag)
-					rm, err := almObjectsValue("remove-"+a.flag, vals, a.spec)
+					rm, err := almListValue(cmd, a, "remove-"+a.flag)
 					if err != nil {
 						return nil, err
 					}
@@ -755,13 +786,15 @@ func (g *almCmds) applyUpdate(cmd *cobra.Command, r almResource, res map[string]
 					changed = true
 				}
 				if fl.Changed("add-" + a.flag) {
-					vals, _ := fl.GetStringArray("add-" + a.flag)
-					add, err := almObjectsValue("add-"+a.flag, vals, a.spec)
+					add, err := almListValue(cmd, a, "add-"+a.flag)
 					if err != nil {
 						return nil, err
 					}
+					// Like gcloud-python, skip items already present but not
+					// duplicates among the added ones.
+					existing := slices.Clone(current)
 					for _, it := range add {
-						if !slices.ContainsFunc(current, func(x any) bool { return reflect.DeepEqual(almJSONNormal(x), almJSONNormal(it)) }) {
+						if !slices.ContainsFunc(existing, func(x any) bool { return reflect.DeepEqual(almJSONNormal(x), almJSONNormal(it)) }) {
 							current = append(current, it)
 						}
 					}
@@ -1184,5 +1217,58 @@ func almUnitKindsResource() almResource {
 				help: "Clear the application template component"},
 		},
 		hook: almAddParentToDependencies,
+	}
+}
+
+// --- releases ---
+
+// almInputVariableSpec returns the UnitVariable message of
+// --input-variable-defaults and the unit operation input variables.
+func almInputVariableSpec() []almSpecField {
+	return []almSpecField{
+		{key: "variable", required: true},
+		{key: "type", kind: almEnum, enums: []string{"TYPE_UNSPECIFIED", "STRING", "INT", "BOOL", "STRUCT", "LIST"}},
+		{key: "value"},
+	}
+}
+
+// almAddParentToUpgradeableFromReleases is gcloud-python's
+// AddParentToUpgradeableFromReleases: releases given by ID become relative
+// names in parent.
+func almAddParentToUpgradeableFromReleases(parent string, body map[string]any) {
+	rels, _ := almGetPath(body, "releaseRequirements.upgradeableFromReleases").([]any)
+	for i, r := range rels {
+		if s, ok := r.(string); ok && !strings.HasPrefix(s, "projects/") {
+			rels[i] = parent + "/releases/" + s
+		}
+	}
+}
+
+func almReleasesResource() almResource {
+	upgradeable := func(clearable bool) almArg {
+		return almArg{flag: "upgradeable-from-releases", field: "releaseRequirements.upgradeableFromReleases",
+			kind: almStrings, clearable: clearable,
+			help: "Releases from which units can be upgraded to this release (IDs or full release names); if empty, no restriction"}
+	}
+	defaults := func(clearable bool) almArg {
+		return almArg{flag: "input-variable-defaults", field: "inputVariableDefaults", kind: almObjects, clearable: clearable,
+			spec: almInputVariableSpec(),
+			help: "Default values for the input variables of the blueprint (variable=VARIABLE,value=VALUE,type=TYPE)"}
+	}
+	return almResource{
+		use: "releases", short: "Manage App Lifecycle Manager releases.",
+		collection: "releases", idParam: "releaseId", noun: "release", positional: "RELEASE", argName: "release",
+		plural: "releases",
+		create: []almArg{
+			{flag: "unit-kind", field: "unitKind", kind: almRef, required: true, collection: "unitKinds", refNoun: "unitKind",
+				help: "ID or fully qualified identifier of the unit kind that this release is for"},
+			{flag: "blueprint-package", field: "blueprint.package", required: true,
+				help: "URI of the blueprint, an OCI image stored in Artifact Registry or another OCI registry"},
+			upgradeable(false),
+			defaults(false),
+			almLabelsArg(false),
+		},
+		update: []almArg{upgradeable(true), defaults(true), almLabelsArg(true)},
+		hook:   almAddParentToUpgradeableFromReleases,
 	}
 }
