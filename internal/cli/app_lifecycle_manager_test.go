@@ -39,7 +39,7 @@ func almSubcommands(t *testing.T, group string) []string {
 }
 
 func TestALMGroups(t *testing.T) {
-	for _, group := range []string{"saas", "tenants", "unit-kinds", "releases", "rollout-kinds"} {
+	for _, group := range []string{"saas", "tenants", "unit-kinds", "releases", "rollout-kinds", "rollouts"} {
 		if got := strings.Join(almSubcommands(t, group), ","); got != "create,delete,describe,list,update" {
 			t.Errorf("app-lifecycle-manager %s subcommands = %s", group, got)
 		}
@@ -569,6 +569,52 @@ func TestALMBriefHelp(t *testing.T) {
 		c, _, err := root.Find(strings.Fields(path))
 		if err != nil || c.Short != want {
 			t.Errorf("%s: Short = %q, %v; want %q", path, c.Short, err, want)
+		}
+	}
+}
+
+func TestALMRollouts(t *testing.T) {
+	inv, _, stderr, reqs := newALMInvocation(t, func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"name":"projects/p/locations/l/rollouts/o","control":{"action":"ROLLOUT_ACTION_RUN","runParams":{"retryFailedOperations":true}}}`)
+	})
+	if err := runInvocation(inv, "app-lifecycle-manager", "rollouts", "create", "o", "--location=l", "--project=p",
+		"--release=r", "--rollout-kind=k", "--control-action=pause", "--no-retry-failed-operations"); err != nil {
+		t.Fatal(err)
+	}
+	if err := runInvocation(inv, "app-lifecycle-manager", "rollouts", "update", "o", "--location=l", "--project=p",
+		"--clear-control", "--control-action=cancel"); err != nil {
+		t.Fatal(err)
+	}
+	got := reqs()
+	if len(got) != 3 {
+		t.Fatalf("requests = %+v", got)
+	}
+	want := map[string]any{
+		"release":     "projects/p/locations/l/releases/r",
+		"rolloutKind": "projects/p/locations/l/rolloutKinds/k",
+		"control":     map[string]any{"action": "ROLLOUT_ACTION_PAUSE", "runParams": map[string]any{"retryFailedOperations": false}},
+	}
+	if got[0].query != "rolloutId=o" || !reflect.DeepEqual(got[0].body, want) {
+		t.Errorf("create = %s %v", got[0].query, got[0].body)
+	}
+	if got[2].query != "updateMask=control.action" ||
+		!reflect.DeepEqual(got[2].body["control"], map[string]any{"action": "ROLLOUT_ACTION_CANCEL"}) {
+		t.Errorf("update = %s %v", got[2].query, got[2].body)
+	}
+	if !strings.HasPrefix(stderr.String(), "Created rolloutId [o].\nUpdated rolloutId [o].\n") {
+		t.Errorf("stderr = %q", stderr.String())
+	}
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{nil, "Exactly one of --release must be specified."},
+		{[]string{"--release=r", "--retry-failed-operations"},
+			"argument --[no-]retry-failed-operations: --control-action must be specified."},
+	} {
+		args := append([]string{"app-lifecycle-manager", "rollouts", "create", "o", "--location=l", "--project=p"}, tc.args...)
+		if err := runInvocation(inv, args...); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%v: err = %v, want %q", tc.args, err, tc.want)
 		}
 	}
 }

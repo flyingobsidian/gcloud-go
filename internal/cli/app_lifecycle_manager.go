@@ -38,15 +38,16 @@ const almV1GlobalEndpoint = "https://saasservicemgmt.googleapis.com/"
 type almKind int
 
 const (
-	almString  almKind = iota // a string field
-	almInt                    // an integer field
-	almEnum                   // a choice mapped to an enum value
-	almObjects                // a repeated message field set with ArgObject syntax
-	almLabels                 // a map field of labels
-	almRef                    // a resource reference stored as a relative name
-	almBool                   // an ArgObject boolean key
-	almMessage                // an ArgObject nested message key
-	almStrings                // a repeated string field (comma-separated values)
+	almString   almKind = iota // a string field
+	almInt                     // an integer field
+	almEnum                    // a choice mapped to an enum value
+	almObjects                 // a repeated message field set with ArgObject syntax
+	almLabels                  // a map field of labels
+	almRef                     // a resource reference stored as a relative name
+	almBool                    // an ArgObject boolean key
+	almMessage                 // an ArgObject nested message key
+	almStrings                 // a repeated string field (comma-separated values)
+	almFlagBool                // a boolean field set with --FLAG or --no-FLAG
 )
 
 // almChoice maps a choice flag value to its enum value.
@@ -68,9 +69,10 @@ type almArg struct {
 	kind  almKind
 	help  string
 
-	required  bool
-	requires  string // a flag that must be set when this one is (a required group member)
-	clearable bool   // update: add the --clear-/--add-/--remove- variants
+	required   bool
+	exactlyOne bool   // required as the only GA member of a mutually exclusive group
+	requires   string // a flag that must be set when this one is (a required group member)
+	clearable  bool   // update: add the --clear-/--add-/--remove- variants
 
 	collection string // almRef: the referenced collection, e.g. "saas"
 	refNoun    string // almRef: the resource name in parse errors, e.g. "saas"
@@ -131,7 +133,7 @@ func newAppLifecycleManagerCmds(inv *invocation) *almCmds {
 // almResources returns the ported subgroups.
 func almResources() []almResource {
 	return []almResource{almSaasResource(), almTenantsResource(), almUnitKindsResource(), almReleasesResource(),
-		almRolloutKindsResource()}
+		almRolloutKindsResource(), almRolloutsResource()}
 }
 
 // rest returns the v1 REST client for the api_endpoint_overrides/
@@ -270,6 +272,10 @@ func addALMArgFlags(c *cobra.Command, a almArg, update bool) {
 			f.StringSlice("remove-"+a.flag, nil, "List of label keys to remove")
 			f.Bool("clear-"+a.flag, false, "Remove all labels")
 		}
+	case almFlagBool:
+		f.Bool(a.flag, false, a.help)
+		f.Bool("no-"+a.flag, false, "Negate --"+a.flag)
+		c.MarkFlagsMutuallyExclusive(a.flag, "no-"+a.flag)
 	default:
 		f.String(a.flag, "", a.help)
 		if update && a.clearable {
@@ -283,6 +289,10 @@ func addALMArgFlags(c *cobra.Command, a almArg, update bool) {
 // almArgValue converts the value of a scalar argument. With dry set it only
 // validates it: resource references are not resolved.
 func (g *almCmds) almArgValue(cmd *cobra.Command, a almArg, dry bool) (any, error) {
+	if a.kind == almFlagBool {
+		no, _ := cmd.Flags().GetBool("no-" + a.flag)
+		return !no, nil
+	}
 	v, _ := cmd.Flags().GetString(a.flag)
 	switch a.kind {
 	case almInt:
@@ -677,7 +687,7 @@ func almDeletePath(body map[string]any, field string) {
 func almCheckRequired(cmd *cobra.Command, args []almArg) error {
 	var missing []string
 	for _, a := range args {
-		if a.required && !cmd.Flags().Changed(a.flag) {
+		if a.required && !almChanged(cmd, a) {
 			missing = append(missing, "--"+a.flag)
 		}
 	}
@@ -686,11 +696,30 @@ func almCheckRequired(cmd *cobra.Command, args []almArg) error {
 		return fmt.Errorf("argument %s: Must be specified.", strings.Join(missing, " "))
 	}
 	for _, a := range args {
-		if a.requires != "" && cmd.Flags().Changed(a.flag) && !cmd.Flags().Changed(a.requires) {
-			return fmt.Errorf("argument --%s: --%s must be specified.", a.flag, a.requires)
+		if a.exactlyOne && !almChanged(cmd, a) {
+			return fmt.Errorf("Exactly one of --%s must be specified.", a.flag)
+		}
+	}
+	for _, a := range args {
+		if a.requires != "" && almChanged(cmd, a) && !cmd.Flags().Changed(a.requires) {
+			return fmt.Errorf("argument %s: --%s must be specified.", almDisplayFlag(a), a.requires)
 		}
 	}
 	return nil
+}
+
+// almChanged reports whether a's flag (or for almFlagBool, its --no- form)
+// was set.
+func almChanged(cmd *cobra.Command, a almArg) bool {
+	return cmd.Flags().Changed(a.flag) || (a.kind == almFlagBool && cmd.Flags().Changed("no-"+a.flag))
+}
+
+// almDisplayFlag is a's flag as gcloud-python names it in errors.
+func almDisplayFlag(a almArg) string {
+	if a.kind == almFlagBool {
+		return "--[no-]" + a.flag
+	}
+	return "--" + a.flag
 }
 
 // createBody builds a create request body from the flags set; see
@@ -701,7 +730,7 @@ func (g *almCmds) createBody(cmd *cobra.Command, r almResource, dry bool) (map[s
 	}
 	body := map[string]any{}
 	for _, a := range r.create {
-		if !cmd.Flags().Changed(a.flag) {
+		if !almChanged(cmd, a) {
 			continue
 		}
 		switch a.kind {
@@ -860,7 +889,7 @@ func (g *almCmds) applyUpdate(cmd *cobra.Command, r almResource, res map[string]
 				almSetPath(res, a.field, m)
 			}
 		default:
-			if fl.Changed(a.flag) {
+			if almChanged(cmd, a) {
 				v, err := g.almArgValue(cmd, a, dry)
 				switch {
 				case errors.Is(err, errALMUnresolved):
@@ -1312,5 +1341,40 @@ func almRolloutKindsResource() almResource {
 		update: append(shared(), almLabelsArg(true)),
 		updateClears: []almGroupClear{{flag: "error-budget", field: "errorBudget",
 			help: "Clear the error budget"}},
+	}
+}
+
+// --- rollouts ---
+
+func almRolloutsResource() almResource {
+	control := func(create bool) []almArg {
+		retry := almArg{flag: "retry-failed-operations", field: "control.runParams.retryFailedOperations", kind: almFlagBool,
+			help: "Retry the failed operations when the rollout runs"}
+		if create {
+			retry.requires = "control-action"
+		}
+		return []almArg{
+			retry,
+			{flag: "control-action", field: "control.action", kind: almEnum,
+				choices: []almChoice{{"run", "ROLLOUT_ACTION_RUN"}, {"pause", "ROLLOUT_ACTION_PAUSE"}, {"cancel", "ROLLOUT_ACTION_CANCEL"}},
+				help:    "Action to perform on the rollout: run, pause or cancel"},
+		}
+	}
+	create := []almArg{
+		{flag: "release", field: "release", kind: almRef, exactlyOne: true, collection: "releases", refNoun: "release",
+			help: "ID or fully qualified identifier of the release to roll out"},
+	}
+	create = append(create, almRolloutArgs()...)
+	create = append(create, almArg{flag: "rollout-kind", field: "rolloutKind", kind: almRef,
+		collection: "rolloutKinds", refNoun: "rolloutKindId",
+		help: "ID or fully qualified identifier of the rollout kind that this rollout belongs to"})
+	create = append(append(create, control(true)...), almLabelsArg(false))
+	update := append(append(almRolloutArgs(), control(false)...), almLabelsArg(true))
+	return almResource{
+		use: "rollouts", short: "Manage App Lifecycle Manager rollouts.",
+		collection: "rollouts", idParam: "rolloutId", noun: "rolloutId", positional: "ROLLOUT", argName: "rollout",
+		plural: "rollouts",
+		create: create, update: update,
+		updateClears: []almGroupClear{{flag: "control", field: "control", help: "Clear the rollout control"}},
 	}
 }
