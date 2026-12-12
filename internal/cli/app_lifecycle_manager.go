@@ -1093,19 +1093,21 @@ func almTenantsResource() almResource {
 
 // --- unit-kinds ---
 
-// almVariableMappingSpec is the VariableMapping message of
+// almVariableMappingSpec returns the VariableMapping message of
 // --input-variable-mappings and --output-variable-mappings.
-var almVariableMappingSpec = []almSpecField{
-	{key: "variable", required: true},
-	{key: "from", kind: almMessage, sub: []almSpecField{
-		{key: "dependency", required: true},
-		{key: "outputVariable", required: true},
-	}},
-	{key: "to", kind: almMessage, sub: []almSpecField{
-		{key: "dependency", required: true},
-		{key: "inputVariable", required: true},
-		{key: "ignoreForLookup", kind: almBool},
-	}},
+func almVariableMappingSpec() []almSpecField {
+	return []almSpecField{
+		{key: "variable", required: true},
+		{key: "from", kind: almMessage, sub: []almSpecField{
+			{key: "dependency", required: true},
+			{key: "outputVariable", required: true},
+		}},
+		{key: "to", kind: almMessage, sub: []almSpecField{
+			{key: "dependency", required: true},
+			{key: "inputVariable", required: true},
+			{key: "ignoreForLookup", kind: almBool},
+		}},
+	}
 }
 
 // almAddParentToDependencies is gcloud-python's AddParentToDependencies:
@@ -1139,10 +1141,10 @@ func almUnitKindsResource() almResource {
 				spec: []almSpecField{{key: "unitKind"}, {key: "alias"}},
 				help: "Dependencies on other unit kinds (unitKind=UNIT_KIND,alias=ALIAS; repeat the flag for multiple dependencies)"},
 			{flag: "input-variable-mappings", field: "inputVariableMappings", kind: almObjects, clearable: clearable,
-				spec: almVariableMappingSpec,
+				spec: almVariableMappingSpec(),
 				help: "Mappings of input variables to dependency output variables (variable=VARIABLE,from={dependency=DEPENDENCY,outputVariable=OUTPUT_VARIABLE})"},
 			{flag: "output-variable-mappings", field: "outputVariableMappings", kind: almObjects, clearable: clearable,
-				spec: almVariableMappingSpec,
+				spec: almVariableMappingSpec(),
 				help: "Mappings of output variables to dependency input variables (variable=VARIABLE,to={dependency=DEPENDENCY,inputVariable=INPUT_VARIABLE[,ignoreForLookup=BOOL]})"},
 		}
 	}
@@ -1156,7 +1158,7 @@ func almUnitKindsResource() almResource {
 			{flag: "app-params-group", field: "appParams.group", help: "Group of the application parameters"},
 			{flag: "scope-type", field: "appParams.scope.type", kind: almEnum,
 				choices: []almChoice{{"type-regional", "TYPE_REGIONAL"}, {"type-global", "TYPE_GLOBAL"}},
-				help: "Scope type of the application: type-regional or type-global"},
+				help:    "Scope type of the application: type-regional or type-global"},
 			{flag: "composite-ref-application-template", field: "applicationTemplateComponent.compositeRef.applicationTemplate",
 				help: "Full resource name of the composite application template"},
 			revision,
