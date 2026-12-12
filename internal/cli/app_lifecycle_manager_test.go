@@ -39,7 +39,7 @@ func almSubcommands(t *testing.T, group string) []string {
 }
 
 func TestALMGroups(t *testing.T) {
-	for _, group := range []string{"saas"} {
+	for _, group := range []string{"saas", "tenants"} {
 		if got := strings.Join(almSubcommands(t, group), ","); got != "create,delete,describe,list,update" {
 			t.Errorf("app-lifecycle-manager %s subcommands = %s", group, got)
 		}
@@ -235,5 +235,53 @@ func TestALMLabelValidation(t *testing.T) {
 		if got := almIsValidLabelValue(v); got != want {
 			t.Errorf("almIsValidLabelValue(%q) = %v", v, got)
 		}
+	}
+}
+
+func TestALMTenantsCreate(t *testing.T) {
+	inv, _, stderr, reqs := newALMInvocation(t, func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, `{}`) })
+	for _, saas := range []string{"s", "projects/q/locations/m/saas/s"} {
+		if err := runInvocation(inv, "app-lifecycle-manager", "tenants", "create", "t", "--location=l", "--project=p",
+			"--saas="+saas, "--consumer-resource=cr"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := reqs()
+	if len(got) != 2 || got[0].path != "/v1/projects/p/locations/l/tenants" || got[0].query != "tenantId=t" {
+		t.Fatalf("requests = %+v", got)
+	}
+	for i, want := range []string{"projects/p/locations/l/saas/s", "projects/q/locations/m/saas/s"} {
+		if got[i].body["saas"] != want || got[i].body["consumerResource"] != "cr" {
+			t.Errorf("body %d = %v, want saas %s", i, got[i].body, want)
+		}
+	}
+	if stderr.String() != "Created tenant [t].\nCreated tenant [t].\n" {
+		t.Errorf("stderr = %q", stderr.String())
+	}
+}
+
+// Flag errors come before resource parse errors, and the positional resource
+// is parsed before the resources it references, as in gcloud-python.
+func TestALMErrorOrder(t *testing.T) {
+	inv, _, _, reqs := newALMInvocation(t, func(w http.ResponseWriter, r *http.Request) {})
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"tenants", "create", "t"}, "argument --saas: Must be specified."},
+		{[]string{"tenants", "create", "t", "--saas=s"}, "Error parsing [tenant]."},
+		{[]string{"tenants", "create", "projects/q/locations/m/tenants/t", "--saas=s"},
+			"Error parsing [saas].\nThe [saas] resource is not properly specified.\nFailed to find attribute [location]. " +
+				"The attribute can be set in the following ways:\n- provide the argument `--saas` on the command line"},
+		{[]string{"tenants", "update", "t", "--update-labels=B=1"}, "argument --update-labels: Bad value [B]"},
+		{[]string{"saas", "create", "s"}, "argument --locations: Must be specified."},
+	} {
+		args := append([]string{"app-lifecycle-manager"}, tc.args...)
+		if err := runInvocation(inv, append(args, "--project=p")...); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%v: err = %v, want %q", tc.args, err, tc.want)
+		}
+	}
+	if len(reqs()) != 0 {
+		t.Errorf("made requests: %+v", reqs())
 	}
 }
