@@ -1228,25 +1228,28 @@ No code change needed:
 
 ## App Lifecycle Manager 593.0.0–594.0.0 (#2140)
 
-Not yet implemented:
+Implemented (#2218):
 
-- **`gcloud app-lifecycle-manager` promoted to GA** (593.0.0) — the group
-  (`flags`, `releases`, `rollout-kinds`, `rollouts`, `saas`, `tenants`,
-  `unit-kinds`, `unit-operations`, `units`; about 60 commands, mostly
-  declarative YAML over `saasservicemgmt/v1`) is now on the GA track, which
-  gcloud-go follows. gcloud-go has not ported it. Porting the whole group is
-  separate work beyond this sync. As noted for 589.0.0, the deprecated
-  `saas-runtime` alias should not be added.
-
-When the group is ported, it should include:
-
-- **`flags create --with-default-evaluation`** (594.0.0) — populates a
-  boolean flag with `Enabled`/`Disabled` variants and
-  `defaultVariant: Disabled`.
+- **`gcloud app-lifecycle-manager` promoted to GA** (593.0.0). gcloud-go now
+  has the eight GA subgroups: `releases`, `rollout-kinds`, `rollouts`,
+  `saas`, `tenants`, `unit-kinds`, `unit-operations` and `units`, each with
+  `create`, `delete`, `describe`, `list` and `update` (40 commands) over
+  `saasservicemgmt/v1` (`internal/cli/app_lifecycle_manager.go`). As noted
+  for 589.0.0, the deprecated `saas-runtime` alias is not added.
 - **`unit-kinds create|update --application-template-component`,
   `--application-template-component-revision`,
   `--composite-ref-application-template`, `--composite-ref-revision`** and
   **`unit-kinds update --clear-application-template-component`** (593.0.0).
+
+Not applicable (GA track only):
+
+- **`flags create --with-default-evaluation`** (594.0.0). The release note
+  is for `gcloud beta app-lifecycle-manager flags create`. The `flags`
+  subgroup (`flags`, `flags attributes|releases|revisions`, `flags
+  pull|push`) is ALPHA/BETA only in 594.0.1, so it is not ported. Arguments
+  marked `release_tracks: [ALPHA, BETA]` inside GA commands
+  (`rollouts create --flag-release`, `units create|update --flag-revisions`,
+  `unit-operations create|update --flag-update`) are left out as well.
 
 ## Artifact Registry 592.0.0–594.0.0 (#2141)
 

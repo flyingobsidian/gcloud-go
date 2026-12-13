@@ -39,17 +39,19 @@ const almV1GlobalEndpoint = "https://saasservicemgmt.googleapis.com/"
 type almKind int
 
 const (
-	almString   almKind = iota // a string field
-	almInt                     // an integer field
-	almEnum                    // a choice mapped to an enum value
-	almObjects                 // a repeated message field set with ArgObject syntax
-	almLabels                  // a map field of labels
-	almRef                     // a resource reference stored as a relative name
-	almBool                    // an ArgObject boolean key
-	almMessage                 // an ArgObject nested message key
-	almStrings                 // a repeated string field (comma-separated values)
-	almFlagBool                // a boolean field set with --FLAG or --no-FLAG
-	almTime                    // a timestamp parsed as gcloud's times.ParseDateTime
+	almString    almKind = iota // a string field
+	almInt                      // an integer field
+	almEnum                     // a choice mapped to an enum value
+	almObjects                  // a repeated message field set with ArgObject syntax
+	almLabels                   // a map field of labels
+	almRef                      // a resource reference stored as a relative name
+	almBool                     // an ArgObject boolean key
+	almMessage                  // an ArgObject nested message key
+	almStrings                  // a repeated string field (comma-separated values)
+	almFlagBool                 // a boolean field set with --FLAG or --no-FLAG
+	almTime                     // a timestamp parsed as gcloud's times.ParseDateTime
+	almPresence                 // a flag that only selects an operation type (no field)
+	almStoreTrue                // a boolean field set to true with --FLAG (false on create without it)
 )
 
 // almChoice maps a choice flag value to its enum value.
@@ -104,9 +106,36 @@ type almResource struct {
 	update       []almArg
 	updateClears []almGroupClear
 
-	// hook, when set, is gcloud-python's modify_request_hook: it adjusts the
+	// hook, when set, is gcloud-python's modify_request_hooks: it adjusts the
 	// create or update body; parent is projects/P/locations/L of the resource.
-	hook func(parent string, body map[string]any)
+	hook func(cmd *cobra.Command, parent string, body map[string]any, update bool)
+
+	// createMutex and updateMutex are mutually exclusive argument groups.
+	createMutex, updateMutex []almMutexGroup
+}
+
+// almMutexGroup is one member of a mutually exclusive argument group:
+// label is how gcloud-python names it in errors.
+type almMutexGroup struct {
+	label string
+	flags []string
+}
+
+// almCheckMutex returns gcloud-python's error when flags of more than one
+// of groups are set, naming the first.
+func almCheckMutex(cmd *cobra.Command, groups []almMutexGroup) error {
+	var set []string
+	var labels []string
+	for _, g := range groups {
+		labels = append(labels, g.label)
+		if slices.ContainsFunc(g.flags, cmd.Flags().Changed) {
+			set = append(set, g.label)
+		}
+	}
+	if len(set) > 1 {
+		return fmt.Errorf("argument %s: At most one of %s can be specified.", set[0], strings.Join(labels, " | "))
+	}
+	return nil
 }
 
 // almCmds holds the app-lifecycle-manager group of one invocation.
@@ -135,7 +164,8 @@ func newAppLifecycleManagerCmds(inv *invocation) *almCmds {
 // almResources returns the ported subgroups.
 func almResources() []almResource {
 	return []almResource{almSaasResource(), almTenantsResource(), almUnitKindsResource(), almReleasesResource(),
-		almRolloutKindsResource(), almRolloutsResource(), almUnitsResource()}
+		almRolloutKindsResource(), almRolloutsResource(), almUnitsResource(),
+		almUnitOperationsResource()}
 }
 
 // rest returns the v1 REST client for the api_endpoint_overrides/
@@ -274,6 +304,8 @@ func addALMArgFlags(c *cobra.Command, a almArg, update bool) {
 			f.StringSlice("remove-"+a.flag, nil, "List of label keys to remove")
 			f.Bool("clear-"+a.flag, false, "Remove all labels")
 		}
+	case almPresence, almStoreTrue:
+		f.Bool(a.flag, false, a.help)
 	case almFlagBool:
 		f.Bool(a.flag, false, a.help)
 		f.Bool("no-"+a.flag, false, "Negate --"+a.flag)
@@ -291,9 +323,13 @@ func addALMArgFlags(c *cobra.Command, a almArg, update bool) {
 // almArgValue converts the value of a scalar argument. With dry set it only
 // validates it: resource references are not resolved.
 func (g *almCmds) almArgValue(cmd *cobra.Command, a almArg, dry bool) (any, error) {
-	if a.kind == almFlagBool {
+	switch a.kind {
+	case almFlagBool:
 		no, _ := cmd.Flags().GetBool("no-" + a.flag)
 		return !no, nil
+	case almStoreTrue:
+		on, _ := cmd.Flags().GetBool(a.flag)
+		return on, nil
 	}
 	v, _ := cmd.Flags().GetString(a.flag)
 	switch a.kind {
@@ -776,12 +812,15 @@ func almDisplayFlag(a almArg) string {
 // createBody builds a create request body from the flags set; see
 // almArgValue for dry.
 func (g *almCmds) createBody(cmd *cobra.Command, r almResource, dry bool) (map[string]any, error) {
+	if err := almCheckMutex(cmd, r.createMutex); err != nil {
+		return nil, err
+	}
 	if err := almCheckRequired(cmd, r.create); err != nil {
 		return nil, err
 	}
 	body := map[string]any{}
 	for _, a := range r.create {
-		if !almChanged(cmd, a) {
+		if a.kind == almPresence || (!almChanged(cmd, a) && a.kind != almStoreTrue) {
 			continue
 		}
 		switch a.kind {
@@ -816,6 +855,9 @@ func (g *almCmds) createBody(cmd *cobra.Command, r almResource, dry bool) (map[s
 // gcloud-python's read_modify_update does, and returns the update mask paths.
 func (g *almCmds) applyUpdate(cmd *cobra.Command, r almResource, res map[string]any, dry bool) ([]string, error) {
 	fl := cmd.Flags()
+	if err := almCheckMutex(cmd, r.updateMutex); err != nil {
+		return nil, err
+	}
 	for _, a := range r.update {
 		if !a.clearable {
 			continue
@@ -939,6 +981,7 @@ func (g *almCmds) applyUpdate(cmd *cobra.Command, r almResource, res map[string]
 				}
 				almSetPath(res, a.field, m)
 			}
+		case almPresence:
 		default:
 			if almChanged(cmd, a) {
 				v, err := g.almArgValue(cmd, a, dry)
@@ -998,7 +1041,7 @@ func (g *almCmds) runCreate(cmd *cobra.Command, r almResource, id string) error 
 		return err
 	}
 	if r.hook != nil {
-		r.hook(path.Dir(path.Dir(name)), body)
+		r.hook(cmd, path.Dir(path.Dir(name)), body, false)
 	}
 	c, err := g.rest()
 	if err != nil {
@@ -1137,7 +1180,7 @@ func (g *almCmds) runUpdate(cmd *cobra.Command, r almResource, id string) error 
 		return err
 	}
 	if r.hook != nil {
-		r.hook(path.Dir(path.Dir(name)), res)
+		r.hook(cmd, path.Dir(path.Dir(name)), res, true)
 	}
 	var out map[string]any
 	q := url.Values{"updateMask": {strings.Join(mask, ",")}}
@@ -1229,7 +1272,7 @@ func almVariableMappingSpec() []almSpecField {
 
 // almAddParentToDependencies is gcloud-python's AddParentToDependencies:
 // dependency unit kinds given by ID become relative names in parent.
-func almAddParentToDependencies(parent string, body map[string]any) {
+func almAddParentToDependencies(_ *cobra.Command, parent string, body map[string]any, _ bool) {
 	deps, _ := body["dependencies"].([]any)
 	for _, d := range deps {
 		m, ok := d.(map[string]any)
@@ -1319,7 +1362,7 @@ func almInputVariableSpec() []almSpecField {
 // almAddParentToUpgradeableFromReleases is gcloud-python's
 // AddParentToUpgradeableFromReleases: releases given by ID become relative
 // names in parent.
-func almAddParentToUpgradeableFromReleases(parent string, body map[string]any) {
+func almAddParentToUpgradeableFromReleases(_ *cobra.Command, parent string, body map[string]any, _ bool) {
 	rels, _ := almGetPath(body, "releaseRequirements.upgradeableFromReleases").([]any)
 	for i, r := range rels {
 		if s, ok := r.(string); ok && !strings.HasPrefix(s, "projects/") {
@@ -1456,5 +1499,98 @@ func almUnitsResource() almResource {
 		plural: "units",
 		create: append(create, application(false), almLabelsArg(false)),
 		update: append(refs(true), application(true), almLabelsArg(true)),
+	}
+}
+
+// --- unit-operations ---
+
+// almUnitOperationTypes are the operation types of a unit operation and,
+// for gcloud-python's HandleOneOfOperationTypeUpdate, the update flags of
+// each.
+func almUnitOperationTypes() map[string][]string {
+	flags := func(op string) []string {
+		return []string{"add-" + op + "-input-variables", "clear-" + op + "-input-variables", "clear-" + op + "-release",
+			op, op + "-input-variables", op + "-release", "remove-" + op + "-input-variables"}
+	}
+	return map[string][]string{"provision": flags("provision"), "upgrade": flags("upgrade"), "deprovision": {"deprovision"}}
+}
+
+// almUnitOperationHooks are gcloud-python's HandleEmptyProvision,
+// HandleEmptyUpgrade and HandleEmptyDeprovision (--provision, --upgrade or
+// --deprovision alone sends an empty operation message) and, on update,
+// HandleOneOfOperationTypeUpdate (operation types without a flag set are
+// dropped).
+func almUnitOperationHooks(cmd *cobra.Command, _ string, body map[string]any, update bool) {
+	fl := cmd.Flags()
+	for _, op := range []string{"provision", "upgrade"} {
+		if fl.Changed(op) && !fl.Changed(op+"-release") && !fl.Changed(op+"-input-variables") {
+			body[op] = map[string]any{}
+		}
+	}
+	if fl.Changed("deprovision") {
+		body["deprovision"] = map[string]any{}
+	}
+	if !update {
+		return
+	}
+	for op, flags := range almUnitOperationTypes() {
+		if !slices.ContainsFunc(flags, fl.Changed) {
+			delete(body, op)
+		}
+	}
+}
+
+func almUnitOperationsResource() almResource {
+	operation := func(op string, clearable bool) []almArg {
+		return []almArg{
+			{flag: op, kind: almPresence, help: strings.ToUpper(op[:1]) + op[1:] + " the unit"},
+			{flag: op + "-release", field: op + ".release", kind: almRef, clearable: clearable,
+				collection: "releases", refNoun: "release", help: "ID or fully qualified identifier of the release to use for the unit"},
+			{flag: op + "-input-variables", field: op + ".inputVariables", kind: almObjects, clearable: clearable,
+				spec: almInputVariableSpec(),
+				help: "Input variables for the " + op + " operation (variable=VARIABLE,value=VALUE,type=TYPE; at most 100)"},
+		}
+	}
+	common := func(update bool) []almArg {
+		args := append(operation("provision", update), operation("upgrade", update)...)
+		args = append(args, almArg{flag: "deprovision", kind: almPresence, help: "Deprovision the unit"})
+		if !update {
+			args = append(args, almArg{flag: "unit", field: "unit", kind: almRef, required: true, collection: "units", refNoun: "unit",
+				help: "ID or fully qualified identifier of the unit that the unit operation acts upon"})
+		}
+		return append(args,
+			almArg{flag: "parent-unit-operation", field: "parentUnitOperation", kind: almRef, clearable: update,
+				collection: "unitOperations", refNoun: "parentUnitOperation",
+				help: "ID or fully qualified identifier of the parent unit operation, for tracing"},
+			almArg{flag: "rollout", field: "rollout", kind: almRef, clearable: update, collection: "rollouts", refNoun: "rolloutId",
+				help: "ID or fully qualified identifier of the rollout that created this unit operation"},
+			almArg{flag: "cancel", field: "cancel", kind: almStoreTrue,
+				help: "Attempt to cancel the operation; cancellation might fail if the operation is already running"},
+			almArg{flag: "schedule-start-time", field: "schedule.startTime", kind: almTime,
+				help: "Start time of the operation; if not set, the start of the next maintenance window (see $ gcloud topic datetimes)"},
+			almLabelsArg(update),
+		)
+	}
+	createMutex := []almMutexGroup{
+		{"--deprovision", []string{"deprovision"}},
+		{"--provision --provision-input-variables --provision-release",
+			[]string{"provision", "provision-input-variables", "provision-release"}},
+		{"--upgrade --upgrade-input-variables --upgrade-release",
+			[]string{"upgrade", "upgrade-input-variables", "upgrade-release"}},
+	}
+	updateMutex := []almMutexGroup{{"--deprovision", []string{"deprovision"}}}
+	for _, op := range []string{"provision", "upgrade"} {
+		updateMutex = append(updateMutex, almMutexGroup{
+			fmt.Sprintf("--%[1]s --clear-%[1]s-release | --%[1]s-release --%[1]s-input-variables | "+
+				"--add-%[1]s-input-variables --clear-%[1]s-input-variables | --remove-%[1]s-input-variables", op),
+			almUnitOperationTypes()[op]})
+	}
+	return almResource{
+		use: "unit-operations", short: "Manage App Lifecycle Manager unit operations.",
+		collection: "unitOperations", idParam: "unitOperationId", noun: "unitOperation", positional: "UNIT_OPERATION",
+		argName: "unit_operation", plural: "unit operations",
+		create: common(false), update: common(true),
+		createMutex: createMutex, updateMutex: updateMutex,
+		hook: almUnitOperationHooks,
 	}
 }
