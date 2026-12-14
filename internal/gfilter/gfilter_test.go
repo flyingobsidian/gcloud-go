@@ -160,3 +160,47 @@ func TestQuotedValues(t *testing.T) {
 		t.Error("expected quoted value with space to match")
 	}
 }
+
+func TestMinusPrefixNegation(t *testing.T) {
+	// gcloud-python: `term : '-'key operator operand` is NOT term (#2229).
+	records := []map[string]any{
+		{"occurrence": map[string]any{"name": "projects/p/occurrences/v1"}, "status": "RUNNING"},
+		{"occurrence": map[string]any{"name": "projects/p/occurrences/v2"}, "status": "STOPPED"},
+		{"occurrence": map[string]any{"name": "projects/p/occurrences/v3"}, "status": "RUNNING"},
+	}
+	tests := []struct {
+		expr string
+		want []bool
+	}{
+		{"-occurrence.name:v1", []bool{false, true, true}},
+		{"NOT occurrence.name:v1", []bool{false, true, true}},
+		{"-status=RUNNING", []bool{false, true, false}},
+		{"-occurrence.name:v1 status=RUNNING", []bool{false, false, true}},
+		{"-occurrence.name:v1 AND -occurrence.name:v3", []bool{false, true, false}},
+		{"-occurrence.name:v1 OR status=RUNNING", []bool{true, true, true}},
+		{"(-occurrence.name:v2)", []bool{true, false, true}},
+		{"NOT -occurrence.name:v1", []bool{true, false, false}},
+	}
+	for _, tt := range tests {
+		f, err := Compile(tt.expr)
+		if err != nil {
+			t.Fatalf("Compile(%q): %v", tt.expr, err)
+		}
+		for i, r := range records {
+			if got := f.Match(r); got != tt.want[i] {
+				t.Errorf("Compile(%q).Match(record %d) = %v, want %v", tt.expr, i, got, tt.want[i])
+			}
+		}
+	}
+}
+
+func TestMinusInsideKeyIsNotNegation(t *testing.T) {
+	// A '-' after the first key byte is still part of a hyphenated key.
+	f, err := Compile("my-key:abc")
+	if err != nil {
+		t.Fatalf("Compile: %v", err)
+	}
+	if !f.Match(map[string]any{"my-key": "abc"}) {
+		t.Error("expected hyphenated key to match")
+	}
+}
