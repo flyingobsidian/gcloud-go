@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"path"
 	"strings"
 
 	"github.com/flyingobsidian/gcloud-go/internal/gfilter"
@@ -108,33 +107,6 @@ func newProjectUpdateCmd(inv *invocation) *cobra.Command {
 	}
 	c.Flags().StringVar(&name, "name", "", "New display name for the project (required)")
 	c.MarkFlagRequired("name")
-	return c
-}
-
-type projectListOptions struct {
-	folder, org, filter, format string
-	pageSize, limit             int64
-	uri, showDeleted            bool
-}
-
-func newProjectListCmd(inv *invocation) *cobra.Command {
-	var o projectListOptions
-	c := &cobra.Command{
-		Use:   "list",
-		Short: "List projects accessible by the active account",
-		Args:  cobra.NoArgs,
-		RunE: func(c *cobra.Command, args []string) error {
-			return runProjectList(c.Context(), inv, o)
-		},
-	}
-	c.Flags().StringVar(&o.folder, "folder", "", "List projects under this parent folder")
-	c.Flags().StringVar(&o.org, "organization", "", "List projects under this parent organization")
-	c.Flags().StringVar(&o.filter, "filter", "", "Search query expression (e.g. state:ACTIVE)")
-	c.Flags().Int64Var(&o.pageSize, "page-size", 0, "Page size for API pagination")
-	c.Flags().Int64Var(&o.limit, "limit", 0, "Maximum number of projects to list (0 = no limit)")
-	c.Flags().StringVar(&o.format, "format", "", "Output format (json, yaml, or table)")
-	c.Flags().BoolVar(&o.uri, "uri", false, "Print resource names only")
-	c.Flags().BoolVar(&o.showDeleted, "show-deleted", false, "Include deleted projects (only when listing under a parent)")
 	return c
 }
 
@@ -341,99 +313,6 @@ func runProjectUpdate(ctx context.Context, inv *invocation, id, name string) err
 	}
 	fmt.Fprintf(inv.stdout, "Update project in progress (operation: %s).\n", op.Name)
 	return inv.yaml(op)
-}
-
-func runProjectList(ctx context.Context, inv *invocation, o projectListOptions) error {
-	parent, err := projectParent(o.folder, o.org)
-	if err != nil {
-		return err
-	}
-
-	svc, err := inv.clients().CloudResourceManager(ctx)
-	if err != nil {
-		return err
-	}
-
-	all, err := listProjects(ctx, svc, parent, o.filter, o.pageSize, o.limit, o.showDeleted)
-	if err != nil {
-		return err
-	}
-
-	if o.uri {
-		for _, p := range all {
-			fmt.Fprintln(inv.stdout, p.Name)
-		}
-		return nil
-	}
-
-	switch o.format {
-	case "json":
-		return inv.printJSON(all)
-	case "yaml":
-		return inv.yaml(all)
-	}
-
-	printTableHeadingTo(inv.stdout, len(all), "%-30s %-30s %-20s %s\n", "PROJECT_ID", "NAME", "PROJECT_NUMBER", "STATE")
-	for _, p := range all {
-		fmt.Fprintf(inv.stdout, "%-30s %-30s %-20s %s\n", p.ProjectId, p.DisplayName, path.Base(p.Name), p.State)
-	}
-	return nil
-}
-
-// listProjects pages through v3.Projects.List(parent=...) when a parent is
-// given, and v3.Projects.Search(query=...) otherwise. limit caps the total
-// number of returned projects (0 = no cap).
-func listProjects(ctx context.Context, svc *crm.Service, parent, query string, pageSize, limit int64, showDeleted bool) ([]*crm.Project, error) {
-	var all []*crm.Project
-	pageToken := ""
-	for {
-		var (
-			projects []*crm.Project
-			nextTok  string
-			err      error
-		)
-		if parent != "" {
-			call := svc.Projects.List().Parent(parent).ShowDeleted(showDeleted).Context(ctx)
-			if pageSize > 0 {
-				call = call.PageSize(pageSize)
-			}
-			if pageToken != "" {
-				call = call.PageToken(pageToken)
-			}
-			resp, e := call.Do()
-			if e != nil {
-				return nil, fmt.Errorf("listing projects: %w", e)
-			}
-			projects, nextTok, err = resp.Projects, resp.NextPageToken, nil
-		} else {
-			call := svc.Projects.Search().Context(ctx)
-			if query != "" {
-				call = call.Query(query)
-			}
-			if pageSize > 0 {
-				call = call.PageSize(pageSize)
-			}
-			if pageToken != "" {
-				call = call.PageToken(pageToken)
-			}
-			resp, e := call.Do()
-			if e != nil {
-				return nil, fmt.Errorf("searching projects: %w", e)
-			}
-			projects, nextTok, err = resp.Projects, resp.NextPageToken, nil
-		}
-		if err != nil {
-			return nil, err
-		}
-		all = append(all, projects...)
-		if limit > 0 && int64(len(all)) >= limit {
-			return all[:limit], nil
-		}
-		if nextTok == "" {
-			return all, nil
-		}
-		pageToken = nextTok
-	}
 }
 
 func runProjectGetAncestors(ctx context.Context, inv *invocation, id string) error {

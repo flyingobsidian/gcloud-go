@@ -43,6 +43,7 @@ import (
 	cloudidentity "google.golang.org/api/cloudidentity/v1"
 	cloudkms "google.golang.org/api/cloudkms/v1"
 	cloudlocationfinder "google.golang.org/api/cloudlocationfinder/v1"
+	cloudresourcemanagerv1 "google.golang.org/api/cloudresourcemanager/v1"
 	cloudresourcemanager "google.golang.org/api/cloudresourcemanager/v3"
 	cloudscheduler "google.golang.org/api/cloudscheduler/v1"
 	cloudtasks "google.golang.org/api/cloudtasks/v2"
@@ -205,6 +206,12 @@ func (c *Clients) IAM(ctx context.Context) (*cloudiam.Service, error) {
 // CloudResourceManager returns a client for the CloudResourceManager API.
 func (c *Clients) CloudResourceManager(ctx context.Context) (*cloudresourcemanager.Service, error) {
 	return newService(ctx, c, cloudresourcemanager.NewService)
+}
+
+// CloudResourceManagerV1 returns a client for the CloudResourceManager v1
+// API, which gcloud-python's projects list uses.
+func (c *Clients) CloudResourceManagerV1(ctx context.Context) (*cloudresourcemanagerv1.Service, error) {
+	return newService(ctx, c, cloudresourcemanagerv1.NewService)
 }
 
 // AuditManager returns an Audit Manager v1 client.
