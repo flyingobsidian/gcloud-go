@@ -1378,6 +1378,26 @@ and `update` take the catalog body from `--config-file` (see the
   (594.0.0) — gcloud-go has not ported the `hive` or `data-product-sharing`
   subgroups; these land when those subgroups are added.
 
+## BigQuery 590.0.1–593.0.0 (#2146)
+
+No item needs a gcloud-go code change:
+
+- **`bq` CLI changes** (593.0.0: the Python UDF build-status message in
+  `bq query` and build-status columns in `bq show --routine`, the
+  regional-endpoint `--api` discovery fix, `--condition_expression`,
+  `--condition_title` and `--condition_description` on `bq mk|update
+  --reservation_assignment`, and removal of `--multi_region_auxiliary` and
+  the `multiRegionAuxiliary` column) — these target the standalone Python
+  `bq` binary in `platform/bq/`, as in the earlier BigQuery notes. gcloud-go's
+  `bq` group only wraps the BigQuery Migration API (`bq migration-workflows`).
+- **Bundled `PyYAML` and `certifi` / `httplib2` CA updates** (590.0.1,
+  591.0.0, 593.0.0) — Python dependencies that gcloud-go does not ship. Go
+  uses the system trust store.
+- **New alpha group `gcloud alpha bq migration`** (`metadata extract`,
+  `query-logs extract`, `translate`, `translate-batch`, `translate-metadata`,
+  `translation describe|generate-source-ddl`, `validation configure|run`,
+  and hidden `lineage describe`) — alpha-only; gcloud-go follows GA.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
