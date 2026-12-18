@@ -1280,6 +1280,28 @@ No code change needed:
   add-iam-policy-binding` (adds `--location`) — gcloud-go does not carry
   these examples.
 
+## Assured Workloads 594.0.0 (#2142)
+
+Implemented:
+
+- **`WORKLOAD_ID` positional of `assured workloads create` renamed to
+  `WORKLOAD`** (594.0.0). gcloud-go's usage line and its two positional
+  errors now use the new name, matching gcloud-python 595.0.0:
+  `argument [WORKLOAD]: At most one of [[WORKLOAD] --external-identifier |
+  --workload-id] can be specified.` and `Invalid value for [WORKLOAD]: Flag
+  cannot be used with --version=v1. …`.
+
+No code change needed:
+
+- **Hidden alpha-only commands** `assured compliance-reports aggregate|describe`,
+  `assured compliance-reports control-summaries list`,
+  `assured compliance-summaries list` and `assured finding-summaries list`,
+  with their `--compliance-report`, `--location`, `--start-time`,
+  `--end-time` and `--view` flags (`command_lib/assured/flags.py`) — hidden
+  and on the alpha track only; gcloud-go follows GA.
+- **Hidden `--view` flag on the violations commands** — gcloud-go has not
+  ported `assured workloads violations`.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys

@@ -42,13 +42,13 @@ func TestAssuredValidateCreateFlags(t *testing.T) {
 		{"v1", []string{"display-name", "compliance-regime"}, nil, "[--billing-account]: The billing account is required for V1 workloads."},
 		{"v1", []string{"display-name", "compliance-regime", "billing-account", "framework"}, nil,
 			"Invalid value for [--framework]: Flag cannot be used with --version=v1. Use '--compliance-regime' when creating V1 workloads."},
-		{"v1", []string{"display-name", "compliance-regime", "billing-account"}, []string{"w"}, "Positional workload ID is only supported in V2"},
+		{"v1", []string{"display-name", "compliance-regime", "billing-account"}, []string{"w"}, "Invalid value for [WORKLOAD]: Flag cannot be used with --version=v1. Positional workload ID is only supported in V2"},
 		{"v2", []string{"framework", "target-project"}, []string{"w"}, ""},
 		{"v2", []string{"target-project"}, nil, "[--framework]: The compliance framework is required for V2 workloads."},
 		{"v2", []string{"framework"}, nil, "One of --target-project, --target-folder, --new-project-config, or --new-folder-config"},
 		{"v2", []string{"framework", "target-folder", "display-name"}, nil,
 			"Invalid value for [--display-name]: Flag cannot be used with --version=v2."},
-		{"v2", []string{"framework", "target-folder", "workload-id"}, []string{"w"}, "At most one of WORKLOAD_ID"},
+		{"v2", []string{"framework", "target-folder", "workload-id"}, []string{"w"}, "At most one of [[WORKLOAD] --external-identifier | --workload-id]"},
 	}
 	for _, tc := range cases {
 		err := assuredValidateCreateFlags(assuredFreshCmd(t, tc.flags...), tc.args, tc.version)
