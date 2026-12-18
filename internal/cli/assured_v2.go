@@ -91,7 +91,7 @@ func (g *assuredCmds) initAssuredV2() {
 	}
 
 	c := g.assuredWorkloadCreateCmd
-	c.Use = "create [WORKLOAD_ID]"
+	c.Use = "create [WORKLOAD]"
 	c.Args = cobra.MaximumNArgs(1)
 	c.Flags().StringVar(&g.flagAssuredWorkloadID, "workload-id", "", "User-assigned unique identifier for the workload (V2)")
 	c.Flags().StringVar(&g.flagAssuredExternalID, "external-identifier", "", "The external identifier of the Assured Workloads environment")
@@ -147,7 +147,7 @@ func assuredValidateCreateFlags(cmd *cobra.Command, args []string, version strin
 		return err
 	}
 	if len(args) > 0 && (cmd.Flags().Changed("workload-id") || cmd.Flags().Changed("external-identifier")) {
-		return fmt.Errorf("argument WORKLOAD_ID: At most one of WORKLOAD_ID | --external-identifier | --workload-id can be specified.")
+		return fmt.Errorf("argument [WORKLOAD]: At most one of [[WORKLOAD] --external-identifier | --workload-id] can be specified.")
 	}
 	changed := cmd.Flags().Changed
 	if version == "v2" {
@@ -160,7 +160,7 @@ func assuredValidateCreateFlags(cmd *cobra.Command, args []string, version strin
 		return nil
 	}
 	if len(args) > 0 {
-		return fmt.Errorf("Invalid value for [workload_id]: Flag cannot be used with --version=v1. Positional workload ID is only supported in V2 workloads. Use '--external-identifier' for V1.")
+		return fmt.Errorf("Invalid value for [WORKLOAD]: Flag cannot be used with --version=v1. Positional workload ID is only supported in V2 workloads. Use '--external-identifier' for V1.")
 	}
 	for _, r := range []struct{ flag, what string }{
 		{"display-name", "The display name"},
