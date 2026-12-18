@@ -1302,6 +1302,34 @@ No code change needed:
 - **Hidden `--view` flag on the violations commands** — gcloud-go has not
   ported `assured workloads violations`.
 
+## Audit Manager 591.0.0–593.0.0 (#2143)
+
+Implemented:
+
+- **`gcloud audit-manager audit-schedules describe AUDIT_SCHEDULE`**
+  (591.0.0) — gets the schedule by its full resource name
+  (`projects|folders|organizations/…/locations/…/auditSchedules/…`).
+- **`--parameter-overrides` on `audit-manager audit-schedules create`**
+  (593.0.0) — inline JSON/YAML or a `.json`/`.yaml` file holding a
+  non-empty map from cloud control resource name to `{parameters: [...]}`.
+  Keys are validated against gcloud-python's schema (`name`,
+  `parameterValue` with `stringValue`, `boolValue`, `numberValue`,
+  `stringListValue.values`, and `oneofValue` up to three levels deep).
+  The vendored `google.golang.org/api` v0.307.0 `auditmanager/v1` client has
+  no `parameterOverrides` field, so when the flag is given the schedule is
+  created over REST. ArgObject's `KEY=VALUE` shorthand is not supported.
+
+No code change needed:
+
+- **`--parameter-overrides` on `audit-reports generate` and `audit-scopes
+  generate`** (593.0.0) — gcloud-go has not ported those commands (its
+  `audit-reports` and `audit-scopes` commands are stubs).
+- **`--endpoint-mode` on `audit-schedules describe`** (regional endpoints)
+  — gcloud-go's other `audit-schedules` commands do not offer it either;
+  requests go to the global endpoint.
+- **`audit-schedules create` help-text examples** — gcloud-go does not carry
+  them.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
