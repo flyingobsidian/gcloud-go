@@ -1330,6 +1330,22 @@ No code change needed:
 - **`audit-schedules create` help-text examples** — gcloud-go does not carry
   them.
 
+## Beyondcorp 591.0.0–592.0.0 (#2144)
+
+No code change needed:
+
+- **`--dispatch-info-output-type` on `beyondcorp security-gateways
+  create|update`, and upstream `dispatchInfo` on `security-gateways
+  applications create|update`** (591.0.0, repeated in 592.0.0) — gcloud-go's
+  gateway and application `create`/`update` take the resource body from
+  `--config-file`. Set `proxyProtocolConfig.contextualHeaders.dispatchInfo.outputType`
+  on the gateway, or `contextualHeaders.dispatchInfo.outputType` on an
+  application upstream. The vendored `beyondcorp/v1` client already has
+  `ContextualHeaders.DispatchInfo`.
+- **`gcloud beta beyondcorp app` and `client-connector` groups removed**
+  (592.0.0) — beta-only groups that gcloud-go never implemented (see the
+  589.0.0 note below).
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
