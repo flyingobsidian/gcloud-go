@@ -1,9 +1,12 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
+	"net/url"
 	"sort"
 	"strings"
 
@@ -60,6 +63,8 @@ func (g *auditManagerCmds) initAuditManagerAuditSchedules() {
 	f.StringVar(&g.flagAMTimeZone, "time-zone", "",
 		"Time zone for the audit schedule in IANA format (e.g. America/New_York).")
 	f.StringVar(&g.flagAMDisplayName, "display-name", "", "Display name for the audit schedule.")
+	f.StringVar(&g.flagAMParameterOverrides, "parameter-overrides", "",
+		"Overrides for the parameters of parameterized cloud controls, applied when the audit runs.")
 	for _, name := range []string{"audit-schedule-id", "compliance-framework", "report-format", "gcs-uri", "start-time", "frequency"} {
 		_ = g.auditManagerSchedulesCreateCmd.MarkFlagRequired(name)
 	}
@@ -71,6 +76,7 @@ func (g *auditManagerCmds) initAuditManagerAuditSchedules() {
 		"State to update the audit schedule to: active, paused, deleted.")
 	_ = g.auditManagerSchedulesUpdateCmd.MarkFlagRequired("state")
 	g.auditManagerSchedulesUpdateCmd.Flags().StringVar(&g.flagAMFormat, "format", "", "Output format")
+	g.auditManagerSchedulesDescribeCmd.Flags().StringVar(&g.flagAMFormat, "format", "", "Output format")
 
 	o := g.auditManagerOperationsDescribeCmd.Flags()
 	o.StringVar(&g.flagAMFolder, "folder", "", "The folder ID of the operation")
@@ -78,7 +84,8 @@ func (g *auditManagerCmds) initAuditManagerAuditSchedules() {
 	o.StringVar(&g.flagAMLocation, "location", "", "The location of the operation")
 	o.StringVar(&g.flagAMFormat, "format", "", "Output format")
 
-	g.auditManagerSchedulesCmd.AddCommand(g.auditManagerSchedulesCreateCmd, g.auditManagerSchedulesListCmd, g.auditManagerSchedulesUpdateCmd)
+	g.auditManagerSchedulesCmd.AddCommand(g.auditManagerSchedulesCreateCmd, g.auditManagerSchedulesDescribeCmd,
+		g.auditManagerSchedulesListCmd, g.auditManagerSchedulesUpdateCmd)
 	g.auditManagerCmd.AddCommand(g.auditManagerSchedulesCmd)
 	g.auditManagerOperationsCmd.AddCommand(g.auditManagerOperationsDescribeCmd)
 }
@@ -154,6 +161,13 @@ func (g *auditManagerCmds) runAuditManagerSchedulesCreate(cmd *cobra.Command, ar
 		return err
 	}
 	ctx := cmd.Context()
+	if cmd.Flags().Changed("parameter-overrides") {
+		overrides, err := parseAuditManagerParameterOverrides(g.flagAMParameterOverrides)
+		if err != nil {
+			return err
+		}
+		return g.auditManagerCreateWithOverrides(ctx, auditManagerRest(), parent, body, overrides)
+	}
 	svc, err := g.inv.clients().AuditManager(ctx)
 	if err != nil {
 		return err
@@ -165,6 +179,47 @@ func (g *auditManagerCmds) runAuditManagerSchedulesCreate(cmd *cobra.Command, ar
 		AuditScheduleId(g.flagAMScheduleID).Context(ctx).Do()
 	if err != nil {
 		return fmt.Errorf("creating audit schedule: %w", err)
+	}
+	return emitFormattedTo(g.inv.stdout, got, g.flagAMFormat)
+}
+
+// auditManagerRest is the Audit Manager v1 REST endpoint, used where the
+// vendored client lacks a field.
+func auditManagerRest() *restClient {
+	return newRESTClient("https://auditmanager.googleapis.com/v1")
+}
+
+// auditManagerCreateWithOverrides creates the schedule over REST so the
+// request can carry parameterOverrides (gcloud-python 593.0.0), which the
+// vendored google.golang.org/api auditmanager/v1 client does not model.
+func (g *auditManagerCmds) auditManagerCreateWithOverrides(ctx context.Context, rc *restClient, parent string,
+	schedule *auditmanager.AuditSchedule, overrides map[string]any) error {
+	rows, err := jsonRows(schedule)
+	if err != nil {
+		return err
+	}
+	body := rows[0]
+	body["parameterOverrides"] = overrides
+	var got map[string]any
+	err = g.inv.rest(rc).do(ctx, http.MethodPost, "/"+parent+"/auditSchedules",
+		url.Values{"auditScheduleId": {g.flagAMScheduleID}}, body, &got)
+	if err != nil {
+		return fmt.Errorf("creating audit schedule: %w", err)
+	}
+	return emitFormattedTo(g.inv.stdout, got, g.flagAMFormat)
+}
+
+// runAuditManagerSchedulesDescribe gets the schedule named by its full
+// resource name (gcloud-python 591.0.0).
+func (g *auditManagerCmds) runAuditManagerSchedulesDescribe(cmd *cobra.Command, args []string) error {
+	ctx := cmd.Context()
+	svc, err := g.inv.clients().AuditManager(ctx)
+	if err != nil {
+		return err
+	}
+	got, err := svc.Projects.Locations.AuditSchedules.Get(args[0]).Context(ctx).Do()
+	if err != nil {
+		return fmt.Errorf("describing audit schedule: %w", err)
 	}
 	return emitFormattedTo(g.inv.stdout, got, g.flagAMFormat)
 }
