@@ -1346,6 +1346,38 @@ No code change needed:
   (592.0.0) — beta-only groups that gcloud-go never implemented (see the
   589.0.0 note below).
 
+## BigLake 590.0.0–594.0.0 (#2145)
+
+gcloud-go implements only `gcloud biglake iceberg catalogs`, whose `create`
+and `update` take the catalog body from `--config-file` (see the
+584.0.0–589.0.0 note below), so no item needs a code change:
+
+- **`federated` value for `--catalog-type`** (590.0.0), and the GA promotion of
+  **`--federated-catalog-identity-mode`** and
+  **`--metadata-service-directory-name`** on `iceberg catalogs create|update`
+  (590.0.0) — set `catalog-type` and the `federated-catalog-options` object
+  (`identity-mode`, `metadata-service-directory-name`) in the
+  `--config-file` payload. The same applies to the other
+  federated-catalog options Python's `create`/`update` gained (generic
+  Iceberg `--catalog-url`, `--auth-type`, `--oauth2-server-url`,
+  `--oidc-audience`, `--warehouse`, `--custom-headers`, `--trust-config`,
+  and the Glue/Snowflake/Unity role and principal flags).
+- **`--clear-kms-key` on `iceberg catalogs update`** — Python sends an empty
+  `encryption-config.kms-key-name` with update-mask path
+  `encryption_config.kms_key_name`. In gcloud-go, pass
+  `--update-mask=encryption_config.kms_key_name` with a config file that
+  omits the key.
+- **`--snowflake-user-identity-federation-role`** (593.0.0) and
+  **`--workday-api-client-client-id`** (592.0.0) on `iceberg catalogs
+  create|update` — beta/alpha-only; gcloud-go follows GA (they are also
+  settable as `federated-catalog-options` keys).
+- **`gcloud biglake iceberg views`** promoted to beta (594.0.0) — still
+  alpha/beta-only, so not ported.
+- **`--kms-key` / `--clear-kms-key` on `hive catalogs create|update`**
+  (592.0.0, beta) and **`data-product-sharing unpublish` promoted to GA**
+  (594.0.0) — gcloud-go has not ported the `hive` or `data-product-sharing`
+  subgroups; these land when those subgroups are added.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
