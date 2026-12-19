@@ -1424,6 +1424,30 @@ No code change needed:
 - **Hidden alpha-only `certificate-manager observed-certificates
   describe|list`** — gcloud-go follows GA.
 
+## Access Context Manager 590.0.0–594.0.1 (#2149)
+
+Implemented:
+
+- **Server-side `--filter` on `access-context-manager cloud-bindings list`**
+  — Python's `ProcessFilter` hook now sends `--filter` unchanged as the
+  request's `filter` (it previously converted camelCase to snake_case), and
+  the help documents the values the server accepts (`principal:groupKey`, the
+  default; `principal:serviceAccount OR
+  principal:serviceAccountProjectNumber`; `principal:federatedPrincipal`;
+  snake_case also accepted). gcloud-go previously ignored `--filter` here; it
+  now sends it as the request `filter`.
+
+No code change needed:
+
+- **`restrictedClientApplication` scopes in `scopedAccessSettings` for
+  federated principals** (`cloud_bindings/create.yaml`, `update.yaml` help
+  text) — gcloud-go's `cloud-bindings create|update` send the
+  `GcpUserAccessBinding` from `--config-file` without client-side
+  validation, so these scopes already reach the server.
+- **Removed one-day cap on `--session-length`** (`command_lib/accesscontextmanager/cloud_bindings.py`)
+  — gcloud-go has no `--session-length` flag. Session settings are set in
+  the `--config-file` body.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
