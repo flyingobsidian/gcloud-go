@@ -1501,6 +1501,17 @@ code change:
   `go.mod` still declares `go 1.26.0`, which CI and release builds use, so
   raising that is tracked separately.
 
+## Cloud Build 590.0.0–594.0.1 (#2152)
+
+No code change needed:
+
+- **Alpha-only `--network-attachment`, `--route-all-traffic` and
+  `--disable-public-ip-address` removed from `builds worker-pools create`**
+  (`surface/builds/worker_pools/create.py`) — gcloud-go never had these
+  alpha flags.
+- **Hidden alpha-only `builds pipelines triggers apply|delete|describe|list`**
+  — gcloud-go follows GA.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
