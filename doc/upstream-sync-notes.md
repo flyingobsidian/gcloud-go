@@ -1448,6 +1448,32 @@ No code change needed:
   — gcloud-go has no `--session-length` flag. Session settings are set in
   the `--config-file` body.
 
+## Cloud Backup DR 592.0.0–594.0.0 (#2150)
+
+Not yet implemented. Every gcloud-go `backup-dr` command is still a "not
+yet implemented" placeholder (see the 584.0.0–585.0.0 note below), so none
+of these changes can be applied until the group is ported:
+
+- **Groups promoted to GA**: `applied-auto-protection-policies`,
+  `auto-protection-bindings`, `auto-protection-policies`,
+  `binding-matching-resources` (592.0.0), and `restore-templates`,
+  `restore-template-executions`, `restore-verification-plans`,
+  `restore-verification-plan-associations` (593.0.0). These are now on the
+  GA track gcloud-go follows, so a port should include them (and not only
+  the original twelve groups).
+- **`applied-auto-protection-policies list`**: `--location` is now required
+  with no `-` default (592.0.0), and `--location=-` is rejected because
+  listing across all locations is not supported (594.0.0).
+- **`backup-plans update --backup-rules-from-file` fixes** (592.0.0): an
+  empty `backup-rules` list no longer fails with `update mask is required`,
+  and `--compute-instance-properties` / `--disk-properties` given in the
+  same command are no longer cleared.
+- **`backup-plans create`**: the `netapp.<UNIVERSE_DOMAIN>/Volume` resource
+  type is documented, and the backup-rule flag is now track-aware.
+- **Hidden additions** `backup-insight-plans link-dataset|unlink-dataset`
+  and `backups purge-insights` — hidden; port alongside the group if they
+  reach GA.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
