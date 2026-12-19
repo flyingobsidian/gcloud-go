@@ -1563,6 +1563,32 @@ Not yet implemented:
   is ported, include the 594.0.0 change: project-level settings accept a
   project ID as well as a project number.
 
+## Cloud Dataplex 590.0.0–592.0.0 (#2156)
+
+Implemented (on gcloud-go's `dataplex datascans create SCAN
+--type=data-documentation`, its equivalent of Python's `datascans create
+data-documentation`):
+
+- **`--sql-dialect=GOOGLE_SQL|SPARK_SQL`** (592.0.0) — sets
+  `dataDocumentationSpec.sqlDialect`. Other values fail with Python's
+  argparse-style invalid-choice error.
+- **`--custom-instructions`** (592.0.0) — sets
+  `dataDocumentationSpec.customInstructions`. The vendored
+  `google.golang.org/api` v0.307.0 `dataplex/v1` client lacks the field, so
+  when the flag is given the scan is created over REST.
+
+Both flags are rejected with other `--type` values.
+
+No code change needed:
+
+- **`--custom-instructions`, `--clear-custom-instructions` and
+  `--sql-dialect` on `datascans update data-documentation`** — gcloud-go
+  has not ported `datascans update`.
+- **`dataplex dbt metadata-jobs create` fixes** (590.0.0: dotted dbt
+  resource names, and colliding Dataplex entry IDs now warn instead of
+  failing) — gcloud-go has not ported `dataplex dbt` (`metadata-jobs` is
+  still a placeholder).
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
