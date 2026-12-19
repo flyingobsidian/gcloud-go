@@ -1553,6 +1553,16 @@ No code change needed:
   gcloud-go's `managed-zones update` patches the zone from `--config-file`
   and has no label flags.
 
+## Cloud Dataflow 590.0.0–594.0.0 (#2155)
+
+Not yet implemented:
+
+- **`gcloud dataflow config-store-settings` promoted to GA** (590.0.0) —
+  the group (`create`, `delete`, `describe`, `list`, `resolve`) is now on
+  the GA track gcloud-go follows, but gcloud-go has not ported it. When it
+  is ported, include the 594.0.0 change: project-level settings accept a
+  project ID as well as a project number.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
