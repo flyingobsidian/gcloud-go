@@ -1398,6 +1398,17 @@ No item needs a gcloud-go code change:
   `translation describe|generate-source-ddl`, `validation configure|run`,
   and hidden `lineage describe`) — alpha-only; gcloud-go follows GA.
 
+## Certificate Authority Service 590.0.0 (#2147)
+
+Implemented:
+
+- **`--filter` on `privateca subordinates list`** (590.0.0) — gcloud-go now
+  sends `(FILTER) AND type:SUBORDINATE` as the server-side filter, as
+  Python does (plain `type:SUBORDINATE` without `--filter`). `roots list`
+  likewise sends Python's `FILTER AND type:SELF_SIGNED`. Both commands now
+  page through every result; before, they fetched only the first page,
+  filtered by type on the client, and ignored `--filter`.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
