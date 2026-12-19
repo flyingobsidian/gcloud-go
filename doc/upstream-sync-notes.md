@@ -1512,6 +1512,29 @@ No code change needed:
 - **Hidden alpha-only `builds pipelines triggers apply|delete|describe|list`**
   — gcloud-go follows GA.
 
+## Cloud Composer 594.0.0 (#2153)
+
+Implemented:
+
+- **`--rollback-image-version` on `composer environments update`**
+  (594.0.0). gcloud-go gets the environment and requires a Composer 3+
+  image version (`Cannot specify rollback-image-version. Composer version 3
+  or greater is required.`) and at least one
+  `config.softwareConfig.imageVersionRollbackTargets` entry (`No rollback
+  targets available for this environment.`). It then confirms with Python's
+  prompt (`Rollback aborted by user.` on no) and patches
+  `config.softwareConfig.imageVersion` to the first target with update mask
+  `config.software_config.image_version`. The flag replaces `--config-file`
+  (now required only without it) and cannot be combined with
+  `--update-mask`. Python's prompt fails when stdin is not interactive
+  unless `--quiet` is given; gcloud-go's shared prompt proceeds instead.
+
+No code change needed:
+
+- **Airflow RBAC flags (`--airflow-rbac-*`) and
+  `--operation-settings-strategy` on `environments create|update`** —
+  track-gated to alpha/beta; gcloud-go follows GA.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
