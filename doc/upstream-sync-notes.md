@@ -1474,6 +1474,33 @@ of these changes can be applied until the group is ported:
   and `backups purge-insights` — hidden; port alongside the group if they
   reach GA.
 
+## Cloud Bigtable 590.0.0–593.0.0 (#2151)
+
+gcloud-go's `bigtable tables create|update` and `schema-bundles
+create|update` take the resource body from `--config-file`, and the
+vendored `bigtableadmin/v2` client has every new field, so no item needs a
+code change:
+
+- **`--timestamp-granularity=millis|micros` on `tables create`** (591.0.0)
+  — set `granularity: MILLIS|MICROS` on the `Table` body.
+- **`--automated-backup-keep-hot-duration` on `tables create|update`** and
+  **`--clear-automated-backup-keep-hot-duration` on `tables update`**
+  (592.0.0) — set `automatedBackupPolicy.keepHotDuration` in the body. To
+  clear it, pass `--update-mask=automatedBackupPolicy.keepHotDuration` with
+  the field omitted. The alpha-only flag on `tables restore` is not ported.
+- **`--avro-schema-path` on `schema-bundles create|update`** (592.0.0) —
+  set `avroSchema.jsonSchemas` in the `SchemaBundle` body.
+- **`clusters update`** — the GA class is unchanged apart from
+  `DefaultUniverseOnly`. `--node-scaling-factor` is alpha-only.
+- **Hidden `instances apply-ddl`** (`--ddl`, `--ddl-file`) — hidden and
+  alpha/beta-only.
+- **Go rebuilds of the bundled `cbt` component** for CVE-2026-39820,
+  CVE-2026-94439 (Go 1.26.4 / 1.26.9) and CVE-2026-81870
+  (`go.opentelemetry.io/otel/sdk` 1.45.0) — these apply to Python's
+  bundled `cbt` binary. gcloud-go already depends on otel/sdk 1.45.0. Its
+  `go.mod` still declares `go 1.26.0`, which CI and release builds use, so
+  raising that is tracked separately.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
