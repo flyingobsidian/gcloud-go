@@ -1535,6 +1535,24 @@ No code change needed:
   `--operation-settings-strategy` on `environments create|update`** —
   track-gated to alpha/beta; gcloud-go follows GA.
 
+## Cloud DNS 591.0.0 (#2154)
+
+Implemented:
+
+- **`--endpoint-ip` optional on `gcloud beta dns outbound-endpoints create`**
+  (591.0.0). The command is alpha/beta-only in Python, but gcloud-go already
+  ships it (see the 589.0.0 note), so it follows suit. Without it, gcloud-go
+  omits `endpointIp` and the server allocates an IPv4 address from
+  `--subnetwork`. The help text is Python's.
+
+No code change needed:
+
+- **`dns managed-zones update` labels handling** — Python now computes the
+  labels diff with `labels_util.Diff.FromUpdateArgs`, fetches the zone only
+  when labels may change, and skips the labels update when nothing changes.
+  gcloud-go's `managed-zones update` patches the zone from `--config-file`
+  and has no label flags.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys

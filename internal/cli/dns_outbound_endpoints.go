@@ -34,9 +34,11 @@ func (s *dnsCmds) initDnsOutboundEndpoints() {
 		"Network for the outbound endpoint: a network name or projects/P/global/networks/N (required)")
 	s.dnsOECreateCmd.Flags().StringVar(&s.flagDNSOESubnetwork, "subnetwork", "",
 		"Subnetwork for the outbound endpoint: a subnetwork name or projects/P/regions/R/subnetworks/S (required)")
+	// --endpoint-ip is optional since gcloud-python 591.0.0 (#2154).
 	s.dnsOECreateCmd.Flags().StringVar(&s.flagDNSOEEndpointIP, "endpoint-ip", "",
-		"IP address of the outbound endpoint (required)")
-	for _, f := range []string{"network", "subnetwork", "endpoint-ip"} {
+		"IPv4 address for the outbound endpoint on the specified subnetwork. "+
+			"If omitted, an IPv4 address is automatically allocated from the specified subnetwork.")
+	for _, f := range []string{"network", "subnetwork"} {
 		_ = s.dnsOECreateCmd.MarkFlagRequired(f)
 	}
 	s.dnsOECreateCmd.Flags().StringToStringVar(&s.flagDNSOELabels, "labels", nil, "List of label KEY=VALUE pairs to add")
