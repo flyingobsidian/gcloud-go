@@ -1409,6 +1409,21 @@ Implemented:
   page through every result; before, they fetched only the first page,
   filtered by type on the client, and ignored `--filter`.
 
+## Certificate Manager 590.0.0–594.0.1 (#2148)
+
+No code change needed:
+
+- **`certificate-manager certificates create` rewritten from a declarative
+  YAML command to Python** (`surface/certificate_manager/certificates/create.py`,
+  with `--certificate-file`, `--private-key-file`, `--domains`,
+  `--dns-authorizations`, `--issuance-config` and `--scope` moved into
+  `command_lib/certificate_manager/flags.py`). The flags and request are
+  unchanged: short DNS authorization and issuance config IDs still expand
+  under the certificate's location. gcloud-go's `certificates create` takes
+  the `Certificate` body from `--config-file`, so it is unaffected.
+- **Hidden alpha-only `certificate-manager observed-certificates
+  describe|list`** — gcloud-go follows GA.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
