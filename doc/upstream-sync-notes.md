@@ -1647,6 +1647,54 @@ No code change needed:
   flags (`command_lib/filestore/instances/flags.py`) — hidden and
   beta-only; gcloud-go follows GA.
 
+## Cloud IAM 590.0.0–594.0.0 (#2160)
+
+Implemented (`iam workload-identity-pools create-cred-config`):
+
+- **`--actor-token-field-name` and `--actor-token-type`** (593.0.0) — the
+  actor token field is added to `credential_source.format` and
+  `actor_token_type` (default `urn:ietf:params:oauth:token-type:jwt`) to
+  the config, with Python's validation errors (`--actor-token-type`
+  requires `--actor-token-field-name`; the field name needs
+  `--credential-source-file`, a JSON source and
+  `--credential-source-field-name`, and must differ from it). A file
+  source now defaults `format.type` to `json` when a field name is given,
+  and rejects types other than `json`/`text`.
+- **`--credential-source-file` combined with `--credential-cert-path`**
+  (593.0.0) for certificate-bound token exchanges — the file source gains a
+  `certificate` block; the subject token type stays JWT; mTLS STS
+  endpoints are used.
+- **X.509 output matches Python** — gcloud-go previously wrote the
+  certificate, key and trust chain paths inline in
+  `credential_source.certificate`. It now writes Python's block
+  (`use_default_certificate_config: true` or
+  `certificate_config_location`, plus `trust_chain_path`), requires
+  `--credential-cert-private-key-path`, and writes the workload certificate
+  config (`{"cert_configs": {"workload": {"cert_path", "key_path"}}}`) to
+  `--credential-cert-configuration-output-file` or
+  `certificate_config.json` in the gcloud config directory.
+
+No code change needed / not yet ported:
+
+- **`--vendor-type` on `workforce-pools providers create-oidc|create-saml|
+  update-oidc|update-saml`** (590.0.0) — gcloud-go's `workforce-pools
+  providers create|update` take the provider from `--config-file`, and the
+  vendored client has `vendorType`.
+- **`--attribute-sync-interval` / `--clear-attribute-sync-interval`**
+  (594.0.0) — `workforcePoolProvider.attributeSyncInterval` is missing from
+  the vendored `google.golang.org/api` v0.307.0 `iam/v1` client, so it is
+  dropped from `--config-file` until the client is bumped.
+- **`--discovery-uri` and `--actor-providers` on `workload-identity-pools
+  providers create-oidc|update-oidc`** (591.0.0) — gcloud-go has only a
+  generic `providers create` (`--type`, `--issuer-uri`, ...) and has not
+  ported `create-oidc`/`update-oidc`.
+- **`--organization` on `workload-identity-pools describe|list`** —
+  alpha-only.
+- **New flags in `command_lib/iam/flags.yaml`** (custom user/group
+  attributes, `--user-type`, allowed custom claims, workload identity
+  federation client/issuer) — for commands gcloud-go has not ported or
+  that take `--config-file`.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys

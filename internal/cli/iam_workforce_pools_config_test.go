@@ -192,6 +192,8 @@ func TestRunCreateCredConfigX509Mtls(t *testing.T) {
 	grp.flagOutputFile = t.TempDir() + "/cred.json"
 	grp.flagCredCertPath = "/tmp/cert.pem"
 	grp.flagCredCertKeyPath = "/tmp/key.pem"
+	grp.flagCredCertConfigOutput = t.TempDir() + "/certificate_config.json"
+	defer func() { grp.flagCredCertConfigOutput = "" }()
 	grp.flagCredentialSourceFile = ""
 	grp.flagCredentialSourceURL = ""
 	grp.flagExecutableCommand = ""
