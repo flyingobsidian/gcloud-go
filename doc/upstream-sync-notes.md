@@ -1589,6 +1589,44 @@ No code change needed:
   failing) — gcloud-go has not ported `dataplex dbt` (`metadata-jobs` is
   still a placeholder).
 
+## Cloud Dataproc 591.0.0–592.0.0 (#2157)
+
+Implemented:
+
+- **`dataproc clusters export` drops non-importable fields** — gcloud-go
+  previously printed the cluster exactly as returned by the API. It now
+  applies Python's export filtering: Dataproc-generated `goog-dataproc-*`
+  labels and the cluster-specific `hdfs:dfs.namenode.*-address` /
+  `dpgke:dpgke.unstable.outputOnly.*` properties are dropped; so are
+  `projectId`, `clusterName`, `clusterUuid`, `status`, `statusHistory`,
+  `metrics`, `lifecycleConfig.idleStartTime` / `autoDeleteTime`, and each
+  instance group's `instanceNames`, `isPreemptible` and
+  `managedGroupConfig`. Since 591.0.0, when any `*FlexibleConfig` is set,
+  `masterConfig`, `workerConfig`, `secondaryWorkerConfig`,
+  `gceClusterConfig.zoneUri` and `master:` / `primary_worker:` /
+  `secondary_worker:` software properties are dropped too.
+
+No code change needed:
+
+- **`--master-flexible-config`, `--worker-flexible-config` and
+  `--secondary-worker-flexible-config` promoted to GA** on `clusters
+  create|update` and `workflow-templates set-managed-cluster` (591.0.0) —
+  gcloud-go takes the cluster body from `--config-file`, where the
+  `*FlexibleConfig` fields (present in the vendored `dataproc/v1` client)
+  can be set.
+- **Hidden `dataproc environments` and `environments revisions`** groups
+  (with `--python-packages-repository`) — hidden; not ported.
+
+Not yet possible:
+
+- **`--scheduling-timeout` and `--requested-run-duration` on `clusters
+  create`** (592.0.0, Dynamic Workload Scheduler) — Python sets
+  `config.schedulingConfig.schedulingTimeout` / `requestedRunDuration`
+  (and extends the operation wait by the scheduling timeout). The vendored
+  `google.golang.org/api` v0.307.0 `dataproc/v1` client has no
+  `ClusterConfig.SchedulingConfig`, so the field is dropped from
+  `--config-file` until the client is bumped.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
