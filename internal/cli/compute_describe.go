@@ -140,7 +140,7 @@ func (a computeResourceArg) underspecified(name string) error {
 func (a computeResourceArg) parseURL(u string) (computeRef, error) {
 	m := computeResourceURL.FindStringSubmatch(u)
 	if m == nil || m[4] != a.collection {
-		return computeRef{}, fmt.Errorf("invalid resource %q: expected a %s name or URL", u, a.collection)
+		return computeRef{}, fmt.Errorf("invalid resource %q: expected a name or %s URL", u, a.collection)
 	}
 	ref := computeRef{project: m[1], scope: computeScopeGlobal, location: m[3], name: m[5]}
 	switch m[2] {
@@ -150,7 +150,7 @@ func (a computeResourceArg) parseURL(u string) (computeRef, error) {
 		ref.scope = computeScopeRegion
 	}
 	if !a.has(ref.scope) {
-		return computeRef{}, fmt.Errorf("invalid resource %q: expected a %s name or URL", u, a.collection)
+		return computeRef{}, fmt.Errorf("invalid resource %q: expected a name or %s URL", u, a.collection)
 	}
 	return ref, nil
 }
