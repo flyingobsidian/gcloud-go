@@ -133,6 +133,12 @@ type term struct {
 
 func (t *term) eval(v any) bool {
 	values := lookup(v, t.key)
+	if len(values) == 0 && t.op == "!=" {
+		// As in gcloud's resource_expr, a missing key's value is None, which
+		// is not equal to any operand: deprecated.state!=OBSOLETE keeps
+		// resources that have no deprecated.state.
+		return true
+	}
 	for _, x := range values {
 		if compare(x, t.op, t.val, t) {
 			return true

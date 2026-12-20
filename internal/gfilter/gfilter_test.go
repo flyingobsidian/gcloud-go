@@ -204,3 +204,27 @@ func TestMinusInsideKeyIsNotNegation(t *testing.T) {
 		t.Error("expected hyphenated key to match")
 	}
 }
+
+func TestNotEqualMissingKey(t *testing.T) {
+	f, err := Compile("deprecated.state!=OBSOLETE")
+	if err != nil {
+		t.Fatalf("Compile: %v", err)
+	}
+	for _, tc := range []struct {
+		name string
+		r    map[string]any
+		want bool
+	}{
+		{"no parent", map[string]any{"name": "a"}, true},
+		{"no key", map[string]any{"deprecated": map[string]any{}}, true},
+		{"other value", map[string]any{"deprecated": map[string]any{"state": "DEPRECATED"}}, true},
+		{"equal", map[string]any{"deprecated": map[string]any{"state": "OBSOLETE"}}, false},
+	} {
+		if got := f.Match(tc.r); got != tc.want {
+			t.Errorf("%s: Match = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+	if g, _ := Compile("NOT deprecated.state!=OBSOLETE"); g.Match(map[string]any{"name": "a"}) {
+		t.Error("NOT of a missing-key != should not match")
+	}
+}
