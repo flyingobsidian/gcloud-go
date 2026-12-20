@@ -1695,6 +1695,20 @@ No code change needed / not yet ported:
   federation client/issuer) — for commands gcloud-go has not ported or
   that take `--config-file`.
 
+## Cloud Infrastructure Manager 592.0.0 (#2161)
+
+Implemented:
+
+- **Paid Terraform version warning on `infra-manager deployments apply`**
+  (592.0.0). gcloud-go now does what Python does. It takes the version
+  pinned by the `--config-file` deployment's `tfVersionConstraint` (or else
+  the existing deployment's); only an exact `X.Y.Z` / `=X.Y.Z` constraint
+  counts. If `terraformVersions/X.Y.Z` exists in the location, it warns
+  `Terraform version X.Y.Z is a paid version and will incur charges for
+  deployments. ...` for 1.6.0 and later. The pre-existing Python warning
+  `Terraform version X.Y.Z is DEPRECATED|OBSOLETE.` is added at the same
+  time. Lookup failures are ignored, as in Python.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys

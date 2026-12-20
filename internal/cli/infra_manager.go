@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"path"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -279,7 +281,11 @@ func (s *infraManagerCmds) runIMDepApply(cmd *cobra.Command, args []string) erro
 	}
 	name := imChild(parent, "deployments", args[0])
 	existing, err := svc.Projects.Locations.Deployments.Get(name).Context(ctx).Do()
-	if err == nil && existing != nil {
+	if err != nil {
+		existing = nil
+	}
+	s.imWarnTfVersion(ctx, svc, parent, body, existing)
+	if existing != nil {
 		mask := s.flagIMUpdateMask
 		if mask == "" {
 			mask = joinMask(nonEmptyJSONFields(body))
@@ -303,6 +309,48 @@ func (s *infraManagerCmds) runIMDepApply(cmd *cobra.Command, args []string) erro
 		return fmt.Errorf("creating deployment: %w", err)
 	}
 	return s.imFinishOp(ctx, svc, op, "Create deployment", args[0])
+}
+
+// imTfVersionRe is gcloud-python's _GetTerraformVersionFromTfConstraint
+// pattern: only an exact "X.Y.Z" or "=X.Y.Z" constraint names a version.
+var imTfVersionRe = regexp.MustCompile(`^=?\s*(\d+\.\d+\.\d+)$`)
+
+// imWarnTfVersion mirrors gcloud-python's deployments apply warnings: for the
+// Terraform version pinned by the new (or else the existing) deployment's
+// tfVersionConstraint, if the version exists it warns when it is DEPRECATED
+// or OBSOLETE and, since 592.0.0, when it is 1.6.0 or later, a paid version
+// (#2161). Lookup errors are ignored, as in Python.
+func (s *infraManagerCmds) imWarnTfVersion(ctx context.Context, svc *config1.Service, parent string,
+	body, existing *config1.Deployment) {
+	constraint := body.TfVersionConstraint
+	if constraint == "" && existing != nil {
+		constraint = existing.TfVersionConstraint
+	}
+	m := imTfVersionRe.FindStringSubmatch(constraint)
+	if m == nil {
+		return
+	}
+	version := m[1]
+	tv, err := svc.Projects.Locations.TerraformVersions.Get(parent + "/terraformVersions/" + version).Context(ctx).Do()
+	if err != nil {
+		return
+	}
+	if tv.State == "DEPRECATED" || tv.State == "OBSOLETE" {
+		fmt.Fprintf(s.inv.stderr, "WARNING: Terraform version %s is %s.\n", version, tv.State)
+	}
+	if imIsPaidTfVersion(version) {
+		fmt.Fprintf(s.inv.stderr, "WARNING: Terraform version %s is a paid version and will incur charges for "+
+			"deployments. To avoid charges, use an earlier supported version (such as 1.5.7)\n", version)
+	}
+}
+
+// imIsPaidTfVersion reports whether X.Y.Z is at least 1.6.0.
+func imIsPaidTfVersion(version string) bool {
+	var v [3]int
+	for i, p := range strings.SplitN(version, ".", 3) {
+		v[i], _ = strconv.Atoi(p)
+	}
+	return v[0] > 1 || (v[0] == 1 && v[1] >= 6)
 }
 
 func (s *infraManagerCmds) runIMDepDelete(cmd *cobra.Command, args []string) error {
