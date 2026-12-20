@@ -22,19 +22,24 @@ func (s *computeCmds) initComputeLists() {
 	for _, g := range []struct {
 		name, short string
 		list        *cobra.Command
+		describe    *cobra.Command // nil registers a "Not yet implemented" stub
 	}{
-		{"instance-templates", "Manage instance templates", newComputeListCmd(s.inv, "List Compute Engine instance templates", instanceTemplatesLister())},
-		{"snapshots", "Manage disk snapshots", newComputeListCmd(s.inv, "List Compute Engine snapshots", snapshotsLister())},
-		{"firewall-rules", "Manage VPC firewall rules", newComputeListCmd(s.inv, "List Compute Engine firewall rules", firewallRulesLister())},
-		{"routers", "Manage Cloud Routers", newComputeListCmd(s.inv, "List Compute Engine routers", routersLister())},
-		{"backend-services", "Manage backend services", newComputeListCmd(s.inv, "List backend services", backendServicesLister())},
-		{"health-checks", "Manage health checks", newComputeListCmd(s.inv, "List health checks", healthChecksLister())},
-		{"url-maps", "Manage URL maps", newComputeListCmd(s.inv, "List URL maps", urlMapsLister())},
-		{"ssl-certificates", "Manage SSL certificates", newComputeListCmd(s.inv, "List Compute Engine SSL certificates", sslCertificatesLister())},
+		{"instance-templates", "Manage instance templates", newComputeListCmd(s.inv, "List Compute Engine instance templates", instanceTemplatesLister()), s.newInstanceTemplatesDescribeCmd()},
+		{"snapshots", "Manage disk snapshots", newComputeListCmd(s.inv, "List Compute Engine snapshots", snapshotsLister()), nil},
+		{"firewall-rules", "Manage VPC firewall rules", newComputeListCmd(s.inv, "List Compute Engine firewall rules", firewallRulesLister()), nil},
+		{"routers", "Manage Cloud Routers", newComputeListCmd(s.inv, "List Compute Engine routers", routersLister()), nil},
+		{"backend-services", "Manage backend services", newComputeListCmd(s.inv, "List backend services", backendServicesLister()), nil},
+		{"health-checks", "Manage health checks", newComputeListCmd(s.inv, "List health checks", healthChecksLister()), nil},
+		{"url-maps", "Manage URL maps", newComputeListCmd(s.inv, "List URL maps", urlMapsLister()), nil},
+		{"ssl-certificates", "Manage SSL certificates", newComputeListCmd(s.inv, "List Compute Engine SSL certificates", sslCertificatesLister()), nil},
 	} {
 		group := &cobra.Command{Use: g.name, Short: g.short}
 		group.AddCommand(g.list)
-		registerStubCommand(group, "describe", "Not yet implemented")
+		if g.describe != nil {
+			group.AddCommand(g.describe)
+		} else {
+			registerStubCommand(group, "describe", "Not yet implemented")
+		}
 		s.computeCmd.AddCommand(group)
 	}
 	s.disksCmd.AddCommand(newComputeListCmd(s.inv, "List Compute Engine disks", disksLister()))
