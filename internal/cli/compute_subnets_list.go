@@ -25,6 +25,7 @@ func (s *computeCmds) initComputeSubnetsList() {
 	subnets := &cobra.Command{Use: "subnets", Short: "List, create, and delete Compute Engine subnetworks"}
 	subnets.AddCommand(list)
 	s.networksCmd.AddCommand(subnets)
+	s.initNetworksDescribe(subnets)
 }
 
 func subnetsLister() computeLister[*compute.Subnetwork] {
