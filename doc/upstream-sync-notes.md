@@ -1627,6 +1627,16 @@ Not yet possible:
   `ClusterConfig.SchedulingConfig`, so the field is dropped from
   `--config-file` until the client is bumped.
 
+## Cloud Datastream 592.0.0 (#2158)
+
+No code change needed:
+
+- **`datastream private-connections create` dropped `--labels`** (592.0.0
+  fix) — gcloud-go's `private-connections create` takes the
+  `PrivateConnection` body, including `labels`, from `--config-file` and
+  sends it unchanged, so it never had this bug.
+- **`streams update` docstring fix** — no behaviour change.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
