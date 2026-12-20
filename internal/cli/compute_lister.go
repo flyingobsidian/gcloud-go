@@ -6,6 +6,7 @@ import (
 	"io"
 	"sort"
 
+	"github.com/flyingobsidian/gcloud-go/internal/gfilter"
 	"github.com/spf13/cobra"
 	compute "google.golang.org/api/compute/v1"
 )
@@ -31,6 +32,9 @@ type computeLister[T any] struct {
 	tableFormat string // gcloud's default table, over the rows from tableRow
 	tableRow    func(T) map[string]any
 	notice      string // printed to stderr after the default table
+	// defaultFilter is gcloud's default --filter (display_info.AddFilter),
+	// applied client-side unless --filter is given.
+	defaultFilter string
 }
 
 // computeListRequest holds the scope flags of one list invocation.
@@ -163,9 +167,33 @@ func newComputeListCmd[T any](inv *invocation, short string, l computeLister[T])
 		if err != nil {
 			return err
 		}
+		if l.defaultFilter != "" {
+			expr := l.defaultFilter
+			if cmd.Flags().Changed("filter") {
+				expr = inv.flags.filter
+			}
+			if items, err = filterComputeItems(items, expr); err != nil {
+				return err
+			}
+		}
 		return l.emit(inv.stdout, inv.stderr, items, inv.flags.format, uri)
 	}
 	return cmd
+}
+
+// filterComputeItems keeps the items matching the gcloud filter expr.
+func filterComputeItems[T any](items []T, expr string) ([]T, error) {
+	f, err := gfilter.Compile(expr)
+	if err != nil {
+		return nil, fmt.Errorf("invalid --filter expression: %w", err)
+	}
+	kept := []T{}
+	for _, item := range items {
+		if f.Match(item) {
+			kept = append(kept, item)
+		}
+	}
+	return kept, nil
 }
 
 // sortedScopes returns the keys of an aggregated list's items ("global",
