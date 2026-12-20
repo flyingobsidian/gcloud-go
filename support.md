@@ -22,6 +22,7 @@ Global flags: `--project`, `--zone`, `--account`
 | `gcloud compute instance-templates describe NAME` | `--region` | (complete) |
 | `gcloud compute networks describe NAME` | | (complete) |
 | `gcloud compute networks subnets describe NAME` | `--region`, `--view` | (complete) |
+| `gcloud compute firewall-rules describe NAME` | | (complete) |
 | `gcloud compute instance-groups unmanaged list-instances GROUP` | | (complete) |
 | `gcloud compute instance-groups unmanaged add-instances GROUP` | `--instances` | (complete) |
 | `gcloud compute instance-groups managed list-instances GROUP` | `--region`, `--format` | (complete) |
