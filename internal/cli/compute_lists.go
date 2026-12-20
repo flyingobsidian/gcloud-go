@@ -26,7 +26,7 @@ func (s *computeCmds) initComputeLists() {
 	}{
 		{"instance-templates", "Manage instance templates", newComputeListCmd(s.inv, "List Compute Engine instance templates", instanceTemplatesLister()), s.newInstanceTemplatesDescribeCmd()},
 		{"snapshots", "Manage disk snapshots", newComputeListCmd(s.inv, "List Compute Engine snapshots", snapshotsLister()), nil},
-		{"firewall-rules", "Manage VPC firewall rules", newComputeListCmd(s.inv, "List Compute Engine firewall rules", firewallRulesLister()), nil},
+		{"firewall-rules", "Manage VPC firewall rules", newComputeListCmd(s.inv, "List Compute Engine firewall rules", firewallRulesLister()), s.newFirewallRulesDescribeCmd()},
 		{"routers", "Manage Cloud Routers", newComputeListCmd(s.inv, "List Compute Engine routers", routersLister()), nil},
 		{"backend-services", "Manage backend services", newComputeListCmd(s.inv, "List backend services", backendServicesLister()), nil},
 		{"health-checks", "Manage health checks", newComputeListCmd(s.inv, "List health checks", healthChecksLister()), nil},
