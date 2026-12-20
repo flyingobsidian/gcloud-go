@@ -20,6 +20,8 @@ Global flags: `--project`, `--zone`, `--account`
 | `gcloud compute instances delete INSTANCE` | `--quiet`, `--delete-disks`, `--keep-disks` | (complete) |
 | `gcloud compute disks describe DISK` | `--zone`, `--region` | (complete) |
 | `gcloud compute instance-templates describe NAME` | `--region` | (complete) |
+| `gcloud compute networks describe NAME` | | (complete) |
+| `gcloud compute networks subnets describe NAME` | `--region`, `--view` | (complete) |
 | `gcloud compute instance-groups unmanaged list-instances GROUP` | | (complete) |
 | `gcloud compute instance-groups unmanaged add-instances GROUP` | `--instances` | (complete) |
 | `gcloud compute instance-groups managed list-instances GROUP` | `--region`, `--format` | (complete) |
