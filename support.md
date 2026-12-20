@@ -19,6 +19,7 @@ Global flags: `--project`, `--zone`, `--account`
 | `gcloud compute instances create INSTANCE` | `--machine-type`, `--network`, `--subnet`, `--image-family`, `--image-project`, `--boot-disk-size`, `--boot-disk-type`, `--tags`, `--metadata`, `--metadata-from-file`, `--service-account`, `--scopes`, `--no-address` | `--accelerator`, `--can-ip-forward`, `--create-disk`, `--custom-cpu`, `--custom-memory`, `--deletion-protection`, `--hostname`, `--image`, `--labels`, `--local-ssd`, `--maintenance-policy`, `--min-cpu-platform`, `--network-tier`, `--preemptible`, `--private-network-ip`, `--shielded-*` |
 | `gcloud compute instances delete INSTANCE` | `--quiet`, `--delete-disks`, `--keep-disks` | (complete) |
 | `gcloud compute disks describe DISK` | `--zone`, `--region` | (complete) |
+| `gcloud compute instance-templates describe NAME` | `--region` | (complete) |
 | `gcloud compute instance-groups unmanaged list-instances GROUP` | | (complete) |
 | `gcloud compute instance-groups unmanaged add-instances GROUP` | `--instances` | (complete) |
 | `gcloud compute instance-groups managed list-instances GROUP` | `--region`, `--format` | (complete) |
