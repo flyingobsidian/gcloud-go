@@ -9,11 +9,6 @@ func (s *computeCmds) initCompute() {
 	s.computeCmd.AddCommand(s.instancesCmd)
 	s.computeCmd.AddCommand(s.instanceGroupsCmd)
 	s.computeCmd.AddCommand(s.disksCmd)
-	// Preserve the previous stub-group behaviour for `describe` so existing
-	// users don't see a regression on that subcommand path — it still returns
-	// "not yet implemented" but at least appears in --help. `list` is in
-	// compute_lists.go.
-	registerStubCommand(s.disksCmd, "describe", "Not yet implemented")
 
 	// Stub registrations for compute subgroups present in gcloud-python but
 	// not yet implemented in gcloud-go (#539). Each is a placeholder so
@@ -109,8 +104,8 @@ type computeCmds struct {
 	instanceGroupsCmd *cobra.Command
 	unmanagedCmd      *cobra.Command
 	// disksCmd is the real `compute disks` group. Its subcommands are attached
-	// from their own files (see disks_resize.go for #1727 and compute_lists.go
-	// for list). "disks" is left out of the stub-registration loop below so it
+	// from their own files (see disks_resize.go for #1727, disks_describe.go
+	// for #2259 and compute_lists.go for list). "disks" is left out of the stub-registration loop below so it
 	// doesn't shadow this real group.
 	disksCmd                        *cobra.Command
 	flagImagesListStandard          bool
@@ -765,6 +760,7 @@ Examples:
 	s.initComputeLists()
 	s.initComputeMisc()
 	s.initComputeSubnetsList()
+	s.initDisksDescribe()
 	s.initDisksResize()
 	s.initInstanceGroups()
 	s.initInstanceGroupsManaged()
