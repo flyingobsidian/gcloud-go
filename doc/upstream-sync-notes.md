@@ -1637,6 +1637,16 @@ No code change needed:
   sends it unchanged, so it never had this bug.
 - **`streams update` docstring fix** — no behaviour change.
 
+## Cloud Filestore 590.0.0–594.0.1 (#2159)
+
+No code change needed:
+
+- **Hidden beta-only `filestore instances networks add|update`** with
+  their `--name`, `--connect-mode`, `--address-mode`,
+  `--psc-endpoint-creation-mode`, `--ip-address` and `--psc-connection-id`
+  flags (`command_lib/filestore/instances/flags.py`) — hidden and
+  beta-only; gcloud-go follows GA.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
