@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path"
+	"path/filepath"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -39,6 +40,10 @@ func (s *iamCmds) initIam() {
 	s.createCredConfigCmd.Flags().StringVar(&s.flagCredStsLocation, "sts-location", "", "STS endpoint region (empty or 'global' for global endpoint)")
 	s.createCredConfigCmd.Flags().StringVar(&s.flagCredUniverseDomain, "universe-domain", "", "Override universe domain (defaults to googleapis.com)")
 	s.createCredConfigCmd.Flags().BoolVar(&s.flagCredEnableMtls, "enable-mtls", false, "Use mTLS for STS endpoints")
+	s.createCredConfigCmd.Flags().StringVar(&s.flagCredActorTokenFieldName, "actor-token-field-name", "",
+		"The field name in the JSON credential source file containing the actor token. Must be used with --credential-source-file and --credential-source-field-name.")
+	s.createCredConfigCmd.Flags().StringVar(&s.flagCredActorTokenType, "actor-token-type", "",
+		"The type of actor token being used for authorization. This defaults to urn:ietf:params:oauth:token-type:jwt.")
 	s.createCredConfigCmd.MarkFlagRequired("output-file")
 
 	// Workload identity pools CRUD
@@ -90,6 +95,9 @@ func (s *iamCmds) initIam() {
 
 func (s *iamCmds) runCreateCredConfig(cmd *cobra.Command, args []string) error {
 	audience := args[0]
+	if err := s.validateCredConfigArgs(); err != nil {
+		return err
+	}
 
 	// A certificate path implies mTLS (matches gcloud-python create_credential_config).
 	enableMtls := s.flagCredEnableMtls
@@ -119,6 +127,13 @@ func (s *iamCmds) runCreateCredConfig(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	cfg["credential_source"] = credSource
+	if s.flagCredActorTokenFieldName != "" {
+		actorType := s.flagCredActorTokenType
+		if actorType == "" {
+			actorType = "urn:ietf:params:oauth:token-type:jwt"
+		}
+		cfg["actor_token_type"] = actorType
+	}
 
 	if s.flagServiceAccount != "" {
 		cfg["service_account_impersonation_url"] = fmt.Sprintf(
@@ -145,6 +160,82 @@ func (s *iamCmds) runCreateCredConfig(cmd *cobra.Command, args []string) error {
 	}
 
 	fmt.Fprintf(s.inv.stdout, "Created credential configuration file [%s].\n", s.flagOutputFile)
+
+	// As in gcloud-python, a certificate path also writes the workload
+	// certificate config file that credential_source.certificate points to.
+	if s.flagCredCertPath != "" {
+		return s.writeWorkloadCertConfig()
+	}
+	return nil
+}
+
+// validateCredConfigArgs mirrors gcloud-python's create-cred-config
+// _ValidateArgs for the actor token flags (593.0.0, #2160) and X.509 key.
+func (s *iamCmds) validateCredConfigArgs() error {
+	if s.flagCredActorTokenType != "" && s.flagCredActorTokenFieldName == "" {
+		return fmt.Errorf("Missing required argument [--actor-token-field-name]: --actor-token-field-name must be specified when --actor-token-type is provided.")
+	}
+	if s.flagCredActorTokenFieldName != "" {
+		if s.flagCredentialSourceFile == "" {
+			return fmt.Errorf("--actor-token-field-name can only be used with --credential-source-file.")
+		}
+		if s.flagCredentialSourceType != "" && !strings.EqualFold(s.flagCredentialSourceType, "json") {
+			return fmt.Errorf("--actor-token-field-name can only be used when --credential-source-type is \"json\".")
+		}
+		if s.flagCredentialSourceFieldName == "" {
+			return fmt.Errorf("Missing required argument [--credential-source-field-name]: --actor-token-field-name requires --credential-source-field-name.")
+		}
+	}
+	if s.flagCredCertKeyPath != "" && s.flagCredCertPath == "" {
+		return fmt.Errorf("--credential-cert-private-key-path can be used only when --credential-cert-path is specified")
+	}
+	return nil
+}
+
+// credCertificateConfig is gcloud-python's _get_certificate_config: the
+// credential_source.certificate block, which points at the workload
+// certificate config file rather than holding the certificate paths.
+func (s *iamCmds) credCertificateConfig() (map[string]any, error) {
+	if s.flagCredCertKeyPath == "" {
+		return nil, fmt.Errorf("--credential-cert-private-key-path must be specified if --credential-cert-path is provided.")
+	}
+	cert := map[string]any{}
+	if s.flagCredCertConfigOutput != "" {
+		cert["certificate_config_location"] = s.flagCredCertConfigOutput
+	} else {
+		cert["use_default_certificate_config"] = true
+	}
+	if s.flagCredCertTrustChainPath != "" {
+		cert["trust_chain_path"] = s.flagCredCertTrustChainPath
+	}
+	return cert, nil
+}
+
+// writeWorkloadCertConfig writes gcloud-python's workload enterprise
+// certificate config ({"cert_configs": {"workload": {cert_path, key_path}}})
+// to --credential-cert-configuration-output-file, or certificate_config.json
+// in the gcloud config directory.
+func (s *iamCmds) writeWorkloadCertConfig() error {
+	path := s.flagCredCertConfigOutput
+	if path == "" {
+		dir, err := s.inv.env.ConfigDir()
+		if err != nil {
+			return err
+		}
+		path = filepath.Join(dir, "certificate_config.json")
+	}
+	data, err := json.MarshalIndent(map[string]any{
+		"cert_configs": map[string]any{
+			"workload": map[string]any{"cert_path": s.flagCredCertPath, "key_path": s.flagCredCertKeyPath},
+		},
+	}, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		return fmt.Errorf("writing certificate configuration file: %w", err)
+	}
+	fmt.Fprintf(s.inv.stdout, "Created enterprise-certificate-proxy configuration file [%s].\n", path)
 	return nil
 }
 
@@ -158,7 +249,7 @@ func (s *iamCmds) resolveSubjectTokenType() string {
 	if s.flagAzure {
 		return "urn:ietf:params:oauth:token-type:jwt"
 	}
-	if s.flagCredCertPath != "" {
+	if s.flagCredCertPath != "" && s.flagCredentialSourceFile == "" {
 		return "urn:ietf:params:oauth:token-type:mtls"
 	}
 	return "urn:ietf:params:oauth:token-type:jwt"
@@ -182,7 +273,9 @@ func (s *iamCmds) buildCredentialSource() (map[string]any, error) {
 	if s.flagAzure {
 		sourceCount++
 	}
-	if s.flagCredCertPath != "" {
+	// --credential-cert-path may be combined with --credential-source-file
+	// for certificate-bound token exchanges (gcloud-python 593.0.0).
+	if s.flagCredCertPath != "" && s.flagCredentialSourceFile == "" {
 		sourceCount++
 	}
 	if sourceCount > 1 {
@@ -192,15 +285,19 @@ func (s *iamCmds) buildCredentialSource() (map[string]any, error) {
 	switch {
 	case s.flagCredentialSourceFile != "":
 		src := map[string]any{"file": s.flagCredentialSourceFile}
-		if s.flagCredentialSourceType != "" || s.flagCredentialSourceFieldName != "" {
-			format := map[string]any{}
-			if s.flagCredentialSourceType != "" {
-				format["type"] = s.flagCredentialSourceType
-			}
-			if s.flagCredentialSourceFieldName != "" {
-				format["subject_token_field_name"] = s.flagCredentialSourceFieldName
-			}
+		format, err := s.credFileFormat()
+		if err != nil {
+			return nil, err
+		}
+		if format != nil {
 			src["format"] = format
+		}
+		if s.flagCredCertPath != "" {
+			cert, err := s.credCertificateConfig()
+			if err != nil {
+				return nil, err
+			}
+			src["certificate"] = cert
 		}
 		return src, nil
 
@@ -261,23 +358,46 @@ func (s *iamCmds) buildCredentialSource() (map[string]any, error) {
 		return src, nil
 
 	case s.flagCredCertPath != "":
-		src := map[string]any{
-			"certificate": map[string]any{
-				"certificate": s.flagCredCertPath,
-			},
+		cert, err := s.credCertificateConfig()
+		if err != nil {
+			return nil, err
 		}
-		cert := src["certificate"].(map[string]any)
-		if s.flagCredCertKeyPath != "" {
-			cert["private_key"] = s.flagCredCertKeyPath
-		}
-		if s.flagCredCertTrustChainPath != "" {
-			cert["trust_chain"] = s.flagCredCertTrustChainPath
-		}
-		return src, nil
+		return map[string]any{"certificate": cert}, nil
 
 	default:
 		return nil, fmt.Errorf("specify one of --credential-source-file, --credential-source-url, --executable-command, --aws, --azure, or --credential-cert-path")
 	}
+}
+
+// credFileFormat is gcloud-python's FileCredConfigGenerator format: the
+// type defaults to json when a subject or actor token field name is given
+// (593.0.0), and json requires --credential-source-field-name.
+func (s *iamCmds) credFileFormat() (map[string]any, error) {
+	typ := s.flagCredentialSourceType
+	if typ == "" && (s.flagCredentialSourceFieldName != "" || s.flagCredActorTokenFieldName != "") {
+		typ = "json"
+	}
+	if typ == "" {
+		return nil, nil
+	}
+	typ = strings.ToLower(typ)
+	if typ != "json" && typ != "text" {
+		return nil, fmt.Errorf("--credential-source-type must be either \"json\" or \"text\"")
+	}
+	format := map[string]any{"type": typ}
+	if typ == "json" {
+		if s.flagCredentialSourceFieldName == "" {
+			return nil, fmt.Errorf("--credential-source-field-name required for JSON formatted tokens")
+		}
+		format["subject_token_field_name"] = s.flagCredentialSourceFieldName
+		if s.flagCredActorTokenFieldName != "" {
+			if s.flagCredActorTokenFieldName == s.flagCredentialSourceFieldName {
+				return nil, fmt.Errorf("--actor-token-field-name cannot be the same as --credential-source-field-name")
+			}
+			format["actor_token_field_name"] = s.flagCredActorTokenFieldName
+		}
+	}
+	return format, nil
 }
 
 // --- workload-identity-pools CRUD implementations (#201) ---
@@ -589,6 +709,8 @@ type iamCmds struct {
 	flagCredCertKeyPath             string
 	flagCredCertTrustChainPath      string
 	flagCredCertConfigOutput        string
+	flagCredActorTokenFieldName     string
+	flagCredActorTokenType          string
 	flagEnableIMDSv2                bool
 	flagCredStsLocation             string
 	flagCredUniverseDomain          string
