@@ -1726,6 +1726,16 @@ Implemented:
   client already lists the new algorithms. `kms keys update` takes
   `versionTemplate.algorithm` from `--config-file`.
 
+## Cloud Logging 590.0.0–594.0.1 (#2163)
+
+No code change needed:
+
+- **`logging operations list`** (`surface/logging/operations/list.py`) —
+  the help now lists the supported request types (`CopyLogEntries`,
+  `CreateBucket`, `UpdateBucket`, `MoveBucket`, `CreateLink`,
+  `DeleteLink`, `SelectiveRedaction`). The rest of the change is code
+  formatting; there is no behaviour change.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
