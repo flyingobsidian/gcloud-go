@@ -1931,6 +1931,19 @@ No code change needed:
   `spanner-cli` component.
 - **`spanner backups copy --instance-partition-mappings`** — alpha-only.
 
+## Cloud Speech API 594.0.0 (#2171)
+
+No code change needed:
+
+- **`ml speech recognizers` promoted to beta** (594.0.0). It is still
+  alpha/beta-only (`@base.ReleaseTracks(BETA, ALPHA)`), and gcloud-go follows
+  GA. That includes the new `ValidateRecognizerResourceFlag` in
+  `command_lib/ml/speech/flag_validations.py`, used by
+  `recognizers create|update|run-short|run-batch`: `--location` falls back
+  to `ml_engine/location`, and with no recognizer the default `_` recognizer
+  is used. gcloud-go's GA `ml speech operations`, `recognize` and
+  `recognize-long-running` are unchanged.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
