@@ -59,9 +59,12 @@ func (s *kmsCmds) runKmsLocList(cmd *cobra.Command, args []string) error {
 	return emitKmsLocationsTable(s.inv.stdout, s.inv.stderr, all)
 }
 
-// kmsLocationsColumns are gcloud-python's default `kms locations list`
-// columns; HSM_SINGLE_TENANT_AVAILABLE was added in 593.0.0 (#2162).
-var kmsLocationsColumns = []string{"hsmAvailable", "ekmAvailable", "hsmSingleTenantAvailable"}
+// kmsLocationsColumns returns the metadata keys of gcloud-python's default
+// `kms locations list` columns; HSM_SINGLE_TENANT_AVAILABLE was added in
+// 593.0.0 (#2162).
+func kmsLocationsColumns() []string {
+	return []string{"hsmAvailable", "ekmAvailable", "hsmSingleTenantAvailable"}
+}
 
 // emitKmsLocationsTable prints gcloud-python's default table:
 // table(locationId, metadata.hsmAvailable, metadata.ekmAvailable,
@@ -80,7 +83,7 @@ func emitKmsLocationsTable(w, errW io.Writer, all []*cloudkms.Location) error {
 			}
 		}
 		meta := map[string]any{}
-		for _, k := range kmsLocationsColumns {
+		for _, k := range kmsLocationsColumns() {
 			if b, ok := md[k].(bool); ok {
 				meta[k] = map[bool]string{true: "True", false: "False"}[b]
 			}
