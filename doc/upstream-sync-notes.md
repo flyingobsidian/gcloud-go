@@ -1769,6 +1769,26 @@ No code change needed:
 - **Hidden alpha-only `--zonal-failure-emulation-spec` /
   `--clear-zonal-failure-emulation-spec` on `redis clusters create|update`**.
 
+## Cloud Resource Manager 590.0.0 (#2166)
+
+Not yet implemented:
+
+- **`resource-manager boundaries`** (`create`, `delete`, `describe`,
+  `list`, `update`), **`boundary-configs`** (`describe`, `update`) and
+  **`capability-configs`** (`create`, `delete`, `describe`, `list`,
+  `update`) promoted to GA (590.0.0) — these groups are now on the GA
+  track gcloud-go follows, but gcloud-go has not ported them. They use
+  `cloudresourcemanager/v3`, scoped by `--organization` / `--folder` (and
+  `--project` for capability-configs, per the updated
+  `command_lib/resource_manager/capability_configs` flags). The vendored
+  `google.golang.org/api` v0.307.0 client has the `CapabilityConfigs`
+  services but no `Boundaries` / `BoundaryConfig`, so boundaries need a
+  client bump or raw REST.
+
+No code change needed:
+
+- **`resource-manager semantic-tags`** — alpha-only.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
