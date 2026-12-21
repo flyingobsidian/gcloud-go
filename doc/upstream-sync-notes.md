@@ -1827,6 +1827,61 @@ No code change needed:
   and `--no-build` are alpha-only, as is the source-deploy unified build
   refactor in `deploy.py`.
 
+## Cloud SQL 590.0.0–594.0.0 (#2168)
+
+Implemented:
+
+- **`sql blue-green-deployments create|delete|describe|list|switchover`**
+  promoted to GA (594.0.0). They use the sqladmin/v1 client's
+  `BlueGreenDeployments` service. `--region` falls back to `compute/region`,
+  with Python's missing-region error when neither is set. Python's prompts
+  and `<progress>...done.` lines are kept, and `describe --show-config-diff`
+  sends `view=DETAILED` (else `BASIC`). `delete --delete-old-source` is
+  supported. `list` sends `--filter` / `--sort-by` to the API (`filter`,
+  `orderBy`) and prints Python's `NAME, PROJECT_ID, SOURCE_INSTANCE,
+  TARGET_INSTANCE, CREATE_TIME` table, with `createTime.iso()`.
+- **`sql instances reconcile-networking INSTANCE --psc-dns [--force]
+  [--networks]`** (592.0.0) and **`sql ssl customer-managed-certs
+  delete|list|update`** (new, GA). The vendored `google.golang.org/api`
+  sqladmin client (v0.307.0, and v0.319.0 too) has neither method, so these
+  use raw REST on gcloud-python's `sql/v1beta4` paths. The REST base honours
+  `api_endpoint_overrides/sql`, and the call needs a billing/quota project,
+  like other REST-backed commands. `update` reads the PEM files as bytes
+  (base64 in JSON), sends `primaryDnsRecord` only for the flags given, and
+  takes `--intent` (only `PG_LOGICAL`), `--allow-missing` and
+  `--update-mask`. `list` prints `CUSTOMER_MANAGED_CERTS_FORMAT` (`BUNDLE,
+  INTENT, PRIMARY_DNS, PRIMARY_IPV4_ADDRESS, FILE_PATHS`).
+- **`--[no-]msdtc-enabled` and `--msdtc-rpc-auth-mode` on `sql instances
+  create|patch`** promoted to GA (594.0.0). The v1 client's `Settings`
+  lacks these fields, so when either flag is set the instance goes through
+  REST (`sql/v1beta4`) with `settings.msdtcEnabled` / `msdtcRpcAuthMode`
+  merged into the body. That path doesn't send `create`'s
+  `x-goog-request-params` routing header. `patch --msdtc-enabled` asks
+  Python's restart confirmation, and `turn-off-rpc-security` prints Python's
+  warning.
+- **`--skip-precheck` on `sql instances patch`** (GA) sets the instance's
+  `skipPrecheck`. gcloud-go's `patch` takes `databaseVersion` from
+  `--config-file`.
+
+No code change needed:
+
+- **`POSTGRES_19` in `--database-version`** (590.0.0) — gcloud-go's
+  `--database-version` is free-form on `instances create` and `flags list`.
+- **`cloud-sql-proxy` component bumps to 2.26.2 / 2.26.3** — gcloud-go does
+  not ship the proxy component.
+- **`--no-replication-lag-max-seconds-for-recreate`** — alpha/beta-only.
+- **`--view` on `sql users describe|list`** and the credential-audit findings
+  column — the flag is hidden in gcloud-python.
+- **`sql instances list` help** no longer promises name order (use
+  `--sort-by=name`) — help text only.
+- **`--endpoint-mode` on `ssl customer-managed-certs`**
+  (`@base.RegionalEndpointsSupported`) — gcloud-go's sql commands have no
+  regional-endpoint support yet.
+- **Hidden additions**: `instances execute-sql-read-only`, the PSC endpoint
+  allowlisting flags, the Entra ID manager flags and `--initial-users`
+  (hidden or alpha/beta). Also the rename of `--enable-accelerated-replica-mode`
+  to `--enable-accelerated-replication`, which gcloud-go didn't have.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
