@@ -57,6 +57,9 @@ type sqlCmds struct {
 	flagSQLCertPath                          string
 	flagSQLPvKPath                           string
 	flagSQLStorageAutoIncreaseLimit          int64
+	flagSQLMsdtcEnabled                      bool
+	flagSQLMsdtcRpcAuthMode                  string
+	flagSQLSkipPrecheck                      bool
 	sqlBackupsCmd                            *cobra.Command
 	sqlConnectCmd                            *cobra.Command
 	sqlDatabasesCmd                          *cobra.Command

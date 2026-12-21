@@ -611,11 +611,20 @@ func (s *sqlCmds) runSQLInstanceCreate(cmd *cobra.Command, args []string) error 
 		inst.Settings.StorageAutoResizeLimit = s.flagSQLStorageAutoIncreaseLimit
 		inst.Settings.ForceSendFields = append(inst.Settings.ForceSendFields, "StorageAutoResizeLimit")
 	}
-	call := svc.Instances.Insert(project, inst).Context(ctx)
-	if params := sqlInstanceRoutingParams(inst); params != "" {
-		call.Header().Set("x-goog-request-params", params)
+	msdtc, err := s.sqlMsdtcSettings(cmd)
+	if err != nil {
+		return err
 	}
-	op, err := call.Do()
+	var op *sqladmin.Operation
+	if msdtc != nil {
+		op, err = s.sqlInsertInstanceREST(ctx, project, inst, msdtc)
+	} else {
+		call := svc.Instances.Insert(project, inst).Context(ctx)
+		if params := sqlInstanceRoutingParams(inst); params != "" {
+			call.Header().Set("x-goog-request-params", params)
+		}
+		op, err = call.Do()
+	}
 	if err != nil {
 		return fmt.Errorf("creating instance: %w", err)
 	}
@@ -726,10 +735,27 @@ func (s *sqlCmds) runSQLInstancePatch(cmd *cobra.Command, args []string) error {
 		inst.Settings.StorageAutoResizeLimit = s.flagSQLStorageAutoIncreaseLimit
 		inst.Settings.ForceSendFields = append(inst.Settings.ForceSendFields, "StorageAutoResizeLimit")
 	}
-	if s.flagSQLConfigFile == "" && !cmd.Flags().Changed("storage-auto-increase-limit") {
+	if cmd.Flags().Changed("skip-precheck") {
+		inst.SkipPrecheck = s.flagSQLSkipPrecheck
+	}
+	msdtc, err := s.sqlMsdtcSettings(cmd)
+	if err != nil {
+		return err
+	}
+	if s.flagSQLConfigFile == "" && !cmd.Flags().Changed("storage-auto-increase-limit") && !cmd.Flags().Changed("skip-precheck") && msdtc == nil {
 		return fmt.Errorf("--config-file or a supported patch flag (e.g. --storage-auto-increase-limit) is required")
 	}
-	op, err := svc.Instances.Patch(project, args[0], inst).Context(ctx).Do()
+	if _, ok := msdtc["msdtcEnabled"]; ok {
+		if err := s.inv.promptContinue(sqlPatchRestartPrompt, "canceled by the user."); err != nil {
+			return err
+		}
+	}
+	var op *sqladmin.Operation
+	if msdtc != nil {
+		op, err = s.sqlPatchInstanceREST(ctx, project, args[0], inst, msdtc)
+	} else {
+		op, err = svc.Instances.Patch(project, args[0], inst).Context(ctx).Do()
+	}
 	if err != nil {
 		return fmt.Errorf("patching instance: %w", err)
 	}
@@ -1652,6 +1678,12 @@ func (s *sqlCmds) registerSQL() {
 			"Maximum size (in GB) to which storage capacity can be automatically increased. "+
 				"Zero means no limit; requires storage auto-increase to be enabled on the instance.")
 	}
+	for _, c := range []*cobra.Command{s.sqlInstanceCreateCmd, s.sqlInstancePatchCmd} {
+		s.addSQLMsdtcFlags(c)
+	}
+	s.sqlInstancePatchCmd.Flags().BoolVar(&s.flagSQLSkipPrecheck, "skip-precheck", false,
+		"Skip the automated compatibility check step during an in-place major version upgrade of a Cloud SQL for MySQL instance. "+
+			"Note that skipping this step increases the risk of the upgrade failing during the downtime phase.")
 	s.sqlInstanceListCmd.Flags().StringVar(&s.flagSQLFilter, "filter", "", "Server-side filter expression")
 	s.sqlInstanceFailoverCmd.Flags().Int64Var(&s.flagSQLSettingsVer, "settings-version", 0, "Current settings version of this instance")
 	s.sqlInstanceRestoreBackupCmd.Flags().StringVar(&s.flagSQLBackup, "backup-id", "", "Backup run ID to restore from (required)")
@@ -1722,6 +1754,9 @@ func (s *sqlCmds) registerSQL() {
 	s.sqlUserPatchCmd.Flags().StringVar(&s.flagSQLPassword, "password", "", "Password for the user")
 	s.sqlUsersCmd.AddCommand(s.sqlUserCreateCmd, s.sqlUserDeleteCmd, s.sqlUserDescribeCmd, s.sqlUserListCmd, s.sqlUserSetPasswordCmd, s.sqlUserPatchCmd)
 	s.sqlCmd.AddCommand(s.sqlUsersCmd)
+
+	s.registerSQLBlueGreen()
+	s.registerSQLREST()
 }
 
 func (s *sqlCmds) initSqlAll() {
