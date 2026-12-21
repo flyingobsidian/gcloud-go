@@ -1882,6 +1882,27 @@ No code change needed:
   (hidden or alpha/beta). Also the rename of `--enable-accelerated-replica-mode`
   to `--enable-accelerated-replication`, which gcloud-go didn't have.
 
+## Cloud Shell 592.0.0–593.0.0 (#2169)
+
+No code change needed. gcloud-go's `cloud-shell get-mount-command`, `scp`
+and `ssh` are still "Not yet implemented" stubs (#314), so these changes
+apply when they are ported:
+
+- **`cloud-shell get-mount-command` deprecated** (593.0.0). gcloud-python
+  prints the `@base.Deprecate` warning ("`gcloud cloud-shell
+  get-mount-command` is deprecated and will be removed in a future release.
+  Please use `gcloud cloud-shell scp` or `gcloud cloud-shell ssh` instead.")
+  and still runs.
+- **Passwordless `cloud-shell scp`** (592.0.0). It prepares the environment
+  without adding a key (`PrepareEnvironmentNoKey`). It then tries the
+  Cloud Shell TCP tunnel to remote ports 22 and 2222 with password-only
+  auth (`PubkeyAuthentication=no`, `PreferredAuthentications=password`,
+  `BatchMode=yes`, `LogLevel=QUIET`). Only if both fail does it add the
+  public key and retry port 22 with key auth.
+- **`cloud-shell ssh` skips uploading the SSH public key** for passwordless
+  connections (592.0.0). The key is added only for the key-auth fallback
+  attempt.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
