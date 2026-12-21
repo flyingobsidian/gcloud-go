@@ -1736,6 +1736,16 @@ No code change needed:
   `DeleteLink`, `SelectiveRedaction`). The rest of the change is code
   formatting; there is no behaviour change.
 
+## Cloud Managed Kafka 590.0.0–594.0.1 (#2164)
+
+No code change needed:
+
+- **Hidden alpha-only `--binary-version` / `--kafka-version` on
+  `managed-kafka clusters update`** (`clusters/update.yaml`,
+  `command_lib/managed_kafka/flags.yaml`; the two-step Kafka version
+  upgrade) — hidden and alpha-only; gcloud-go follows GA. gcloud-go's
+  `clusters update` takes the `Cluster` body from `--config-file`.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
