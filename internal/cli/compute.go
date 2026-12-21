@@ -24,20 +24,20 @@ func (s *computeCmds) initCompute() {
 		"copy-files":              "Copy files to/from a VM (deprecated in favor of scp)",
 		"diagnose":                "Diagnose instance issues",
 		// "disks" is a real group registered separately (see disksCmd above).
-		"disk-types":                     "List available disk types",
-		"external-vpn-gateways":          "Manage external VPN gateways",
-		"firewall-policies":              "Manage hierarchical firewall policies",
-		"future-reservations":            "Manage future capacity reservations",
-		"global-vm-extension-policies":   "Manage global VM extension policies",
-		"health-aggregation-policies":    "Manage health aggregation policies",
-		"health-sources":                 "Manage health sources",
-		"http-health-checks":             "Manage legacy HTTP health checks",
-		"https-health-checks":            "Manage legacy HTTPS health checks",
-		"instant-snapshot-groups":        "Manage instant snapshot groups",
-		"instant-snapshots":              "Manage instant snapshots",
-		"interconnects":                  "Manage Cloud Interconnect",
-		"machine-images":                 "Manage machine images",
-		"machine-types":                  "List machine types",
+		"disk-types":                   "List available disk types",
+		"external-vpn-gateways":        "Manage external VPN gateways",
+		"firewall-policies":            "Manage hierarchical firewall policies",
+		"future-reservations":          "Manage future capacity reservations",
+		"global-vm-extension-policies": "Manage global VM extension policies",
+		"health-aggregation-policies":  "Manage health aggregation policies",
+		"health-sources":               "Manage health sources",
+		"http-health-checks":           "Manage legacy HTTP health checks",
+		"https-health-checks":          "Manage legacy HTTPS health checks",
+		"instant-snapshot-groups":      "Manage instant snapshot groups",
+		"instant-snapshots":            "Manage instant snapshots",
+		"interconnects":                "Manage Cloud Interconnect",
+		"machine-images":               "Manage machine images",
+		// "machine-types" is a real group (see compute_machine_types.go).
 		"migration":                      "Migrate to Google Cloud",
 		"network-attachments":            "Manage network attachments",
 		"network-edge-security-services": "Manage network edge security services",
@@ -758,6 +758,7 @@ Examples:
 	s.initComputeImagesList()
 	s.initComputeImageViews()
 	s.initComputeLists()
+	s.initComputeMachineTypes()
 	s.initComputeMisc()
 	s.initComputeSubnetsList()
 	s.initDisksDescribe()
