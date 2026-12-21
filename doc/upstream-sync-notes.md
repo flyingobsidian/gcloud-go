@@ -1709,6 +1709,23 @@ Implemented:
   `Terraform version X.Y.Z is DEPRECATED|OBSOLETE.` is added at the same
   time. Lookup failures are ignored, as in Python.
 
+## Cloud Key Management Service 592.0.0–593.0.0 (#2162)
+
+Implemented:
+
+- **`kms locations list` default table with `HSM_SINGLE_TENANT_AVAILABLE`**
+  (593.0.0). gcloud-go previously printed YAML without `--format`. It now
+  prints Python's `table(locationId, metadata.hsmAvailable,
+  metadata.ekmAvailable, metadata.hsmSingleTenantAvailable)`, with
+  booleans as `True`/`False` and `Listed 0 items.` when empty.
+- **`kem-ecdh-p256` / `kem-ecdh-p384` for `--default-algorithm`** (592.0.0).
+  gcloud-go now maps Python's kebab-case choices to the API enum (for
+  example `kem-ecdh-p256` to `KEM_ECDH_P256`) on `kms keys create
+  --default-algorithm` and `kms keys versions create --algorithm`. Before,
+  it sent the value unchanged, so only enum names worked. The vendored
+  client already lists the new algorithms. `kms keys update` takes
+  `versionTemplate.algorithm` from `--config-file`.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
