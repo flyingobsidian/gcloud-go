@@ -115,7 +115,7 @@ func (s *runCmds) runJobsCreate(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunJobsRegion)
+	svc, err := s.runV2(ctx, s.flagRunJobsRegion)
 	if err != nil {
 		return err
 	}
@@ -134,7 +134,7 @@ func (s *runCmds) runJobsDelete(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunJobsRegion)
+	svc, err := s.runV2(ctx, s.flagRunJobsRegion)
 	if err != nil {
 		return err
 	}
@@ -152,7 +152,7 @@ func (s *runCmds) runJobsDescribe(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunJobsRegion)
+	svc, err := s.runV2(ctx, s.flagRunJobsRegion)
 	if err != nil {
 		return err
 	}
@@ -169,7 +169,7 @@ func (s *runCmds) runJobsExecute(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunJobsRegion)
+	svc, err := s.runV2(ctx, s.flagRunJobsRegion)
 	if err != nil {
 		return err
 	}
@@ -211,7 +211,10 @@ func (s *runCmds) runJobsList(cmd *cobra.Command, args []string) error {
 	}
 	ctx := cmd.Context()
 	if s.flagRunJobsRegion == "" {
-		v1, err := s.inv.clients().RunV1(ctx, "")
+		if err := s.runRequireRegionForList(); err != nil {
+			return err
+		}
+		v1, err := s.runV1(ctx, "")
 		if err != nil {
 			return err
 		}
@@ -221,7 +224,7 @@ func (s *runCmds) runJobsList(cmd *cobra.Command, args []string) error {
 		}
 		return emitFormattedTo(s.inv.stdout, all, s.flagRunJobsFormat)
 	}
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunJobsRegion)
+	svc, err := s.runV2(ctx, s.flagRunJobsRegion)
 	if err != nil {
 		return err
 	}
@@ -297,7 +300,7 @@ func (s *runCmds) runJobsReplace(cmd *cobra.Command, args []string) error {
 	}
 	body.Name = s.runJobsName(project, args[0])
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunJobsRegion)
+	svc, err := s.runV2(ctx, s.flagRunJobsRegion)
 	if err != nil {
 		return err
 	}
@@ -326,7 +329,7 @@ func (s *runCmds) runJobsUpdate(cmd *cobra.Command, args []string) error {
 	// parity with `gcloud run services update` but not forwarded.
 	_ = s.flagRunJobsUpdateMask
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunJobsRegion)
+	svc, err := s.runV2(ctx, s.flagRunJobsRegion)
 	if err != nil {
 		return err
 	}
@@ -346,7 +349,7 @@ func (s *runCmds) runJobsDeploy(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunJobsRegion)
+	svc, err := s.runV2(ctx, s.flagRunJobsRegion)
 	if err != nil {
 		return err
 	}
@@ -433,7 +436,7 @@ func (s *runCmds) runJobsGetIam(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunJobsRegion)
+	svc, err := s.runV2(ctx, s.flagRunJobsRegion)
 	if err != nil {
 		return err
 	}
@@ -456,7 +459,7 @@ func (s *runCmds) runJobsSetIam(cmd *cobra.Command, args []string) error {
 	}
 	policy.Version = 3
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunJobsRegion)
+	svc, err := s.runV2(ctx, s.flagRunJobsRegion)
 	if err != nil {
 		return err
 	}
@@ -475,7 +478,7 @@ func (s *runCmds) runJobsAddIam(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunJobsRegion)
+	svc, err := s.runV2(ctx, s.flagRunJobsRegion)
 	if err != nil {
 		return err
 	}
@@ -503,7 +506,7 @@ func (s *runCmds) runJobsRemoveIam(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunJobsRegion)
+	svc, err := s.runV2(ctx, s.flagRunJobsRegion)
 	if err != nil {
 		return err
 	}
@@ -534,7 +537,7 @@ func (s *runCmds) runJobsExecDescribe(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunJobsRegion)
+	svc, err := s.runV2(ctx, s.flagRunJobsRegion)
 	if err != nil {
 		return err
 	}
@@ -552,7 +555,7 @@ func (s *runCmds) runJobsExecDelete(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunJobsRegion)
+	svc, err := s.runV2(ctx, s.flagRunJobsRegion)
 	if err != nil {
 		return err
 	}
@@ -571,7 +574,7 @@ func (s *runCmds) runJobsExecCancel(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunJobsRegion)
+	svc, err := s.runV2(ctx, s.flagRunJobsRegion)
 	if err != nil {
 		return err
 	}

@@ -1789,6 +1789,44 @@ No code change needed:
 
 - **`resource-manager semantic-tags`** — alpha-only.
 
+## Cloud Run 590.0.0–594.0.0 (#2167)
+
+Implemented:
+
+- **Regional endpoints GA** (594.0.0). `run deploy` and every `jobs`
+  (incl. `executions`), `revisions`, `services` and `worker-pools` (incl.
+  `revisions`) command except `logs` now take `--endpoint-mode`
+  (`@base.RegionalEndpointsSupported`). With `regional`, or with
+  `regional-preferred` for a region in the API map, they use
+  `https://run.REGION.rep.googleapis.com/` (v1 and v2). `regional-preferred`
+  for an unlisted region uses the global endpoint. Otherwise they use
+  `https://REGION-run.googleapis.com/` as before (`RegionalConnectionContext`,
+  `run_util.GetGapicClientInstance`). `services list` and `jobs list`
+  without `--region` fail in `regional` mode with Python's "You must specify
+  a region using the `--region` flag when regional endpoints are enabled."
+  `domain-mappings`, `multi-region-services` and `regions list` are not
+  annotated and are unchanged.
+- **`--clear-vpc-connector` on `run worker-pools deploy`** (GA in the CLI
+  tree, along with `--vpc-connector`, which gcloud-go already had). It
+  rejects being combined with `--vpc-connector`, as Python does, and resets
+  the egress setting when no Direct VPC interface is left
+  (`VpcAccessChanges`). gcloud-go's `worker-pools update` takes the body
+  from `--config-file`, so these flags are not added there.
+
+No code change needed:
+
+- **`--domain` on `run deploy` with `regional-preferred`** (594.0.0),
+  **`--[no-]ambient-networking` / `--ambient-scope`** (593.0.0),
+  **`--public`** (592.0.0) and **`domain-mappings create --dry-run`**
+  (590.0.0) are beta/alpha-only. gcloud-go follows GA.
+- **`--min`, `--max`, `--scaling`, `--scaling-cpu-target`,
+  `--clear-scaling-cpu-target` on `worker-pools deploy|update`** were
+  promoted to beta (594.0.0), not GA.
+- **`--add-iap-users` / `--remove-iap-users` / `--no-iap`**, the
+  worker-pools Pub/Sub scaling flags, `--base-image`, `--clear-base-image`
+  and `--no-build` are alpha-only, as is the source-deploy unified build
+  refactor in `deploy.py`.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
