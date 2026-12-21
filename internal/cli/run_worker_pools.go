@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/spf13/cobra"
@@ -44,6 +45,7 @@ func (s *runCmds) initRunWorkerPools() {
 	s.runWPDeployCmd.Flags().StringVar(&s.flagRunWPMemory, "memory", "", "Memory limit (e.g. 512Mi)")
 	s.runWPDeployCmd.Flags().StringVar(&s.flagRunWPCPU, "cpu", "", "CPU limit (e.g. 1, 2, 4)")
 	s.runWPDeployCmd.Flags().StringVar(&s.flagRunWPVpcConnector, "vpc-connector", "", "VPC connector to use")
+	s.runWPDeployCmd.Flags().BoolVar(&s.flagRunWPClearVpcConn, "clear-vpc-connector", false, "Remove the VPC connector for this resource.")
 
 	s.runWPUpdateSplitCmd.Flags().StringToStringVar(&s.flagRunWPSplitRevs, "to-revisions", nil,
 		"Revision-to-percent map, e.g. REV1=60,REV2=40")
@@ -92,7 +94,7 @@ func (s *runCmds) runWPDelete(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunWPRegion)
+	svc, err := s.runV2(ctx, s.flagRunWPRegion)
 	if err != nil {
 		return err
 	}
@@ -110,7 +112,7 @@ func (s *runCmds) runWPDescribe(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunWPRegion)
+	svc, err := s.runV2(ctx, s.flagRunWPRegion)
 	if err != nil {
 		return err
 	}
@@ -127,7 +129,7 @@ func (s *runCmds) runWPList(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunWPRegion)
+	svc, err := s.runV2(ctx, s.flagRunWPRegion)
 	if err != nil {
 		return err
 	}
@@ -168,7 +170,7 @@ func (s *runCmds) runWPReplace(cmd *cobra.Command, args []string) error {
 	}
 	body.Name = s.runWPName(project, args[0])
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunWPRegion)
+	svc, err := s.runV2(ctx, s.flagRunWPRegion)
 	if err != nil {
 		return err
 	}
@@ -196,7 +198,7 @@ func (s *runCmds) runWPUpdate(cmd *cobra.Command, args []string) error {
 	}
 	body.Name = s.runWPName(project, args[0])
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunWPRegion)
+	svc, err := s.runV2(ctx, s.flagRunWPRegion)
 	if err != nil {
 		return err
 	}
@@ -221,7 +223,7 @@ func (s *runCmds) runWPUpdateSplit(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunWPRegion)
+	svc, err := s.runV2(ctx, s.flagRunWPRegion)
 	if err != nil {
 		return err
 	}
@@ -295,13 +297,38 @@ func (s *runCmds) runWPLogs(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
+// runWPApplyVpcConnector sets or clears (--clear-vpc-connector, GA in
+// 594.0.0) the template's VPC connector like gcloud-python's
+// VpcAccessChanges: clearing it with no Direct VPC network interfaces left
+// also resets the egress setting.
+func runWPApplyVpcConnector(tmpl *runv2.GoogleCloudRunV2WorkerPoolRevisionTemplate, connector string, clear bool) {
+	if connector == "" && !clear {
+		return
+	}
+	if tmpl.VpcAccess == nil {
+		tmpl.VpcAccess = &runv2.GoogleCloudRunV2VpcAccess{}
+	}
+	if clear {
+		tmpl.VpcAccess.Connector = ""
+	}
+	if connector != "" {
+		tmpl.VpcAccess.Connector = connector
+	}
+	if clear && len(tmpl.VpcAccess.NetworkInterfaces) == 0 && tmpl.VpcAccess.Connector == "" {
+		tmpl.VpcAccess.Egress = ""
+	}
+}
+
 func (s *runCmds) runWPDeploy(cmd *cobra.Command, args []string) error {
+	if s.flagRunWPVpcConnector != "" && s.flagRunWPClearVpcConn {
+		return errors.New("Cannot specify both --vpc-connector and --clear-vpc-connector.")
+	}
 	project, err := s.inv.project()
 	if err != nil {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunWPRegion)
+	svc, err := s.runV2(ctx, s.flagRunWPRegion)
 	if err != nil {
 		return err
 	}
@@ -339,12 +366,7 @@ func (s *runCmds) runWPDeploy(cmd *cobra.Command, args []string) error {
 	if s.flagRunWPServiceAcct != "" {
 		body.Template.ServiceAccount = s.flagRunWPServiceAcct
 	}
-	if s.flagRunWPVpcConnector != "" {
-		if body.Template.VpcAccess == nil {
-			body.Template.VpcAccess = &runv2.GoogleCloudRunV2VpcAccess{}
-		}
-		body.Template.VpcAccess.Connector = s.flagRunWPVpcConnector
-	}
+	runWPApplyVpcConnector(body.Template, s.flagRunWPVpcConnector, s.flagRunWPClearVpcConn)
 
 	if existing == nil {
 		op, err := svc.Projects.Locations.WorkerPools.Create(runParent(project, s.flagRunWPRegion), body).
@@ -369,7 +391,7 @@ func (s *runCmds) runWPGetIam(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunWPRegion)
+	svc, err := s.runV2(ctx, s.flagRunWPRegion)
 	if err != nil {
 		return err
 	}
@@ -392,7 +414,7 @@ func (s *runCmds) runWPSetIam(cmd *cobra.Command, args []string) error {
 	}
 	policy.Version = 3
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunWPRegion)
+	svc, err := s.runV2(ctx, s.flagRunWPRegion)
 	if err != nil {
 		return err
 	}
@@ -411,7 +433,7 @@ func (s *runCmds) runWPAddIam(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunWPRegion)
+	svc, err := s.runV2(ctx, s.flagRunWPRegion)
 	if err != nil {
 		return err
 	}
@@ -439,7 +461,7 @@ func (s *runCmds) runWPRemoveIam(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunWPRegion)
+	svc, err := s.runV2(ctx, s.flagRunWPRegion)
 	if err != nil {
 		return err
 	}
@@ -470,7 +492,7 @@ func (s *runCmds) runWPRevDescribe(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunWPRegion)
+	svc, err := s.runV2(ctx, s.flagRunWPRegion)
 	if err != nil {
 		return err
 	}
@@ -488,7 +510,7 @@ func (s *runCmds) runWPRevList(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunWPRegion)
+	svc, err := s.runV2(ctx, s.flagRunWPRegion)
 	if err != nil {
 		return err
 	}
@@ -525,7 +547,7 @@ func (s *runCmds) runWPRevDelete(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunWPRegion)
+	svc, err := s.runV2(ctx, s.flagRunWPRegion)
 	if err != nil {
 		return err
 	}

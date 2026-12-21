@@ -940,9 +940,19 @@ func (c *Clients) ParameterManager(ctx context.Context) (*parametermanager.Servi
 // endpoint or a region name (e.g. "us-central1") to route calls through
 // https://REGION-run.googleapis.com/.
 func (c *Clients) RunV1(ctx context.Context, region string) (*runv1.APIService, error) {
-	var opts []option.ClientOption
+	endpoint := ""
 	if region != "" {
-		opts = append(opts, option.WithEndpoint(fmt.Sprintf("https://%s-run.googleapis.com/", region)))
+		endpoint = fmt.Sprintf("https://%s-run.googleapis.com/", region)
+	}
+	return c.RunV1At(ctx, endpoint)
+}
+
+// RunV1At returns a Cloud Run v1 client pointed at endpoint, or the global
+// endpoint when endpoint is "".
+func (c *Clients) RunV1At(ctx context.Context, endpoint string) (*runv1.APIService, error) {
+	var opts []option.ClientOption
+	if endpoint != "" {
+		opts = append(opts, option.WithEndpoint(endpoint))
 	}
 	return newService(ctx, c, runv1.NewService, opts...)
 }
@@ -951,9 +961,19 @@ func (c *Clients) RunV1(ctx context.Context, region string) (*runv1.APIService, 
 // global and per-region endpoint; pass a region to pin the call to
 // https://REGION-run.googleapis.com/ (recommended for regional resources).
 func (c *Clients) RunV2(ctx context.Context, region string) (*runv2.Service, error) {
-	var opts []option.ClientOption
+	endpoint := ""
 	if region != "" {
-		opts = append(opts, option.WithEndpoint(fmt.Sprintf("https://%s-run.googleapis.com/", region)))
+		endpoint = fmt.Sprintf("https://%s-run.googleapis.com/", region)
+	}
+	return c.RunV2At(ctx, endpoint)
+}
+
+// RunV2At returns a Cloud Run v2 client pointed at endpoint, or the global
+// endpoint when endpoint is "".
+func (c *Clients) RunV2At(ctx context.Context, endpoint string) (*runv2.Service, error) {
+	var opts []option.ClientOption
+	if endpoint != "" {
+		opts = append(opts, option.WithEndpoint(endpoint))
 	}
 	return newService(ctx, c, runv2.NewService, opts...)
 }
