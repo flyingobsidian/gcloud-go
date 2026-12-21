@@ -236,6 +236,7 @@ func (s *redisCmds) initRedisAll2() {
 
 	s.redisClustersCmd.AddCommand(all...)
 	s.registerRedisBackupCollections(s.redisClustersCmd)
+	s.registerRedisTokenAuth(s.redisClustersCmd)
 	s.registerRedisClusterBackups(s.redisClustersCmd)
 	s.redisCmd.AddCommand(s.redisClustersCmd)
 }

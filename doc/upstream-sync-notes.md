@@ -1746,6 +1746,29 @@ No code change needed:
   upgrade) — hidden and alpha-only; gcloud-go follows GA. gcloud-go's
   `clusters update` takes the `Cluster` body from `--config-file`.
 
+## Cloud Memorystore 591.0.0–593.0.0 (#2165)
+
+Implemented:
+
+- **`gcloud redis clusters` basic auth commands promoted to GA** (591.0.0).
+  gcloud-go now has Python's `redis clusters create-token-auth-user CLUSTER
+  --token-auth-user`. It also has `token-auth-users list|describe|delete`
+  (`--cluster`; delete sends `force=true` after Python's confirmation
+  prompt), `token-auth-users create-auth-token USER`, and `token-auth-users
+  auth-tokens list|describe|delete` (`--cluster --token-auth-user`), all
+  with `--region`. The list tables are Python's (`TOKEN_AUTH_USER_NAME,
+  STATE`; `AUTH_TOKEN_NAME, TOKEN, CREATE_TIME, STATE`, sorted by
+  `createTime`). gcloud-go's earlier `add-token-auth-user --user` is kept.
+  `--auth-mode` on `clusters update` (also GA now) is set through
+  `authorizationMode` in `--config-file`.
+
+No code change needed:
+
+- **`ipVersion` key in `memorystore instances create --endpoints`**
+  (593.0.0) — alpha/beta-only (`_create_alpha.yaml`, `_create_beta.yaml`).
+- **Hidden alpha-only `--zonal-failure-emulation-spec` /
+  `--clear-zonal-failure-emulation-spec` on `redis clusters create|update`**.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
