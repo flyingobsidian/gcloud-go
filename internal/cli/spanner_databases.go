@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -38,9 +39,10 @@ func (s *spannerCmds) initSpannerDatabases() {
 	s.spannerDbCreateCmd.Flags().StringSliceVar(&s.flagSpDbExtraStatements, "extra-statements", nil,
 		"Additional DDL statements to run inside the newly created database (repeatable or comma-separated)")
 
-	s.spannerDbUpdateCmd.Flags().StringVar(&s.flagSpDbConfigFile, "config-file", "", "YAML/JSON file with the Database body (required)")
-	_ = s.spannerDbUpdateCmd.MarkFlagRequired("config-file")
-	s.spannerDbUpdateCmd.Flags().StringVar(&s.flagSpDbUpdateMask, "update-mask", "", "Field mask (defaults to populated fields)")
+	s.spannerDbUpdateCmd.Flags().StringVar(&s.flagSpDbConfigFile, "config-file", "",
+		"YAML/JSON file with the Database body, sent as is (instead of the flags below)")
+	s.spannerDbUpdateCmd.Flags().StringVar(&s.flagSpDbUpdateMask, "update-mask", "", "Field mask for --config-file (defaults to populated fields)")
+	s.addSpDbUpdateFlags()
 
 	s.spannerDbChangeQuorumCmd.Flags().StringVar(&s.flagSpDbConfigFile, "config-file", "", "YAML/JSON file with the ChangeQuorumRequest body (required)")
 	_ = s.spannerDbChangeQuorumCmd.MarkFlagRequired("config-file")
@@ -191,6 +193,15 @@ func (s *spannerCmds) runSpDbUpdate(cmd *cobra.Command, args []string) error {
 	name, err := s.spannerDatabase(s.flagSpDbInstance, args[0])
 	if err != nil {
 		return err
+	}
+	if s.flagSpDbConfigFile == "" {
+		if cmd.Flags().Changed("update-mask") {
+			return errors.New("--update-mask requires --config-file")
+		}
+		return s.runSpDbUpdateFlags(cmd, name)
+	}
+	if spDbUpdateFlagsSet(cmd) {
+		return errors.New("--config-file cannot be combined with --[no-]enable-drop-protection, --kms-keys, --clear-kms-keys or --async")
 	}
 	body := &spanner.Database{}
 	if err := loadYAMLOrJSONInto(s.flagSpDbConfigFile, body); err != nil {
