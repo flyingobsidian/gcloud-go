@@ -1903,6 +1903,34 @@ apply when they are ported:
   connections (592.0.0). The key is added only for the key-auth fallback
   attempt.
 
+## Cloud Spanner 590.0.0–593.0.0 (#2170)
+
+Implemented:
+
+- **Re-encryption notice on `spanner databases update`** (593.0.0). After a
+  KMS key change, gcloud-python prints how to wait for background CMEK
+  re-encryption: "Database encryption configuration updated. ..." after
+  waiting, or "Encryption update request issued. ..." with `--async`. The
+  notice includes the `gcloud alpha spanner databases
+  wait-for-reencryption` command line. gcloud-go's `update` only took
+  `--config-file`, so it now also has Python's GA flags:
+  `--[no-]enable-drop-protection`, `--kms-keys` and `--clear-kms-keys`
+  (exactly one, with Python's "No updates requested" / "Multiple updates
+  requested" errors) and `--async`. They send the same `Database` patch and
+  update mask (`enable_drop_protection` / `encryption_config`, with an
+  explicit null `encryptionConfig` for `--clear-kms-keys`). Unless `--async`
+  is given, they wait with "Updating database....done." and print the
+  database. The `--config-file` / `--update-mask` form is unchanged and
+  can't be combined with these flags.
+
+No code change needed:
+
+- **`spanner databases wait-for-reencryption`** (593.0.0) — alpha-only.
+- **`spanner cli` error for an incompatible `spanner-cli` on `PATH`**
+  (590.0.0) — gcloud-go's `spanner cli` is a stub and ships no
+  `spanner-cli` component.
+- **`spanner backups copy --instance-partition-mappings`** — alpha-only.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
