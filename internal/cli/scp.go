@@ -142,6 +142,7 @@ func (s *computeCmds) runSCP(cmd *cobra.Command, args []string) error {
 					if err != nil {
 						fmt.Fprintf(s.inv.stderr, "WARNING: could not create OS Login service: %v\n", err)
 					} else {
+						fmt.Fprintln(s.inv.stderr, "Uploading public SSH key to OS Login.")
 						posixUser, err := ioslogin.ImportSSHKey(ctx, osLoginSvc, email, keyPath+".pub", project)
 						if err != nil {
 							fmt.Fprintf(s.inv.stderr, "WARNING: could not import SSH key via OS Login: %v\n", err)

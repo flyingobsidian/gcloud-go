@@ -86,6 +86,7 @@ func (s *computeCmds) runSSH(cmd *cobra.Command, args []string) error {
 					if err != nil {
 						fmt.Fprintf(s.inv.stderr, "WARNING: could not create OS Login service: %v\n", err)
 					} else {
+						fmt.Fprintln(s.inv.stderr, "Uploading public SSH key to OS Login.")
 						posixUser, err := ioslogin.ImportSSHKey(ctx, osLoginSvc, email, keyPath+".pub", project)
 						if err != nil {
 							fmt.Fprintf(s.inv.stderr, "WARNING: could not import SSH key via OS Login: %v\n", err)
@@ -230,6 +231,13 @@ func (s *computeCmds) runSSH(cmd *cobra.Command, args []string) error {
 	if s.flagSSHDryRun {
 		fmt.Fprintln(s.inv.stdout, shellJoin("ssh", sshArgs))
 		return nil
+	}
+	if !s.flagSSHPlain {
+		keyFile := s.flagSSHKeyFile
+		if keyFile == "" {
+			keyFile = s.inv.googleSSHKeyPath()
+		}
+		fmt.Fprintf(s.inv.stderr, "Using private SSH key [%s] to log in.\n", keyFile)
 	}
 
 	return s.execSSH(ctx, sshArgs)
@@ -412,6 +420,8 @@ func (s *computeCmds) generateSSHKey(preferredPath string) (string, error) {
 	if err := cmd.Run(); err != nil {
 		return "", fmt.Errorf("running ssh-keygen: %w", err)
 	}
+	// gcloud-python 594.0.0 reports where the keys went.
+	fmt.Fprintf(s.inv.stderr, "Generated SSH keys at [%s] and [%s.pub].\n", keyPath, keyPath)
 
 	return keyPath, nil
 }
@@ -468,6 +478,7 @@ func (s *computeCmds) pushSSHKeyToProject(ctx context.Context, svc *compute.Serv
 		}
 	}
 
+	fmt.Fprintf(s.inv.stderr, "Uploading public SSH key [%s] to project metadata.\n", pubKeyPath)
 	fmt.Fprintf(s.inv.stderr, "Updating project ssh metadata...\n")
 	_, err = svc.Projects.SetCommonInstanceMetadata(project, proj.CommonInstanceMetadata).Context(ctx).Do()
 	if err != nil {

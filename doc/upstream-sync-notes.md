@@ -2068,6 +2068,71 @@ No code change needed:
   sync (#2132, `internal/cli/emulators_java.go`). `emulators firestore start`
   is still a stub.
 
+## Compute Engine 590.0.0–594.0.0 (#2177)
+
+Implemented:
+
+- **`compute instance-templates export` and `import`** (590.0.0, all
+  tracks) — work like Python's `surface/compute/instance_templates/export.py`
+  and `import.py`, using the compute v1 `InstanceTemplate` export schemas
+  (copied into `internal/cli/schemas/compute/v1/`) and the schema code from
+  #2175:
+  - The template is global unless `--region` (or a regional URL) is given.
+    `--global` and `--region` are mutually exclusive.
+  - `export` writes the template to `--destination` or stdout without the
+    output-only fields. The output was checked byte-for-byte against
+    Python's `export_util.Export`.
+  - `import` validates `--source` (or stdin) against the schema, with
+    jsonschema's first error line as the message (checked against
+    `/usr/bin/gcloud`). It then sets the name from the argument, inserts the
+    template, waits, and prints it as a `---` YAML document. As in Python, it
+    never updates an existing template.
+- **Help links in compute operation errors** (592.0.0) — failed operations
+  that gcloud-go waits for (`waitForGlobalOp` / `waitForRegionOp`) append the
+  `errorDetails[].help.links` lines, as `CreateHelpLinksMsg` does
+  (`\n\tDESCRIPTION: URL`).
+- **`compute ssh` / `scp` status messages** (594.0.0) — on stderr:
+  `Generated SSH keys at [KEY] and [KEY.pub].`, `Uploading public SSH key
+  [KEY.pub] to project metadata.`, `Uploading public SSH key to OS Login.`
+  and, for `ssh` without `--plain` (and not with `--dry-run`), `Using private
+  SSH key [KEY] to log in.` gcloud-go has no OS Login certificates, security
+  keys or instance-metadata key upload, so Python's variants of these
+  messages for those paths, the certificate clean-up message and the
+  known-hosts mismatch check don't apply.
+
+No code change needed: these flags belong to commands gcloud-go has not
+ported, or are on commands where gcloud-go has only a subset of flags:
+
+- **`addresses create`**: the `PASSTHROUGH_LOAD_BALANCER_AVAILABILITY_GROUP0|1`
+  `--purpose` values pass through gcloud-go's free-form `--purpose`.
+  `--network-attachment` / `--service-class-id` (GA) aren't added, because
+  the vendored compute v1 client's `Address` has no `networkAttachment` /
+  `serviceClassId` fields.
+- **`instances create` / `update` / `bulk create` and `instance-templates
+  create`**: `--svsm-config` (needs `--confidential-compute-type=SEV_SNP`)
+  and `--identity-type` (part of the workload-identity flags, now without
+  `WORKLOAD_IDENTITY`). gcloud-go's `instances create` has neither the
+  confidential-compute nor the workload-identity flags, and `instances
+  update` only handles labels and deletion protection.
+- **`instance-groups managed create|update`**: `--instance-flexibility-policy`
+  and its overrides, and the beta `--update-policy-allowed-actions` /
+  `--allowed-actions`. gcloud-go's command takes only `--size`, `--template`
+  and `--region`. The `list-instances` column colouring is cosmetic and not
+  ported.
+- **Commands gcloud-go only has as `describe`/`list`, or doesn't have**:
+  `public-delegated-prefixes create --purpose`, `forwarding-rules` /
+  `backend-services` `EXTERNAL_PASSTHROUGH` and circuit-breaker flags,
+  `--service-lb-policy`, `url-maps import|export|validate`
+  (`imageOptimizationPolicy`) and `invalidate-cdn-cache` matchers,
+  `routers add-bgp-peer`, `reservations update
+  --require-specific-reservation`, `hosts` / `reservations hosts
+  --reservation-subblock`, `advice`, `future-reservations`.
+- **Alpha/preview-only**: `accelerator-pod-controllers`,
+  `folder-rollout-plans`, `folder-rollouts`, `interconnects
+  set-iam-policy`, `operations describe|list --folder|--organization`,
+  `forwarding-rules create --network-attachment|--service-class-id`, and the
+  hidden `network-location-bindings`.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys

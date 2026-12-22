@@ -35,6 +35,9 @@ func (s *computeCmds) initComputeLists() {
 	} {
 		group := &cobra.Command{Use: g.name, Short: g.short}
 		group.AddCommand(g.list)
+		if g.name == "instance-templates" {
+			group.AddCommand(s.newInstanceTemplatesExportCmd(), s.newInstanceTemplatesImportCmd())
+		}
 		if g.describe != nil {
 			group.AddCommand(g.describe)
 		} else {
