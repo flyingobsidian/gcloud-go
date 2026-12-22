@@ -2183,6 +2183,16 @@ No code change needed:
   `Trigger.EventFilters` and returns an empty TYPE when there are none, so
   it never had the bug.
 
+## Firebase 590.0.0–594.0.1 (#2182)
+
+No code change needed:
+
+- **`firebase auth domains list`** (new group, alpha only) — gcloud-go
+  follows the GA track, so it does not apply.
+- **Hidden `firebase sql services create|delete|describe|list|update`**
+  (and `firebase sql locations list`) — the `firebase sql` group is
+  hidden and alpha only, so it does not apply either.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
