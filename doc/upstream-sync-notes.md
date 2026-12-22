@@ -2370,6 +2370,14 @@ No code change needed:
   mask is the file's top-level keys (`templateMetadata`), which replaces
   the whole metadata.
 
+## NetApp 590.0.0–594.0.1 (#2190)
+
+No code change needed:
+
+- **Hidden `netapp inventory describe` with `--view=basic|full`** — the
+  `inventory` group is hidden and alpha/beta only in gcloud-python, and
+  gcloud-go follows the GA track.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
