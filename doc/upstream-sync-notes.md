@@ -2331,6 +2331,21 @@ No code change needed:
   `container.use_application_default_credentials`; the property is
   unchanged, and gcloud-go does not implement `clusters get-credentials`.
 
+## Looker 593.0.0 (#2187)
+
+No code change needed:
+
+- **`--workforce-auth-enabled` and `--google-auth-enabled` on `looker
+  instances create|update` promoted to GA, and `--oauth-client-id` /
+  `--oauth-client-secret` no longer required on create** (593.0.0) —
+  gcloud-go's `looker instances create|update` take the `Instance` from
+  `--config-file`, so these are `authType.workforceAuthEnabled`,
+  `authType.googleAuthEnabled` and `oauthConfig.clientId|clientSecret`
+  there (the vendored looker/v1 client has `AuthType`). Python's new
+  `ValidateOAuthConfig` hook demands both OAuth flags when Google auth is
+  on, which is the default when no auth type is given. gcloud-go never
+  required them and leaves that check to the API.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
