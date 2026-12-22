@@ -1972,6 +1972,46 @@ No code change needed:
   deploys (`check_source_bucket_via_list`); covered by the Cloud Run sync
   (#2167).
 
+## Cluster Director 593.0.0–594.0.0 (#2175)
+
+- **`cluster-director clusters export` and `import`** (593.0.0) —
+  implemented. They work like Python's generated declarative commands
+  (`command_lib/export/util.py`), using the hypercomputecluster v1 export
+  schemas (copied into `internal/cli/schemas/`):
+  - `export` writes the cluster as YAML without the fields the schema
+    disallows (output-only `createTime`, `updateTime`, `reconciling`, …),
+    and with int64 fields as numbers. Output goes to `--destination` (then
+    `Exported [NAME] to 'FILE'.`) or stdout. Other schema errors are logged
+    as warnings, as Python's `_FilterYAML` does.
+  - `import` reads `--source` (or stdin) and rejects YAML that fails the
+    schema with jsonschema's message (for example `Additional properties are
+    not allowed ('createTime' was unexpected)`, `'loginNodes' is a required
+    property`). gcloud-go prints only the message's first line, without
+    Python's "Failed validating …" dump of the schema. If the cluster exists,
+    `import` patches it with update mask `*`, or prints `Request not sent for
+    [NAME]: No changes detected.` when the imported cluster equals it. If the
+    cluster doesn't exist, it creates it. Then it prints `Request issued for:
+    [ID]` and waits (or, with `--async`, prints `Check operation [...] for
+    status.`).
+  - As in the 594.0.1 schemas, map values (`computeResources`,
+    `networkResources`, `storageResources`) are not checked or filtered.
+  - `--endpoint-mode` is not ported, as on the other `cluster-director`
+    commands.
+- **`--config` removed from `clusters create` and `update`, and
+  `--update-mask` from `update`** (593.0.0). Python now only builds clusters
+  from its granular flags, which gcloud-go doesn't port (#1946). gcloud-go
+  keeps `--config` / `--update-mask`, since they are its only way to describe
+  a cluster. Use `export`/`import` for the same declarative workflow.
+- **`--quickstart-cluster` folded into `--reference-architecture=quickstart`,
+  and the fix for `startupScript`, `labels` and `bootDisk` under
+  `computeInstance` in `--update-slurm-node-sets` being ignored**
+  (593.0.0) — these change granular flags, which gcloud-go doesn't port.
+- **`--existing-instances`, `--add-existing-instances`,
+  `--remove-existing-instances`, the managed-instance-group flags and
+  `resourcePolicyConfig` in `--slurm-node-sets`** (593.0.0–594.0.0) —
+  alpha/beta-only.
+- **`clusters ssh` and `update --controller-version`** — alpha-only.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys

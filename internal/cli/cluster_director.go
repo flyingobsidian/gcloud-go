@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"time"
@@ -19,16 +20,24 @@ import (
 // gcloud-python promoted cluster-director to GA in 583.0.0. The commands use
 // hypercomputecluster v1. clusters create and update take the cluster body
 // from --config (a JSON object or a file); Python's granular flags
-// (--create-network, --slurm-node-sets, --quickstart-cluster, ...) are not
-// ported.
+// (--create-network, --slurm-node-sets, ...) are not ported. Python dropped
+// --config in 593.0.0, but gcloud-go keeps it because it has no other way to
+// describe a cluster. clusters export and import (593.0.0) are Python's
+// generated declarative commands; see export_schema.go.
 
 func (s *clusterDirectorCmds) initClusterDirector() {
-	clusters := []*cobra.Command{s.cdClCreateCmd, s.cdClDeleteCmd, s.cdClDescribeCmd, s.cdClListCmd, s.cdClUpdateCmd}
+	clusters := []*cobra.Command{s.cdClCreateCmd, s.cdClDeleteCmd, s.cdClDescribeCmd, s.cdClExportCmd, s.cdClImportCmd, s.cdClListCmd, s.cdClUpdateCmd}
 	for _, c := range clusters {
 		c.Flags().StringVar(&s.flagCDLocation, "location", "", "Location ID of the cluster resource")
-		c.Flags().StringVar(&s.flagCDFormat, "format", "", "Output format")
+		if c != s.cdClExportCmd {
+			c.Flags().StringVar(&s.flagCDFormat, "format", "", "Output format")
+		}
 	}
-	for _, c := range []*cobra.Command{s.cdClCreateCmd, s.cdClDeleteCmd, s.cdClUpdateCmd} {
+	s.cdClExportCmd.Flags().StringVar(&s.flagCDDestination, "destination", "",
+		"Path to a YAML file where the configuration will be exported (defaults to standard output)")
+	s.cdClImportCmd.Flags().StringVar(&s.flagCDSource, "source", "",
+		"Path to a YAML file containing the configuration export data (defaults to standard input)")
+	for _, c := range []*cobra.Command{s.cdClCreateCmd, s.cdClDeleteCmd, s.cdClImportCmd, s.cdClUpdateCmd} {
 		c.Flags().BoolVar(&s.flagCDAsync, "async", false,
 			"Return immediately, without waiting for the operation in progress to complete")
 	}
@@ -115,10 +124,10 @@ func (s *clusterDirectorCmds) cdConfig() (*hypercomputecluster.Cluster, error) {
 	return cluster, nil
 }
 
-// cdWait prints gcloud's "<verb> request issued" line and, unless --async,
+// cdWait prints issued (gcloud's "request issued" line) and, unless --async,
 // waits for op. It returns the finished operation, or nil with --async.
-func (s *clusterDirectorCmds) cdWait(ctx context.Context, svc *hypercomputecluster.Service, op *hypercomputecluster.Operation, verb, id string) (*hypercomputecluster.Operation, error) {
-	fmt.Fprintf(s.inv.stderr, "%s request issued for: [%s]\n", verb, id)
+func (s *clusterDirectorCmds) cdWait(ctx context.Context, svc *hypercomputecluster.Service, op *hypercomputecluster.Operation, issued string) (*hypercomputecluster.Operation, error) {
+	fmt.Fprintln(s.inv.stderr, issued)
 	if s.flagCDAsync {
 		return nil, nil
 	}
@@ -148,7 +157,7 @@ func (s *clusterDirectorCmds) cdWait(ctx context.Context, svc *hypercomputeclust
 // operation, otherwise it waits and prints the resulting cluster.
 func (s *clusterDirectorCmds) cdCreateOrUpdate(ctx context.Context, svc *hypercomputecluster.Service, op *hypercomputecluster.Operation, verb, name string) error {
 	id := cdLastSegment(name)
-	done, err := s.cdWait(ctx, svc, op, verb, id)
+	done, err := s.cdWait(ctx, svc, op, fmt.Sprintf("%s request issued for: [%s]", verb, id))
 	if err != nil {
 		return err
 	}
@@ -225,7 +234,7 @@ func (s *clusterDirectorCmds) runCDClDelete(cmd *cobra.Command, args []string) e
 	if err != nil {
 		return fmt.Errorf("deleting cluster: %w", err)
 	}
-	done, err := s.cdWait(ctx, svc, op, "Delete", id)
+	done, err := s.cdWait(ctx, svc, op, fmt.Sprintf("Delete request issued for: [%s]", id))
 	if err != nil {
 		return err
 	}
@@ -252,6 +261,120 @@ func (s *clusterDirectorCmds) runCDClDescribe(cmd *cobra.Command, args []string)
 		return fmt.Errorf("describing cluster: %w", err)
 	}
 	return emitFormattedTo(s.inv.stdout, got, s.flagCDFormat)
+}
+
+// runCDClExport writes the cluster as YAML without the fields its export
+// schema disallows (output-only fields), like gcloud-python's generated
+// export command.
+func (s *clusterDirectorCmds) runCDClExport(cmd *cobra.Command, args []string) error {
+	name, err := s.cdName("clusters", args[0])
+	if err != nil {
+		return err
+	}
+	ctx := cmd.Context()
+	svc, err := s.inv.clients().HypercomputeCluster(ctx)
+	if err != nil {
+		return err
+	}
+	got, err := svc.Projects.Locations.Clusters.Get(name).Context(ctx).Do()
+	if err != nil {
+		return fmt.Errorf("exporting cluster: %w", err)
+	}
+	exported, warnings, err := exportResource(got, "hypercomputecluster", "v1", "Cluster")
+	if err != nil {
+		return err
+	}
+	for _, w := range warnings {
+		fmt.Fprintf(s.inv.stderr, "WARNING: %s\n", w)
+	}
+	if !cmd.Flags().Changed("destination") {
+		return emitPyYAML(s.inv.stdout, exported)
+	}
+	f, err := os.Create(s.flagCDDestination)
+	if err != nil {
+		return fmt.Errorf("creating destination: %w", err)
+	}
+	if err := emitPyYAML(f, exported); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	fmt.Fprintf(s.inv.stderr, "Exported [%s] to '%s'.\n", got.Name, s.flagCDDestination)
+	return nil
+}
+
+// runCDClImport validates the YAML from --source (or stdin) against the
+// export schema, then patches the cluster with update mask "*", or creates
+// it when it does not exist. Like gcloud-python it sends nothing when the
+// imported cluster equals the existing one.
+func (s *clusterDirectorCmds) runCDClImport(cmd *cobra.Command, args []string) error {
+	name, err := s.cdName("clusters", args[0])
+	if err != nil {
+		return err
+	}
+	var data []byte
+	if s.flagCDSource == "" || s.flagCDSource == "-" {
+		data, err = io.ReadAll(s.inv.stdin)
+	} else {
+		data, err = os.ReadFile(s.flagCDSource)
+	}
+	if err != nil {
+		return fmt.Errorf("reading --source: %w", err)
+	}
+	imported := &hypercomputecluster.Cluster{}
+	if err := importResource(data, imported, "hypercomputecluster", "v1", "Cluster"); err != nil {
+		return err
+	}
+	ctx := cmd.Context()
+	svc, err := s.inv.clients().HypercomputeCluster(ctx)
+	if err != nil {
+		return err
+	}
+	existing, err := svc.Projects.Locations.Clusters.Get(name).Context(ctx).Do()
+	var op *hypercomputecluster.Operation
+	switch {
+	case err == nil:
+		if cdSameCluster(imported, existing) {
+			importedName := imported.Name
+			if importedName == "" {
+				importedName = "None"
+			}
+			fmt.Fprintf(s.inv.stderr, "Request not sent for [%s]: No changes detected.\n", importedName)
+			return nil
+		}
+		op, err = svc.Projects.Locations.Clusters.Patch(name, imported).UpdateMask("*").Context(ctx).Do()
+	case isNotFound(err):
+		parent := name[:strings.LastIndex(name, "/clusters/")]
+		op, err = svc.Projects.Locations.Clusters.Create(parent, imported).ClusterId(cdLastSegment(name)).Context(ctx).Do()
+	default:
+		return fmt.Errorf("importing cluster: %w", err)
+	}
+	if err != nil {
+		return fmt.Errorf("importing cluster: %w", err)
+	}
+	done, err := s.cdWait(ctx, svc, op, fmt.Sprintf("Request issued for: [%s]", cdLastSegment(name)))
+	if err != nil {
+		return err
+	}
+	if done == nil {
+		fmt.Fprintf(s.inv.stderr, "Check operation [%s] for status.\n", op.Name)
+		return emitFormattedTo(s.inv.stdout, op, s.flagCDFormat)
+	}
+	got, err := svc.Projects.Locations.Clusters.Get(name).Context(ctx).Do()
+	if err != nil {
+		return fmt.Errorf("importing cluster: %w", err)
+	}
+	return emitFormattedTo(s.inv.stdout, got, s.flagCDFormat)
+}
+
+// cdSameCluster reports whether two clusters encode to the same JSON, as
+// apitools message equality does for the import's abort_if_equivalent.
+func cdSameCluster(a, b *hypercomputecluster.Cluster) bool {
+	ja, errA := json.Marshal(a)
+	jb, errB := json.Marshal(b)
+	return errA == nil && errB == nil && bytes.Equal(ja, jb)
 }
 
 func (s *clusterDirectorCmds) runCDClList(cmd *cobra.Command, args []string) error {
@@ -376,6 +499,8 @@ type clusterDirectorCmds struct {
 	cdClCreateCmd      *cobra.Command
 	cdClDeleteCmd      *cobra.Command
 	cdClDescribeCmd    *cobra.Command
+	cdClExportCmd      *cobra.Command
+	cdClImportCmd      *cobra.Command
 	cdClListCmd        *cobra.Command
 	cdClUpdateCmd      *cobra.Command
 	cdOperationsCmd    *cobra.Command
@@ -384,13 +509,15 @@ type clusterDirectorCmds struct {
 	cdLocDescribeCmd   *cobra.Command
 	cdLocListCmd       *cobra.Command
 
-	flagCDLocation   string
-	flagCDFormat     string
-	flagCDAsync      bool
-	flagCDConfig     string
-	flagCDUpdateMask string
-	flagCDPageSize   int64
-	flagCDLimit      int
+	flagCDLocation    string
+	flagCDFormat      string
+	flagCDAsync       bool
+	flagCDConfig      string
+	flagCDUpdateMask  string
+	flagCDDestination string
+	flagCDSource      string
+	flagCDPageSize    int64
+	flagCDLimit       int
 }
 
 // newClusterDirectorCmd returns the "cluster-director" command group for inv.
@@ -415,6 +542,16 @@ func newClusterDirectorCmds(inv *invocation) *clusterDirectorCmds {
 	s.cdClDescribeCmd = &cobra.Command{
 		Use: "describe CLUSTER", Short: "Gets details of a Cluster Director resource",
 		Args: cobra.ExactArgs(1), RunE: s.runCDClDescribe,
+	}
+	s.cdClExportCmd = &cobra.Command{
+		Use: "export CLUSTER", Short: "Exports a Cluster Director resource",
+		Long: "Exports a Cluster Director resource configuration to a YAML file.",
+		Args: cobra.ExactArgs(1), RunE: s.runCDClExport,
+	}
+	s.cdClImportCmd = &cobra.Command{
+		Use: "import CLUSTER", Short: "Imports a Cluster Director resource",
+		Long: "Imports a Cluster Director resource configuration from a YAML file.",
+		Args: cobra.ExactArgs(1), RunE: s.runCDClImport,
 	}
 	s.cdClListCmd = &cobra.Command{
 		Use: "list", Short: "List Cluster Director resources",
