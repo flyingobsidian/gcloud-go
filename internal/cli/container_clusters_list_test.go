@@ -71,6 +71,11 @@ func TestCtnClDefaultTable(t *testing.T) {
 			Name: "empty", Zone: "us-central1-a", CurrentMasterVersion: "1.32.0", Endpoint: "10.0.0.2",
 			CurrentNodeVersion: "1.32.0", InitialNodeCount: 1, Status: "PROVISIONING",
 		},
+		{
+			// No nodes: gcloud-python 593.0.0 shows NUM_NODES 0, not empty.
+			Name: "nonodes", Zone: "europe-west1", CurrentMasterVersion: "1.36.0", Endpoint: "10.0.0.3",
+			CurrentNodeVersion: "1.36.0", Status: "RUNNING",
+		},
 	}
 	var buf bytes.Buffer
 	if err := emitFormattedTo(&buf, ctnClTableRows(clusters), ctnClListFormat); err != nil {
@@ -81,6 +86,7 @@ func TestCtnClDefaultTable(t *testing.T) {
 		"NAME LOCATION MASTER_VERSION MASTER_IP MACHINE_TYPE NODE_VERSION NUM_NODES STATUS STACK_TYPE",
 		"prod europe-west2 1.33.1-gke.100 10.0.0.1 e2-medium 1.33.1-gke.100 3 RUNNING IPV4_IPV6",
 		"empty us-central1-a 1.32.0 10.0.0.2 1 PROVISIONING IPV4",
+		"nonodes europe-west1 1.36.0 10.0.0.3 0 RUNNING IPV4",
 	}
 	if len(lines) != len(want) {
 		t.Fatalf("got %d lines, want %d:\n%s", len(lines), len(want), buf.String())

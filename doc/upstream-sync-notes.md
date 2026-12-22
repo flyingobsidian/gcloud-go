@@ -2282,6 +2282,55 @@ No code change needed:
   Java dependencies** — Python packaging or runtime internals with no
   gcloud-go counterpart.
 
+## Kubernetes Engine 590.0.0–594.0.0 (#2186)
+
+- **New cluster and node-pool settings** — `--enable-cluster-scale-to-zero`
+  and `--cluster-scale-to-zero-delay` (594.0.0), `--default-compute-class`
+  (593.0.0), `--enable-dataplane-v2` on `clusters update` and
+  `--datapath-provider` on `node-pools update` (592.0.0),
+  `--node-config-update-mode` on `node-pools update` (591.0.0), the
+  `reservedSystemCpus` kubelet option (590.0.0), and the new `bmsai`
+  `--confidential-node-type` and `ltsc2025` `--windows-os-version`
+  choices. gcloud-go's `clusters create|update` and `node-pools
+  create|update` take their request body from `--config-file`, so these are
+  `autoscaling.scaleToZeroConfig` (`enabled`, `delay`;
+  `desiredClusterAutoscaling` on update),
+  `autoscaling.defaultComputeClassConfig`, `desiredDatapathProvider:
+  ADVANCED_DATAPATH`, `nodeNetworkConfig.datapathProvider`,
+  `nodeConfigUpdateMode: LIVE_UPDATE_WITHOUT_DRAIN`,
+  `kubeletConfig.reservedSystemCpus`, `confidentialNodes.confidentialInstanceType:
+  BMSAI` and `windowsNodeConfig.osVersion: OS_VERSION_LTSC2025`.
+  The vendored container/v1 structs (google.golang.org/api v0.307) lack
+  several of these fields (`scaleToZeroConfig`, `reservedSystemCpus`,
+  `nodeConfigUpdateMode`, `NodeNetworkConfig.datapathProvider`), and
+  decoding the file into them silently dropped them. These four commands
+  now send the file's fields unchanged (`internal/cli/container_raw.go`,
+  over `gcp.Clients.RawHTTP`) and decode only the returned Operation, so
+  any field the API accepts gets through. This also corrects the #1961
+  note's claim that scale-to-zero was reachable through `--config-file`.
+- **`--num-nodes=0` on `clusters create` and the default-pool-only flags
+  it rejects** (590.0.0, 593.0.0) — gcloud-go has no `--num-nodes`. A
+  cluster without a default node pool is `initialNodeCount: 0` (and no
+  `nodePools`) in the `--config-file` body.
+- **`NUM_NODES` shows `0` instead of empty** (593.0.0) — gcloud-go's
+  `clusters list` table already printed `0`; `TestCtnClDefaultTable` now
+  covers it. gcloud-go's `clusters create` prints the operation, not the
+  cluster table.
+- **`clusters describe` no longer suggests a node upgrade for clusters
+  without node pools** (593.0.0) — gcloud-go's `describe` never prints an
+  upgrade hint.
+- **Clear errors from `clusters upgrade`, `clusters resize` and `clusters
+  update --enable-autoscaling` for clusters without node pools** (593.0.0)
+  — gcloud-go implements neither `upgrade` nor `resize`, and has no
+  `--enable-autoscaling` flag.
+- **`--stack-type=ipv6` with `--no-enable-ip-alias`** (593.0.0) — alpha and
+  beta only, and gcloud-go has no such flags.
+- **Bundled `kubectl` versions** (590.0.0, 593.0.0) — gcloud-go does not
+  bundle `kubectl` (see #1809).
+- **`kubeconfig.py`** — Python renamed the attribute it reads to
+  `container.use_application_default_credentials`; the property is
+  unchanged, and gcloud-go does not implement `clusters get-credentials`.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"net/http"
 	"sort"
 	"strings"
 
@@ -69,17 +70,12 @@ func (s *containerCmds) runCtnClCreate(cmd *cobra.Command, args []string) error 
 	if err != nil {
 		return err
 	}
-	cluster := &container.Cluster{}
-	if err := loadYAMLOrJSONInto(s.flagCtnClConfigFile, cluster); err != nil {
-		return err
-	}
-	cluster.Name = args[0]
-	ctx := cmd.Context()
-	svc, err := s.inv.clients().Container(ctx)
+	cluster, err := ctnConfigFileBody(s.flagCtnClConfigFile)
 	if err != nil {
 		return err
 	}
-	op, err := svc.Projects.Locations.Clusters.Create(parent, &container.CreateClusterRequest{Cluster: cluster}).Context(ctx).Do()
+	cluster["name"] = args[0]
+	op, err := s.ctnRawOperation(cmd.Context(), http.MethodPost, parent+"/clusters", map[string]any{"cluster": cluster})
 	if err != nil {
 		return fmt.Errorf("creating cluster: %w", err)
 	}
@@ -222,16 +218,11 @@ func (s *containerCmds) runCtnClUpdate(cmd *cobra.Command, args []string) error 
 	if err != nil {
 		return err
 	}
-	update := &container.ClusterUpdate{}
-	if err := loadYAMLOrJSONInto(s.flagCtnClConfigFile, update); err != nil {
-		return err
-	}
-	ctx := cmd.Context()
-	svc, err := s.inv.clients().Container(ctx)
+	update, err := ctnConfigFileBody(s.flagCtnClConfigFile)
 	if err != nil {
 		return err
 	}
-	op, err := svc.Projects.Locations.Clusters.Update(name, &container.UpdateClusterRequest{Update: update}).Context(ctx).Do()
+	op, err := s.ctnRawOperation(cmd.Context(), http.MethodPut, name, map[string]any{"update": update})
 	if err != nil {
 		return fmt.Errorf("updating cluster: %w", err)
 	}
