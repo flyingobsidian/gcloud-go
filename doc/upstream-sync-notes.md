@@ -2355,6 +2355,21 @@ No code change needed:
   `mldiagnostics` group is alpha only in gcloud-python, and gcloud-go
   follows the GA track (it has no `mldiagnostics` group).
 
+## Model Armor 593.0.0 (#2189)
+
+No code change needed:
+
+- **`--filter-version-selector` and `--filter-version-selector-alias` on
+  `model-armor templates create|update`** (593.0.0) — they set
+  `templateMetadata.filterVersionSelector.version` (e.g. `v1`) or
+  `.alias` (`FILTER_VERSION_ALIAS_STABLE`, `_LATEST`, `_LEGACY`,
+  `_RETIRED`). gcloud-go's `templates create|update` send the
+  `--config-file` body to the API unchanged (Model Armor has no generated
+  Go client), so those fields already pass through. On update, pass
+  `--update-mask=templateMetadata.filterVersionSelector`. The default
+  mask is the file's top-level keys (`templateMetadata`), which replaces
+  the whole metadata.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
