@@ -2164,6 +2164,15 @@ No code change needed:
   gcloud-python, is not ported, so its new `export` commands are not
   either.
 
+## Device Run 593.0.0 (#2180)
+
+No code change needed:
+
+- **`--target-app`, `--pre-target-apps`, `--post-target-apps` on `beta
+  device-run sessions submit instrumentation`, and the deprecation of its
+  `--apps`** (593.0.0) — `device-run` is beta-only in gcloud-python, and
+  gcloud-go doesn't implement it.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
