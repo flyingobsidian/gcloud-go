@@ -2210,6 +2210,34 @@ No code change needed:
   commands (now in ALPHA and BETA as well as GA) need nothing, since
   gcloud-go does not split tracks.
 
+## GKE Hub 590.0.0–593.0.0 (#2184)
+
+No code change needed:
+
+- **`--auto-rollout-scope` and `--ignored-clusters-selector` on
+  `container fleet|hub rolloutsequences create|update`, and
+  `--clear-ignored-clusters-selector` on `rolloutsequences update`**
+  (593.0.0), plus **`--prioritized` on `rolloutsequences upgrade`**
+  (promoted to GA in 591.0.0) — gcloud-go's `rolloutsequences` commands
+  are still "not yet implemented" stubs, so these flags will come with
+  their implementation.
+- **`container fleet|hub config-management update`** (promoted to GA in
+  591.0.0) and **`--view`, `--memberships`, `--filter`, `--sort-by` on
+  `config-management describe`** (promoted to GA in 590.0.0; Python
+  merged `DescribeBeta` into `Describe`) — gcloud-go's `config-management`
+  subcommands are stubs too.
+- **`--read-only`** (593.0.0) **and `--no-install-connect-agent`**
+  (590.0.0) **on `container fleet|hub memberships register`** — gcloud-go
+  has no `memberships register`. Its own `memberships create` sends a
+  Membership from `--config-file` straight to the API and never touches
+  the cluster or installs the Connect agent.
+- **`gwkubeconfig_util`** — Python renamed the attribute it reads from
+  `container.use_app_default_credentials` to
+  `container.use_application_default_credentials`. The property is still
+  `container/use_application_default_credentials`, so behaviour is
+  unchanged, and gcloud-go does not port the fleet kubeconfig helpers
+  (`memberships get-credentials`) anyway.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
