@@ -10,28 +10,43 @@ import (
 )
 
 // formatCLIError is FormatCLIError with the trailing authentication sentence
-// (see authContextMessage) given as authContext; "" omits it.
-func formatCLIError(cmd *cobra.Command, err error, authContext string) string {
-	var status, message string
+// (see authContextMessage) given as authContext; "" omits it. The error's
+// details (see error_details.go) follow, parsed as core/parse_error_details
+// does when parseDetails is set.
+func formatCLIError(cmd *cobra.Command, err error, authContext string, parseDetails bool) string {
+	prefix := "ERROR: (" + commandDottedPath(cmd) + ") "
 
+	// A failed operation prints its message as is, then its details on
+	// the next lines, as calliope's _LogKnownError does for an
+	// OperationError with an error_status. A declarative command's
+	// OperationError is the error Status as JSON instead.
+	var opErr *operationError
+	if errors.As(err, &opErr) {
+		if isDeclarativeAsyncCommand(cmd) && opErr.status != nil {
+			return prefix + pySerializeError(opErr.status)
+		}
+		msg := prefix + err.Error()
+		if details := formatStatusDetails(opErr.status, parseDetails); details != "" {
+			msg += "\n" + details
+		}
+		return msg
+	}
+
+	var status, message, details string
 	var apiErr *googleapi.Error
 	if errors.As(err, &apiErr) {
 		status = httpStatusName(apiErr.Code)
 		message = strings.TrimSuffix(apiErr.Message, ".")
+		details = httpErrorDetails(apiErr.Body, parseDetails)
 	} else {
 		message = strings.TrimSuffix(err.Error(), ".")
 	}
 
 	var b strings.Builder
-	b.WriteString("ERROR: (")
-	b.WriteString(commandDottedPath(cmd))
-	b.WriteByte(')')
 	if status != "" {
-		b.WriteByte(' ')
 		b.WriteString(status)
-		b.WriteByte(':')
+		b.WriteString(": ")
 	}
-	b.WriteByte(' ')
 	b.WriteString(message)
 	b.WriteByte('.')
 
@@ -39,7 +54,12 @@ func formatCLIError(cmd *cobra.Command, err error, authContext string) string {
 		b.WriteByte(' ')
 		b.WriteString(authContext)
 	}
-	return b.String()
+	if apiErr == nil {
+		return prefix + b.String()
+	}
+	// HttpException expands its whole formatted message (see pyExpand).
+	b.WriteString(details)
+	return prefix + pyExpand(b.String())
 }
 
 // commandDottedPath converts a cobra command chain like "gcloud secrets delete"
@@ -117,5 +137,5 @@ func (inv *invocation) formatError(cmd *cobra.Command, err error) string {
 			account = props.Core.Account
 		}
 	}
-	return formatCLIError(cmd, err, authContext(inv.env.Getenv("GOOGLE_APPLICATION_CREDENTIALS"), account))
+	return formatCLIError(cmd, err, authContext(inv.env.Getenv("GOOGLE_APPLICATION_CREDENTIALS"), account), inv.parseErrorDetails())
 }

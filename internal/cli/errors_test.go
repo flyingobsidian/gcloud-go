@@ -58,7 +58,7 @@ func TestFormatCLIErrorGoogleapi(t *testing.T) {
 	}
 	wrapped := fmt.Errorf("deleting secret: %w", apiErr)
 
-	got := formatCLIError(del, wrapped, "")
+	got := formatCLIError(del, wrapped, "", true)
 	prefix := "ERROR: (gcloud.secrets.delete) NOT_FOUND: Secret [projects/1234/secrets/test-secret-e1c17dbb] not found."
 	if !strings.HasPrefix(got, prefix) {
 		t.Errorf("FormatCLIError got:\n%s\nwant prefix:\n%s", got, prefix)
@@ -83,7 +83,7 @@ func TestFormatCLIErrorNonAPI(t *testing.T) {
 	secrets.AddCommand(create)
 
 	err := errors.New("no active account")
-	got := formatCLIError(create, err, "")
+	got := formatCLIError(create, err, "", true)
 	want := "ERROR: (gcloud.secrets.create) no active account."
 	if !strings.HasPrefix(got, want) {
 		t.Errorf("FormatCLIError non-API got:\n%s\nwant prefix:\n%s", got, want)
@@ -94,7 +94,7 @@ func TestFormatCLIErrorUnknownStatus(t *testing.T) {
 	// An HTTP code with no gRPC mapping should still produce a clean message
 	// (no dangling "STATUS:" prefix).
 	apiErr := &googleapi.Error{Code: 418, Message: "I'm a teapot"}
-	got := formatCLIError(nil, apiErr, "")
+	got := formatCLIError(nil, apiErr, "", true)
 	if !strings.HasPrefix(got, "ERROR: (gcloud) I'm a teapot.") {
 		t.Errorf("unknown status output = %q", got)
 	}

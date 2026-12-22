@@ -354,7 +354,7 @@ A valid container image can be referenced by tag or digest, has the format of
 
 func TestArtVulnNotFoundIsAPIError(t *testing.T) {
 	err := artVulnAPIError(&restError{StatusCode: 403, Body: `{"error":{"code":403,"message":"Permission denied on resource project p."}}`})
-	if got := formatCLIError(nil, err, ""); got != "ERROR: (gcloud) PERMISSION_DENIED: Permission denied on resource project p." {
+	if got := formatCLIError(nil, err, "", true); got != "ERROR: (gcloud) PERMISSION_DENIED: Permission denied on resource project p." {
 		t.Errorf("formatted = %q", got)
 	}
 }
