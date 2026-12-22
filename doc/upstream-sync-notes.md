@@ -2173,6 +2173,16 @@ No code change needed:
   `--apps`** (593.0.0) — `device-run` is beta-only in gcloud-python, and
   gcloud-go doesn't implement it.
 
+## Eventarc 593.0.0 (#2181)
+
+No code change needed:
+
+- **`eventarc triggers list` failing for triggers without event filters**
+  (593.0.0) — Python's `EventFiltersDictToType` raised on a trigger with no
+  `eventFilters`. gcloud-go's `triggerEventType` loops over
+  `Trigger.EventFilters` and returns an empty TYPE when there are none, so
+  it never had the bug.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
