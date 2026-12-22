@@ -2152,6 +2152,18 @@ ported, or are on commands where gcloud-go has only a subset of flags:
   `globalSettings`, which can be set (or omitted to remove it) in the
   `--config-file` `ConversionWorkspace`.
 
+## Design Center 594.0.0 (#2179)
+
+No code change needed:
+
+- **`design-center spaces application-templates export` and
+  `application-templates revisions export`** (594.0.0) — these export IaC
+  for an application template or revision. gcloud-go's `design-center`
+  has only the `spaces` commands (`create|delete|describe|list|update` and
+  the IAM commands). The `spaces application-templates` group, GA in
+  gcloud-python, is not ported, so its new `export` commands are not
+  either.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
