@@ -44,6 +44,8 @@ func (s *databaseMigrationCmds) initDatabaseMigrationMigrationJobs() {
 	}
 	s.dmMJRestartCmd.Flags().BoolVar(&s.flagDMMJRestartFailed, "restart-failed-objects", false,
 		"Only restart failed objects")
+	s.dmMJPromoteCmd.Flags().BoolVar(&s.flagDMMJFailback, "failback", false,
+		"If set, promotes the migration job from destination back to source during the FAILBACK phase")
 
 	s.dmMJVerifyCmd.Flags().BoolVar(&s.flagDMMJDryRun, "dry-run", false,
 		"Verify only; do not persist changes")
@@ -240,7 +242,10 @@ func (s *databaseMigrationCmds) runDMMJRestart(cmd *cobra.Command, args []string
 
 func (s *databaseMigrationCmds) runDMMJPromote(cmd *cobra.Command, args []string) error {
 	return s.dmMJInvokeAction(args[0], "Promote", s.flagDMMJAsync, func(ctx context.Context, svc *datamigration.Service, name string) (*datamigration.Operation, error) {
-		return svc.Projects.Locations.MigrationJobs.Promote(name, &datamigration.PromoteMigrationJobRequest{}).Context(ctx).Do()
+		// gcloud-python 590.0.0: --failback promotes from destination back
+		// to source during the FAILBACK phase.
+		req := &datamigration.PromoteMigrationJobRequest{Failback: s.flagDMMJFailback}
+		return svc.Projects.Locations.MigrationJobs.Promote(name, req).Context(ctx).Do()
 	})
 }
 

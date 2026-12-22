@@ -2133,6 +2133,25 @@ ported, or are on commands where gcloud-go has only a subset of flags:
   `forwarding-rules create --network-attachment|--service-class-id`, and the
   hidden `network-location-bindings`.
 
+## Database Migration 590.0.0–593.0.0 (#2178)
+
+- **`--failback` on `database-migration migration-jobs promote`** (590.0.0)
+  — implemented. It sets `failback: true` in the `PromoteMigrationJobRequest`,
+  which promotes the job from destination back to source during the FAILBACK
+  phase.
+- **`--schemas-filter`, `--tables-filter`, `--excluded-schemas-filter`,
+  `--excluded-tables-filter` on `migration-jobs create|update`** (593.0.0)
+  — gcloud-go's `create` and `update` take the `MigrationJob` from
+  `--config-file`. These flags only build
+  `objectsConfig.sourceObjectsConfig` (`objectsSelectionType:
+  SPECIFIED_OBJECTS` with schema and table `SourceObjectConfig`s), which
+  can be written in the file. The vendored datamigration/v1 client has
+  those types.
+- **`--ai-processing-location` on `conversion-workspaces create|update`**
+  (591.0.0) — Python stores it as the `ai_processing_location` key of
+  `globalSettings`, which can be set (or omitted to remove it) in the
+  `--config-file` `ConversionWorkspace`.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
