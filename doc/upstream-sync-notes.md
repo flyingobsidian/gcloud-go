@@ -1944,6 +1944,34 @@ No code change needed:
   is used. gcloud-go's GA `ml speech operations`, `recognize` and
   `recognize-long-running` are unchanged.
 
+## Cloud Storage 590.0.1–594.0.0 (#2172)
+
+No code change needed:
+
+- **`storage buckets update` merges repeated `--update-labels` /
+  `--remove-labels`** (594.0.0) and **`--labels` / `--labels-file` on
+  `storage buckets create`** (591.0.0) — gcloud-go has only `storage buckets
+  list` and `describe`; `create` and `update` are not ported.
+- **`storage rsync` file sorting on Windows** (593.0.0) — Python's rsync
+  writes sorted listing files and merges them, and on Windows `file://`
+  paths sorted with `\` instead of `/`. gcloud-go's rsync compares source and
+  destination as maps keyed by slash-separated relative paths
+  (`filepath.ToSlash`), so ordering doesn't affect it.
+- **`gsutil` component updated to 5.38** (590.0.1) — gcloud-go ships no
+  `gsutil` component.
+- **`--gemini-enrichments-config-file`** (`command_lib/storage/flags.py`,
+  `api_lib/storage/feature_config_api.py`) — used only by the alpha
+  `storage feature-configs` group.
+- **`storage objects describe-context`** — hidden and alpha-only.
+- **`CheckHashes` / `StoragePreferredApi` moved to
+  `properties.VALUES.storage`** (`fast_crc32c_util.py`, `rsync_command_util.py`,
+  `tasks/cp/*`, `api_factory.py`) — refactor only; `storage/check_hashes`
+  values and behaviour are unchanged.
+- **`StorageClient.CreateBucketIfNotListed`** (`api_lib/storage/storage_api.py`)
+  — a list-first variant of `CreateBucketIfNotExists` for Cloud Run source
+  deploys (`check_source_bucket_via_list`); covered by the Cloud Run sync
+  (#2167).
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
