@@ -85,7 +85,7 @@ func (g *observabilityCmds) obBucketWait(ctx context.Context, svc *observability
 	}
 	if op.Error != nil {
 		fmt.Fprintln(g.inv.stderr, "failed.")
-		return false, fmt.Errorf("%s", op.Error.Message)
+		return false, newOperationError(op.Error)
 	}
 	fmt.Fprintln(g.inv.stderr, "done.")
 	return true, nil

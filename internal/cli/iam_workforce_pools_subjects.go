@@ -68,7 +68,7 @@ func (s *iamCmds) iamWpSubjFinishOp(ctx context.Context, svc *cloudiam.Service, 
 	}
 	if op.Error != nil {
 		fmt.Fprintln(s.inv.stderr, "failed.")
-		return nil, fmt.Errorf("%s", op.Error.Message)
+		return nil, newOperationError(op.Error)
 	}
 	fmt.Fprintln(s.inv.stderr, "done.")
 	return op, nil

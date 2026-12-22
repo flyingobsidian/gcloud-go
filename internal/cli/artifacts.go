@@ -224,7 +224,7 @@ func (s *artifactsCmds) runArtifactsScan(cmd *cobra.Command, args []string) erro
 	}
 
 	if op.Error != nil {
-		return fmt.Errorf("scan failed: %s", op.Error.Message)
+		return newOperationError(op.Error)
 	}
 
 	if s.flagArtifactsScanFormat == "json" {

@@ -203,7 +203,7 @@ func waitForRedisOp(ctx context.Context, svc *redis.Service, opName string) erro
 		}
 		if op.Done {
 			if op.Error != nil {
-				return fmt.Errorf("operation failed: %s", op.Error.Message)
+				return newOperationError(op.Error)
 			}
 			return nil
 		}

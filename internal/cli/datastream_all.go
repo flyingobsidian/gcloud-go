@@ -30,7 +30,7 @@ func dsWaitOp(ctx context.Context, svc *datastream.Service, op *datastream.Opera
 		op = got
 	}
 	if op.Error != nil {
-		return op, fmt.Errorf("operation %s failed: %s", op.Name, op.Error.Message)
+		return op, newOperationError(op.Error)
 	}
 	return op, nil
 }

@@ -55,7 +55,7 @@ func iamWaitOp(ctx context.Context, svc *iamv2.Service, op *iamv2.GoogleLongrunn
 		op = got
 	}
 	if op.Error != nil {
-		return op, fmt.Errorf("operation %s failed: %s", op.Name, op.Error.Message)
+		return op, newOperationError(op.Error)
 	}
 	return op, nil
 }

@@ -141,7 +141,7 @@ func (s *oracleDatabaseCmds) odbWaitOp(ctx context.Context, svc *oracledatabase.
 	}
 	if op.Error != nil {
 		fmt.Fprintln(s.inv.stderr, "failed.")
-		return errors.New(op.Error.Message)
+		return newOperationError(op.Error)
 	}
 	fmt.Fprintln(s.inv.stderr, "done.")
 	return nil

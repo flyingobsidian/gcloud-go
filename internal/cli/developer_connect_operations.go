@@ -140,7 +140,7 @@ func (s *developerConnectCmds) runDcOpWait(cmd *cobra.Command, args []string) er
 		}
 		if op.Done {
 			if op.Error != nil {
-				return fmt.Errorf("operation failed: %s (code %d)", op.Error.Message, op.Error.Code)
+				return newOperationError(op.Error)
 			}
 			return emitFormattedTo(s.inv.stdout, op, s.flagDcOpFormat)
 		}

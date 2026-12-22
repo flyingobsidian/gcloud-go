@@ -35,7 +35,7 @@ func buildsV1WaitOp(ctx context.Context, svc *cloudbuild.Service, op *cloudbuild
 		op = got
 	}
 	if op.Error != nil {
-		return op, fmt.Errorf("operation %s failed: %s", op.Name, op.Error.Message)
+		return op, newOperationError(op.Error)
 	}
 	return op, nil
 }
@@ -67,7 +67,7 @@ func buildsV2WaitOp(ctx context.Context, svc *cloudbuild2.Service, op *cloudbuil
 		op = got
 	}
 	if op.Error != nil {
-		return op, fmt.Errorf("operation %s failed: %s", op.Name, op.Error.Message)
+		return op, newOperationError(op.Error)
 	}
 	return op, nil
 }
