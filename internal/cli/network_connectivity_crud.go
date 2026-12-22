@@ -3,6 +3,8 @@ package cli
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"net/url"
 
 	"github.com/spf13/cobra"
 	networkconnectivity "google.golang.org/api/networkconnectivity/v1"
@@ -15,16 +17,18 @@ type ncCRUD[T any] struct {
 	s          *networkConnectivityCmds
 	group      string
 	singular   string
+	// collection is the resource's collection under parentFn's parent,
+	// e.g. "hubs" under projects/p/locations/global.
 	collection string
 
 	parentFn func() (string, error)
 
-	// Any nil closure disables the corresponding subcommand.
-	createFn func(ctx context.Context, svc *networkconnectivity.Service, parent, id string, body *T, requestID string) (*networkconnectivity.GoogleLongrunningOperation, error)
+	// idParam is the create method's ID query parameter, e.g. "hubId".
+	idParam string
+
 	deleteFn func(ctx context.Context, svc *networkconnectivity.Service, name, requestID string) (*networkconnectivity.GoogleLongrunningOperation, error)
 	getFn    func(ctx context.Context, svc *networkconnectivity.Service, name string) (*T, error)
 	listFn   func(ctx context.Context, svc *networkconnectivity.Service, parent, pageToken, filter string) ([]*T, string, error)
-	patchFn  func(ctx context.Context, svc *networkconnectivity.Service, name string, body *T, mask, requestID string) (*networkconnectivity.GoogleLongrunningOperation, error)
 
 	nameCol         func(*T) string
 	secondaryCol    func(*T) string
@@ -36,18 +40,22 @@ func (b *ncCRUD[T]) runCreate(c *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	body := new(T)
-	if err := loadYAMLOrJSONInto(b.s.flagNCConfigFile, body); err != nil {
+	body, err := configFileBody(b.s.flagNCConfigFile)
+	if err != nil {
 		return err
 	}
+	query := url.Values{b.idParam: {args[0]}}
+	if b.s.flagNCRequestID != "" {
+		query.Set("requestId", b.s.flagNCRequestID)
+	}
 	ctx := c.Context()
+	op, err := b.rawOperation(ctx, http.MethodPost, parent+"/"+b.collection, query, body)
+	if err != nil {
+		return fmt.Errorf("creating %s: %w", b.singular, err)
+	}
 	svc, err := b.s.inv.clients().NetworkConnectivity(ctx)
 	if err != nil {
 		return err
-	}
-	op, err := b.createFn(ctx, svc, parent, args[0], body, b.s.flagNCRequestID)
-	if err != nil {
-		return fmt.Errorf("creating %s: %w", b.singular, err)
 	}
 	return b.s.ncFinishOp(ctx, svc, op, "Create "+b.singular, args[0])
 }
@@ -136,22 +144,39 @@ func (b *ncCRUD[T]) runUpdate(c *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	body := new(T)
-	if err := loadYAMLOrJSONInto(b.s.flagNCConfigFile, body); err != nil {
+	body, err := configFileBody(b.s.flagNCConfigFile)
+	if err != nil {
 		return err
 	}
-	mask := b.s.ncResolveMask(body)
+	query := url.Values{}
+	if mask := b.s.ncResolveMask(body); mask != "" {
+		query.Set("updateMask", mask)
+	}
+	if b.s.flagNCRequestID != "" {
+		query.Set("requestId", b.s.flagNCRequestID)
+	}
 	ctx := c.Context()
+	name := ncChild(parent, b.collection, args[0])
+	op, err := b.rawOperation(ctx, http.MethodPatch, name, query, body)
+	if err != nil {
+		return fmt.Errorf("updating %s: %w", b.singular, err)
+	}
 	svc, err := b.s.inv.clients().NetworkConnectivity(ctx)
 	if err != nil {
 		return err
 	}
-	name := ncChild(parent, b.collection, args[0])
-	op, err := b.patchFn(ctx, svc, name, body, mask, b.s.flagNCRequestID)
-	if err != nil {
-		return fmt.Errorf("updating %s: %w", b.singular, err)
-	}
 	return b.s.ncFinishOp(ctx, svc, op, "Update "+b.singular, args[0])
+}
+
+// rawOperation sends body unchanged (#2191), so fields the vendored
+// networkconnectivity/v1 structs lack, such as a hub's exportPscConfig
+// (gcloud-python 593.0.0), get through, and returns the operation started.
+func (b *ncCRUD[T]) rawOperation(ctx context.Context, method, name string, query url.Values, body map[string]any) (*networkconnectivity.GoogleLongrunningOperation, error) {
+	op := &networkconnectivity.GoogleLongrunningOperation{}
+	if err := b.s.inv.rawConfigCall(ctx, "https://networkconnectivity.googleapis.com/", method, "v1/"+name, query, body, op); err != nil {
+		return nil, err
+	}
+	return op, nil
 }
 
 // build wires the CRUD subcommands under group. hasUpdate controls whether the

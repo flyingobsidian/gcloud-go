@@ -2378,6 +2378,37 @@ No code change needed:
   `inventory` group is hidden and alpha/beta only in gcloud-python, and
   gcloud-go follows the GA track.
 
+## Network Connectivity 590.0.0–593.0.0 (#2191)
+
+- **`--export-psc-published-services-and-regional-google-apis` and
+  `--export-psc-global-google-apis` on `network-connectivity hubs
+  create|update` promoted to GA** (593.0.0; Python's GA `hubs update` is
+  now the former beta command) — these set
+  `exportPscConfig.publishedServicesAndRegionalGoogleApis` and
+  `exportPscConfig.globalGoogleApis`. gcloud-go's `hubs create|update` take
+  the `Hub` from `--config-file`, but decoded it into the vendored
+  networkconnectivity/v1 struct (google.golang.org/api v0.307), which has
+  no `exportPscConfig`, so the field was silently dropped. Every
+  `network-connectivity` create and update built on `ncCRUD` (hubs, spokes,
+  internal ranges, policy-based routes, regional endpoints, service
+  connection policies, multicloud data transfer configs, transports) now
+  sends the file's fields unchanged, through the same
+  `rawConfigCall`/`gcp.Clients.RawHTTP` path as `container` (#2186). On
+  update, the default `updateMask` is the file's top-level keys, as before.
+- **`hubs` and `policy-based-routes` describe/delete/update used the wrong
+  resource path** — gcloud-go requested
+  `projects/P/locations/global/global/hubs/H` (with "global" twice), so
+  they could never find the resource. They now use
+  `projects/P/locations/global/hubs/H` and
+  `.../global/policyBasedRoutes/R`, as Python does.
+- **`--purpose` on `network-connectivity internal-ranges create`**
+  (590.0.0) — `purpose` (`VPC_SUBNET`, `INTERNAL_ADDRESS`, ...) in the
+  `InternalRange` body of `--config-file`.
+- **`--group` on `beta network-connectivity transports create`** (591.0.0)
+  — beta only, setting the v1beta `Transport.group`. gcloud-go follows the
+  GA track and calls v1.
+- **`hubs list-spokes` help** — new `--view=detailed` examples only.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
