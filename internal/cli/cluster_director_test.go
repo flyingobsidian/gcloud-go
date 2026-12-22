@@ -14,7 +14,7 @@ import (
 func TestClusterDirectorCommandTree(t *testing.T) {
 	g := newClusterDirectorCmds(legacyTestInvocation())
 	assertSubcommands(t, g.clusterDirectorCmd, []string{"clusters", "operations", "locations"})
-	assertSubcommands(t, g.cdClustersCmd, []string{"create", "delete", "describe", "list", "update"})
+	assertSubcommands(t, g.cdClustersCmd, []string{"create", "delete", "describe", "export", "import", "list", "update"})
 	assertSubcommands(t, g.cdOperationsCmd, []string{"describe"})
 	assertSubcommands(t, g.cdLocationsCmd, []string{"describe", "list"})
 }
