@@ -2012,6 +2012,22 @@ No code change needed:
   alpha/beta-only.
 - **`clusters ssh` and `update --controller-version`** — alpha-only.
 
+## Cloud Tasks 594.0.0 (#2173)
+
+No code change needed, because gcloud-go has only the queue-level `tasks`
+commands (`tasks queues|locations|cmek-config`):
+
+- **`tasks batch-create`, `--tasks-from-file` / `--failed-tasks-file` on
+  `tasks delete`, and the task-level retry flags (`--max-attempts`,
+  `--max-retry-duration`, `--min-backoff`, `--max-backoff`,
+  `--max-doublings`) on `tasks create-http-task` /
+  `create-app-engine-task`** (594.0.0) — promoted to GA. They all belong to
+  task-level commands (`create-*-task`, `delete`, `batch-create`), which
+  gcloud-go has not ported (see #1944). Queue-level retry configuration
+  can still be set through `tasks queues create|update --config-file`.
+- **`--from-file` deprecated on `alpha|beta tasks delete`** — alpha/beta
+  only.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
