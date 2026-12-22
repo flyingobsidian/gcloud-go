@@ -53,3 +53,27 @@ func TestPropertyMissingConfig(t *testing.T) {
 		t.Errorf("Property() = %q, %v; want \"\", nil", got, err)
 	}
 }
+
+func TestValidatePropertyValue(t *testing.T) {
+	const choices = "['config', 'default', 'disable', 'flattened', 'json', 'list', 'none', 'object', 'text']"
+	for _, tc := range []struct {
+		section, key, value, wantErr string
+	}{
+		{"core", "format", "json", ""},
+		{"core", "default_format", "none", ""},
+		{"core", "format", "yaml", "Invalid value for property [core/format]: [yaml] is not one of " + choices + "."},
+		{"core", "format", "json(name)", "Invalid value for property [core/format]: [json(name)] is not one of " + choices + "."},
+		{"core", "default_format", "JSON", "Invalid value for property [core/default_format]: [JSON] is not one of " + choices + "."},
+		{"core", "project", "anything", ""},
+		{"compute", "format", "anything", ""},
+	} {
+		err := ValidatePropertyValue(tc.section, tc.key, tc.value)
+		got := ""
+		if err != nil {
+			got = err.Error()
+		}
+		if got != tc.wantErr {
+			t.Errorf("ValidatePropertyValue(%s/%s, %q) = %q, want %q", tc.section, tc.key, tc.value, got, tc.wantErr)
+		}
+	}
+}

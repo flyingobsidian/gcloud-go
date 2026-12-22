@@ -2238,6 +2238,50 @@ No code change needed:
   unchanged, and gcloud-go does not port the fleet kubeconfig helpers
   (`memberships get-credentials`) anyway.
 
+## Google Cloud CLI 590.0.0–594.0.1 (#2185)
+
+- **`config set core/format|core/default_format` validate choices**
+  (594.0.0) — gcloud-go's `config set` now rejects values other than
+  `config, default, disable, flattened, json, list, none, object, text`
+  with Python's `Invalid value for property [core/format]: [X] is not one
+  of ['config', ...]` error (`config.ValidatePropertyValue`). Other
+  properties with choices are still not validated by gcloud-go.
+- **Error details for failed long-running operations** (594.0.0) — Python
+  now appends a failed operation's `error.details` to the error line
+  (LocalizedMessage, Help links, the rest as YAML, as for HTTP errors).
+  gcloud-go renders no error details for HTTP errors either, and its ~50
+  per-API operation waiters each format the failure their own way, so this
+  needs a shared LRO error type first; not done here.
+- **`config config-helper` with `auth/credential_file_override`** (594.0.0)
+  — gcloud-go has no `config config-helper`.
+- **Properties added/removed** (`api_endpoint_overrides/identitytoolkit`,
+  `orchestration`, `ml_engine/location`, ...; removed
+  `access_context_manager/enable_gcsl`, `run/enable_unified_build`, ...) —
+  gcloud-go checks only that property names are well formed, so nothing
+  to change.
+- **Universe-domain changes** (credential universe checks, `auth revoke`
+  skipping the server-side revoke, `auth configure-docker` registry hosts,
+  `auth/auth_host` and `auth/token_host` handling, workforce login config
+  redirect, regional endpoints refused outside the default universe, no
+  DirectPath outside it) — gcloud-go supports only the default
+  `googleapis.com` universe, where behaviour is unchanged.
+- **Regional endpoints** — `@base.RegionalEndpointsNotSupported` commands
+  (`run multi-region-services`, `bigtable instances apply-ddl`) now say
+  `this command only supports global endpoints`. gcloud-go implements
+  neither. `IsRegionalEndpointRequired` and friends serve `run`'s
+  `@base.RegionalEndpointsRequired` handling, which gcloud-go does not
+  model.
+- **`ACCOUNT_NAME` positional precedence** — covered under Breaking
+  Changes 590.0.0–594.0.0 (#2132).
+- **Help text of `--configuration` and `--verbosity`** — gcloud-go uses
+  its own short flag help, so nothing to change.
+- **`CLOUDSDK_CORE_LOG_FILE` reuse, `gl-go/` User-Agent token, ECP HTTP
+  proxy headers, read-only `<command>.yaml` hints, bundled Python,
+  `certifi`, `grpcio`, `pip`, pyOpenSSL/cryptography and
+  `enterprise-certificate-proxy` updates, Windows bundled Python, deb/rpm
+  Java dependencies** — Python packaging or runtime internals with no
+  gcloud-go counterpart.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
