@@ -2,12 +2,21 @@ package cli
 
 import (
 	"fmt"
+	"net/http"
+	"net/url"
+	"strings"
 
 	"github.com/spf13/cobra"
 	workstations "google.golang.org/api/workstations/v1"
 )
 
 // --- gcloud workstations configs (#1260) ---
+//
+// configs create and update send the --config-file body with raw REST
+// (#2174): the vendored workstations/v1 client lacks fields gcloud-python
+// sets, such as persistentDirectories[].gceHd.provisionedIops and
+// provisionedThroughput (GA in 593.0.0) and boostConfigs[].enableAutomaticFailover,
+// and its typed WorkstationConfig would drop them.
 
 func (s *workstationsCmds) initWorkstationsConfigs() {
 	all := []*cobra.Command{
@@ -40,17 +49,17 @@ func (s *workstationsCmds) runWsCfgCreate(cmd *cobra.Command, args []string) err
 	if err != nil {
 		return err
 	}
-	body := &workstations.WorkstationConfig{}
-	if err := loadYAMLOrJSONInto(s.flagWsCfgConfigFile, body); err != nil {
+	body := map[string]any{}
+	if err := loadYAMLOrJSONInto(s.flagWsCfgConfigFile, &body); err != nil {
 		return err
 	}
-	ctx := cmd.Context()
-	svc, err := s.wsService(ctx, parent)
+	rc, err := s.wsRESTClient(parent)
 	if err != nil {
 		return err
 	}
-	op, err := svc.Projects.Locations.WorkstationClusters.WorkstationConfigs.Create(parent, body).WorkstationConfigId(args[0]).Context(ctx).Do()
-	if err != nil {
+	op := &workstations.Operation{}
+	q := url.Values{"workstationConfigId": {args[0]}}
+	if err := rc.do(cmd.Context(), http.MethodPost, "/"+parent+"/workstationConfigs", q, body, op); err != nil {
 		return fmt.Errorf("creating workstation configuration: %w", err)
 	}
 	fmt.Fprintf(s.inv.stdout, "Create workstation configuration [%s] initiated (operation: %s).\n", args[0], op.Name)
@@ -130,26 +139,25 @@ func (s *workstationsCmds) runWsCfgUpdate(cmd *cobra.Command, args []string) err
 	if err != nil {
 		return err
 	}
-	body := &workstations.WorkstationConfig{}
-	if err := loadYAMLOrJSONInto(s.flagWsCfgConfigFile, body); err != nil {
+	body := map[string]any{}
+	if err := loadYAMLOrJSONInto(s.flagWsCfgConfigFile, &body); err != nil {
 		return err
 	}
-	body.Name = name
+	body["name"] = name
 	mask := s.flagWsCfgUpdateMask
 	if mask == "" {
 		mask = joinMask(nonEmptyJSONFields(body))
 	}
-	ctx := cmd.Context()
-	svc, err := s.wsService(ctx, name)
+	rc, err := s.wsRESTClient(name)
 	if err != nil {
 		return err
 	}
-	call := svc.Projects.Locations.WorkstationClusters.WorkstationConfigs.Patch(name, body).Context(ctx)
+	q := url.Values{}
 	if mask != "" {
-		call = call.UpdateMask(mask)
+		q.Set("updateMask", mask)
 	}
-	op, err := call.Do()
-	if err != nil {
+	op := &workstations.Operation{}
+	if err := rc.do(cmd.Context(), http.MethodPatch, "/"+name, q, body, op); err != nil {
 		return fmt.Errorf("updating workstation configuration: %w", err)
 	}
 	fmt.Fprintf(s.inv.stdout, "Update workstation configuration [%s] initiated (operation: %s).\n", args[0], op.Name)
@@ -194,4 +202,27 @@ func (s *workstationsCmds) runWsCfgSetIam(cmd *cobra.Command, args []string) err
 	}
 	fmt.Fprintf(s.inv.stderr, "Updated IAM policy for workstation configuration [%s].\n", args[0])
 	return emitFormattedTo(s.inv.stdout, updated, s.flagWsCfgFormat)
+}
+
+// wsRESTClient returns a REST client for the workstations v1 API at the
+// api_endpoint_overrides/workstations property, else the endpoint
+// --endpoint-mode selects for the location of resource.
+func (s *workstationsCmds) wsRESTClient(resource string) (*restClient, error) {
+	base, err := s.inv.env.Property("api_endpoint_overrides", "workstations")
+	if err != nil {
+		return nil, err
+	}
+	if base == "" {
+		location := ""
+		if parts := strings.Split(resource, "/"); len(parts) >= 4 && parts[2] == "locations" {
+			location = parts[3]
+		}
+		if base, err = s.wsEndpoint(location); err != nil {
+			return nil, err
+		}
+	}
+	if base == "" {
+		base = "https://workstations.googleapis.com/"
+	}
+	return s.inv.restClient(strings.TrimRight(base, "/") + "/v1"), nil
 }

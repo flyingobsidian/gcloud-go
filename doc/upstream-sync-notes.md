@@ -2028,6 +2028,31 @@ commands (`tasks queues|locations|cmek-config`):
 - **`--from-file` deprecated on `alpha|beta tasks delete`** — alpha/beta
   only.
 
+## Cloud Workstations 590.0.0–593.0.0 (#2174)
+
+- **`--disk-provisioned-iops` and `--disk-provisioned-throughput` on
+  `workstations configs create|update` promoted to GA** (593.0.0) —
+  gcloud-go's `configs create|update` take the `WorkstationConfig` from
+  `--config-file`, where these are
+  `persistentDirectories[].gceHd.provisionedIops` /
+  `provisionedThroughput` (Python sets them only for
+  `--pd-disk-type=hyperdisk-balanced-ha`). The vendored workstations/v1 Go
+  client doesn't have those fields, and decoding the file into its
+  `WorkstationConfig` silently dropped them. google.golang.org/api only
+  gained them after v0.311.0, and v0.312.0 removed the Data Catalog v1
+  client gcloud-go uses, so the module isn't bumped. Instead, `configs create`
+  and `update` now send the file's body with raw REST (honouring
+  `api_endpoint_overrides/workstations` and `--endpoint-mode`), so every field
+  in it reaches the API. This also covers
+  `host.gceInstance.boostConfigs[].enableAutomaticFailover` (590.0.0,
+  beta flag). As with other raw-REST commands, a quota project is required.
+- **`--direct-access-ports` on `workstations clusters create|update`**
+  (592.0.0) and **`enable-automatic-failover` in `--boost-config`**
+  (590.0.0) — alpha/beta-only flags.
+- **`configs create` marked `UniverseCompatible`, and the persistent-storage
+  flag group no longer varies by release track** — no behaviour change for
+  gcloud-go, which uses `--config-file`.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
