@@ -2193,6 +2193,23 @@ No code change needed:
   — the `firebase sql` group is hidden and alpha only, so it does not
   apply either.
 
+## Firebase Test Lab 592.0.0 (#2183)
+
+- **`firebase test` group deprecated** (592.0.0) — Python marks the group
+  `@base.Deprecate(is_removed=False)`, so every command under it logs
+  `WARNING: Firebase Test Lab is deprecated and will be fully shut down on
+  September 30, 2027. ...` before it runs, and the group help starts with
+  `(DEPRECATED)` and the same text. gcloud-go prints the same warning on
+  stderr before every `firebase test` command (it is suppressed by
+  `--verbosity=error|critical|none`, like `log.warning`), and its help
+  carries the `(DEPRECATED)` notice.
+- **`firebase test android locales list` was mis-named** — gcloud-go
+  registered it as `firebase test android locales locales`; it is now
+  `list`, as in Python.
+- The release-track changes on the `firebase test android` catalog
+  commands (now in ALPHA and BETA as well as GA) need nothing, since
+  gcloud-go does not split tracks.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys

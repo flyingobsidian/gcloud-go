@@ -74,7 +74,7 @@ func newFirebaseCmds(inv *invocation) *firebaseCmds {
 		Use: "locales", Short: "Manage supported Android locales",
 	}
 	s.firebaseTestAndroidLocalesListCmd = &cobra.Command{
-		Use: "locales", Short: "List supported Android locales",
+		Use: "list", Short: "List supported Android locales",
 		Args: cobra.NoArgs, RunE: s.runFtaLocalesList,
 	}
 	s.firebaseTestAndroidRunCmd = &cobra.Command{
@@ -114,5 +114,6 @@ func newFirebaseCmds(inv *invocation) *firebaseCmds {
 	s.initFirebaseTestAndroidCmd()
 	s.initFirebaseTestIosCmd()
 	s.initFirebaseTestNetworkProfiles()
+	s.deprecateFirebaseTest()
 	return s
 }
