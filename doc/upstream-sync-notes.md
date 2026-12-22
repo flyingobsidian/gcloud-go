@@ -2346,6 +2346,15 @@ No code change needed:
   on, which is the default when no auth type is given. gcloud-go never
   required them and leaves that check to the API.
 
+## ML Diagnostics 590.0.0–594.0.1 (#2188)
+
+No code change needed:
+
+- **`mldiagnostics machine-learning-run start-continuous-profiling|stop-continuous-profiling`
+  and `mldiagnostics profiler-session describe`** — the whole
+  `mldiagnostics` group is alpha only in gcloud-python, and gcloud-go
+  follows the GA track (it has no `mldiagnostics` group).
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
