@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"net/http"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -61,17 +62,12 @@ func (s *containerCmds) runCtnNpCreate(cmd *cobra.Command, args []string) error 
 	if err != nil {
 		return err
 	}
-	np := &container.NodePool{}
-	if err := loadYAMLOrJSONInto(s.flagCtnNpConfigFile, np); err != nil {
-		return err
-	}
-	np.Name = args[0]
-	ctx := cmd.Context()
-	svc, err := s.inv.clients().Container(ctx)
+	np, err := ctnConfigFileBody(s.flagCtnNpConfigFile)
 	if err != nil {
 		return err
 	}
-	op, err := svc.Projects.Locations.Clusters.NodePools.Create(parent, &container.CreateNodePoolRequest{NodePool: np}).Context(ctx).Do()
+	np["name"] = args[0]
+	op, err := s.ctnRawOperation(cmd.Context(), http.MethodPost, parent+"/nodePools", map[string]any{"nodePool": np})
 	if err != nil {
 		return fmt.Errorf("creating node pool: %w", err)
 	}
@@ -136,16 +132,11 @@ func (s *containerCmds) runCtnNpUpdate(cmd *cobra.Command, args []string) error 
 	if err != nil {
 		return err
 	}
-	body := &container.UpdateNodePoolRequest{}
-	if err := loadYAMLOrJSONInto(s.flagCtnNpConfigFile, body); err != nil {
-		return err
-	}
-	ctx := cmd.Context()
-	svc, err := s.inv.clients().Container(ctx)
+	body, err := ctnConfigFileBody(s.flagCtnNpConfigFile)
 	if err != nil {
 		return err
 	}
-	op, err := svc.Projects.Locations.Clusters.NodePools.Update(name, body).Context(ctx).Do()
+	op, err := s.ctnRawOperation(cmd.Context(), http.MethodPut, name, body)
 	if err != nil {
 		return fmt.Errorf("updating node pool: %w", err)
 	}
