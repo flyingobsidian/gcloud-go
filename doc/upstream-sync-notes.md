@@ -2053,6 +2053,21 @@ commands (`tasks queues|locations|cmek-config`):
   flag group no longer varies by release track** — no behaviour change for
   gcloud-go, which uses `--config-file`.
 
+## Components and Packaging 590.0.0–594.0.0 (#2176)
+
+No code change needed:
+
+- **Config Connector 1.160.0 / 1.161.0, cbt-emulator rebuilds (Go 1.26.9,
+  CVE-2026-39820), Cloud Spanner Emulator 1.5.59 and Cloud Firestore
+  Emulator 1.23.0 with its fixes and features** — component releases.
+  gcloud-go ships no components. Its `emulators` commands start the emulator
+  binaries a Cloud SDK install already provides.
+- **Datastore and Firestore emulators require Java 25** (`emulators
+  datastore|firestore start` drop the Java 21 deprecation warning) —
+  already implemented for `emulators datastore start` by the Breaking Changes
+  sync (#2132, `internal/cli/emulators_java.go`). `emulators firestore start`
+  is still a stub.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
