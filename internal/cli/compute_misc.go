@@ -592,6 +592,32 @@ func (s *computeCmds) resolveProjectOnly(props *config.Properties) string {
 	return s.inv.resolve(s.inv.flags.project, "CLOUDSDK_CORE_PROJECT", props.Core.Project)
 }
 
+// computeOperationError returns the failed operation's first error, with
+// the help links in its errorDetails appended as gcloud-python 592.0.0's
+// CreateHelpLinksMsg (api_lib/compute/utils.py) does, or nil.
+func computeOperationError(op *compute.Operation) error {
+	if op.Error == nil || len(op.Error.Errors) == 0 {
+		return nil
+	}
+	e := op.Error.Errors[0]
+	msg := e.Message
+	for _, d := range e.ErrorDetails {
+		if d == nil || d.Help == nil {
+			continue
+		}
+		for _, l := range d.Help.Links {
+			switch {
+			case l == nil || l.Url == "":
+			case l.Description != "":
+				msg += fmt.Sprintf("\n\t%s: %s", l.Description, l.Url)
+			default:
+				msg += "\n\t" + l.Url
+			}
+		}
+	}
+	return fmt.Errorf("operation failed: %s", msg)
+}
+
 func waitForGlobalOp(ctx context.Context, svc *compute.Service, project, opName string) error {
 	deadline := time.Now().Add(30 * time.Minute)
 	for {
@@ -600,8 +626,8 @@ func waitForGlobalOp(ctx context.Context, svc *compute.Service, project, opName 
 			return fmt.Errorf("polling operation: %w", err)
 		}
 		if op.Status == "DONE" {
-			if op.Error != nil && len(op.Error.Errors) > 0 {
-				return fmt.Errorf("operation failed: %s", op.Error.Errors[0].Message)
+			if err := computeOperationError(op); err != nil {
+				return err
 			}
 			return nil
 		}
@@ -620,8 +646,8 @@ func waitForRegionOp(ctx context.Context, svc *compute.Service, project, region,
 			return fmt.Errorf("polling operation: %w", err)
 		}
 		if op.Status == "DONE" {
-			if op.Error != nil && len(op.Error.Errors) > 0 {
-				return fmt.Errorf("operation failed: %s", op.Error.Errors[0].Message)
+			if err := computeOperationError(op); err != nil {
+				return err
 			}
 			return nil
 		}
