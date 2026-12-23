@@ -664,6 +664,7 @@ func newOracleDatabaseCmds(inv *invocation) *oracleDatabaseCmds {
 	s.initOracleDatabaseOdbNetworks()
 	s.initOracleDatabaseOperations()
 	s.initOracleDatabasePluggableDatabases()
+	s.initOracleDatabaseRaw()
 	s.initOracleDatabaseLabelsUpdates()
 	return s
 }

@@ -2491,6 +2491,51 @@ No code change needed:
 - **Hidden `network-services registered-clusters`** — hidden and alpha only.
 - **`service-lb-policies create|update`** — help-text escaping only.
 
+## Oracle Database 593.0.0 (#2196)
+
+The vendored oracledatabase/v1 client (google.golang.org/api v0.307, and
+v0.311, the newest gcloud-go can use) has none of these methods and
+fields, so the new commands call the REST API directly
+(`internal/cli/oracle_database_raw.go`, over `rawConfigCall`/`rawList`).
+They print what gcloud-python's declarative commands print (`Create
+request issued for: [ID]`, `Waiting for operation [OP] to complete...done.`,
+`Created KIND [ID].`, the resource), and take `--async` where Python does.
+
+- **`cloud-vm-clusters|exadb-vm-clusters enable-identity-connector|disable-identity-connector`**
+  — added (`POST NAME:enableIdentityConnector`), printing the cluster when
+  done.
+- **`database-connections create|delete|describe|execute-sql|list|test|update`**
+  — added with Python's flags: `create` takes `--connection-string`
+  (required), `--display-name`, `--username`, `--password-secret-version`,
+  `--wallet-secret-version`, `--odb-network`, `--labels`, `--request-id`.
+  `update` takes `--[clear-]wallet-secret-version`,
+  `--[clear-]password-secret-version` and the labels flags, with a sorted
+  update mask as in Python. `execute-sql` takes `--sql-statement` and
+  repeated `--params name=NAME,value=JSON[,typeName=TYPE]`. The secret
+  version and network flags take full resource names; Python's
+  `--region`-style resource attribute flags are not modelled.
+- **`db-system-compute-performances list`, `flex-components list`** — added.
+- **`odb-networks odb-dns-zones create|delete|describe|list`** — added
+  (`--odb-network`, `--location`; `create` takes `--domain` and `--labels`).
+  The hidden `odb-dns-zones update` is not.
+- **`odb-networks update`** — added with
+  `--psc-interface-config-network-attachment` (mask
+  `serviceConnectivityConfig.pscInterfaceConfig.networkAttachment`),
+  `--clear-service-connectivity-config` (mask `serviceConnectivityConfig`)
+  and the labels flags. Python's nested `--clear-psc-interface-config-network-attachment`
+  and `--region` attribute flag are not modelled.
+- **`--identity-connector-disabled` and `--odb-dns-zone` on
+  `cloud-vm-clusters create`, `--identity-connector-disabled` on
+  `exadb-vm-clusters create`, `--psc-interface-config-network-attachment`
+  on `odb-networks create`** — these are `identityConnectorDisabled`,
+  `odbDnsZone` and `serviceConnectivityConfig` in the `--config-file` body.
+  The vendored structs lack them and dropped them, so these three creates
+  now send the file unchanged. Their `describe` and `list` now return the
+  API's JSON too, so new output fields such as `identityConnector` show.
+- **`lh` choice of `--properties-db-workload` on `autonomous-databases
+  create`** — `properties.dbWorkload: LH` in the `--config-file` body (a
+  string field, so it passes through).
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
