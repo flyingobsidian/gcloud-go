@@ -2409,6 +2409,25 @@ No code change needed:
   GA track and calls v1.
 - **`hubs list-spokes` help** — new `--view=detailed` examples only.
 
+## Network Management 593.0.0 (#2192)
+
+- **`--source-datastream-private-connection` on `network-management
+  connectivity-tests create|update`, and
+  `--clear-source-datastream-private-connection` on `update`** (593.0.0) —
+  added to gcloud-go. The value must match gcloud-python's private
+  connection pattern (`projects/PROJECT/locations/LOCATION/privateConnections/NAME`),
+  with Python's `Invalid value for flag source_datastream_private_connection`
+  error otherwise, and the two update flags are mutually exclusive. On
+  update they patch `source.datastreamPrivateConnection` (the clear flag
+  sends `""`), as Python's `ClearEndpointAttrs` does.
+- **`--config-from-file` dropped `source.datastreamPrivateConnection`** —
+  the vendored networkmanagement/v1 `Endpoint` (google.golang.org/api
+  v0.307) has no such field. `connectivity-tests create|update` now send
+  the test as a JSON object (the file's fields overlaid with the flags)
+  through `rawConfigCall`, as `container` (#2186) and
+  `network-connectivity` (#2191) do. Without flags, the update mask is
+  still the file's top-level keys.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
