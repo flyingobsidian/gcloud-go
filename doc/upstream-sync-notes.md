@@ -2603,6 +2603,13 @@ No code change needed:
   get-authorization`** (594.0.0) — beta copies of the existing GA commands,
   which is what gcloud-go implements.
 
+## Workspace Key Access 591.0.0 (#2204)
+
+No code change needed:
+
+- **`beta workspace-key-access configs|endpoints|operations`** (591.0.0) —
+  beta only, and gcloud-go follows the GA track.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
