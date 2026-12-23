@@ -2536,6 +2536,18 @@ request issued for: [ID]`, `Waiting for operation [OP] to complete...done.`,
   create`** — `properties.dbWorkload: LH` in the `--config-file` body (a
   string field, so it passes through).
 
+## Secret Manager 590.0.0–594.0.1 (#2197)
+
+No code change needed:
+
+- **`secrets enable-managed-rotation`** — Python now looks up the request
+  message as `CloudSqlSingleUserCredentials` (falling back to
+  `CloudSQLSingleUserCredentials`), a client-library class rename. The wire
+  field is still `cloudSqlSingleUserCredentials`, which gcloud-go already
+  sends. The help examples now pass `--instance-id=my-instance` without a
+  project prefix; gcloud-go passes `--instance-id` through unchanged either
+  way.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
