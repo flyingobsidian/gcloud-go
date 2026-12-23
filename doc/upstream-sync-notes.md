@@ -2548,6 +2548,20 @@ No code change needed:
   project prefix; gcloud-go passes `--instance-id` through unchanged either
   way.
 
+## Secure Source Manager 591.0.0–593.0.0 (#2198)
+
+- **`--[no-]enable-vulnerability-scanning` on `source-manager repos
+  create|update`** (593.0.0) — added. It sets
+  `scanConfig.vulnerabilityScanConfig.enabled`, and on update adds it to
+  the update mask, as Python does. The vendored securesourcemanager/v1
+  `Repository` (google.golang.org/api v0.307) has no `scanConfig`, so `repos
+  create|update` now send the repository as a JSON object through
+  `rawConfigCall`.
+- **`source-manager branch-rules`, `hooks`, `issues` (and `issues
+  comments`), `pull-requests` (and `pull-requests comments`) promoted to
+  beta** (591.0.0) — still alpha/beta only, so gcloud-go (GA track) doesn't
+  have them.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
