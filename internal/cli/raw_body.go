@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 
@@ -28,9 +29,9 @@ func configFileBody(path string) (map[string]any, error) {
 	return body, nil
 }
 
-// rawConfigCall sends body as JSON with method to path (relative to the
+// rawConfigCall sends body (if not nil) as JSON with method to path (relative to the
 // API's endpoint, e.g. "v1/projects/p/...") with query, and decodes the
-// response into out. defaultEndpoint is the API's base URL, such as
+// response into out (if not nil). defaultEndpoint is the API's base URL, such as
 // https://container.googleapis.com/. Errors from the API are
 // *googleapi.Error, as from the generated clients.
 func (inv *invocation) rawConfigCall(ctx context.Context, defaultEndpoint, method, path string, query url.Values, body, out any) error {
@@ -38,19 +39,25 @@ func (inv *invocation) rawConfigCall(ctx context.Context, defaultEndpoint, metho
 	if err != nil {
 		return err
 	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return fmt.Errorf("marshaling request: %w", err)
+	var reqBody io.Reader
+	if body != nil {
+		data, err := json.Marshal(body)
+		if err != nil {
+			return fmt.Errorf("marshaling request: %w", err)
+		}
+		reqBody = bytes.NewReader(data)
 	}
 	u := googleapi.ResolveRelative(endpoint, path)
 	if len(query) > 0 {
 		u += "?" + query.Encode()
 	}
-	req, err := http.NewRequestWithContext(ctx, method, u, bytes.NewReader(data))
+	req, err := http.NewRequestWithContext(ctx, method, u, reqBody)
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Content-Type", "application/json")
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	resp, err := client.Do(req)
 	if err != nil {
 		return err
@@ -59,8 +66,39 @@ func (inv *invocation) rawConfigCall(ctx context.Context, defaultEndpoint, metho
 	if err := googleapi.CheckResponse(resp); err != nil {
 		return err
 	}
+	if out == nil {
+		return nil
+	}
 	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
 		return fmt.Errorf("decoding response: %w", err)
 	}
 	return nil
+}
+
+// rawList lists the collection at path (e.g. "v1/projects/p/locations/l/things")
+// with query, following nextPageToken, and returns the items in the
+// response's field.
+func (inv *invocation) rawList(ctx context.Context, defaultEndpoint, path string, query url.Values, field string) ([]map[string]any, error) {
+	q := url.Values{}
+	for k, v := range query {
+		q[k] = v
+	}
+	all := []map[string]any{}
+	for {
+		var page map[string]any
+		if err := inv.rawConfigCall(ctx, defaultEndpoint, http.MethodGet, path, q, nil, &page); err != nil {
+			return nil, err
+		}
+		items, _ := page[field].([]any)
+		for _, it := range items {
+			if m, ok := it.(map[string]any); ok {
+				all = append(all, m)
+			}
+		}
+		next, _ := page["nextPageToken"].(string)
+		if next == "" {
+			return all, nil
+		}
+		q.Set("pageToken", next)
+	}
 }
