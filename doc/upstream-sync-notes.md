@@ -2468,6 +2468,13 @@ No code change needed:
 - **Hidden `cost-per-token-policies`, `token-aggregation-policies` and
   `token-budget-policies` groups** — hidden in gcloud-python, so not ported.
 
+## Onboarding 590.0.0–594.0.1 (#2195)
+
+No code change needed:
+
+- **`onboarding express get-project`** — the new `onboarding` group is
+  alpha only, and gcloud-go follows the GA track.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
