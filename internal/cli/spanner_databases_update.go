@@ -122,7 +122,7 @@ func spWaitDatabaseOp(ctx context.Context, w io.Writer, svc *spanner.Service, op
 	}
 	if op.Error != nil {
 		fmt.Fprintln(w, "failed.")
-		return nil, errors.New(op.Error.Message)
+		return nil, newOperationError(op.Error)
 	}
 	fmt.Fprintln(w, "done.")
 	db := &spanner.Database{}

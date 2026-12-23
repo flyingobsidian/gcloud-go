@@ -32,7 +32,7 @@ func bcWaitOp(ctx context.Context, svc *beyondcorp.Service, op *beyondcorp.Googl
 		op = got
 	}
 	if op.Error != nil {
-		return op, fmt.Errorf("operation %s failed: %s", op.Name, op.Error.Message)
+		return op, newOperationError(op.Error)
 	}
 	return op, nil
 }

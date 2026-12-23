@@ -213,7 +213,7 @@ func (g *dataplexCmds) dpFinishOp(ctx context.Context, svc *dataplex.Service, op
 	}
 	if op.Error != nil {
 		fmt.Fprintln(g.inv.stderr, "failed.")
-		return false, fmt.Errorf("%s", op.Error.Message)
+		return false, newOperationError(op.Error)
 	}
 	fmt.Fprintln(g.inv.stderr, "done.")
 	past := map[string]string{"Create": "Created", "Update": "Updated", "Delete": "Deleted"}[verb]

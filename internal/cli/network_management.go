@@ -478,7 +478,7 @@ func (s *networkManagementCmds) runNMOpsWait(cmd *cobra.Command, args []string) 
 		}
 		if op.Done {
 			if op.Error != nil {
-				return fmt.Errorf("operation %s failed: %s", name, op.Error.Message)
+				return newOperationError(op.Error)
 			}
 			return emitFormattedTo(s.inv.stdout, op, "")
 		}

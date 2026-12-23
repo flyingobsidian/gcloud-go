@@ -45,7 +45,7 @@ func imWaitOp(ctx context.Context, svc *config1.Service, op *config1.Operation) 
 		op = got
 	}
 	if op.Error != nil {
-		return op, fmt.Errorf("operation %s failed: %s", op.Name, op.Error.Message)
+		return op, newOperationError(op.Error)
 	}
 	return op, nil
 }

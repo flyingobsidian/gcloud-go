@@ -133,7 +133,7 @@ func (s *dnsCmds) dnsOEWait(ctx context.Context, svc *dns.Service, op *dns.Googl
 	}
 	if op.Error != nil {
 		fmt.Fprintln(s.inv.stderr, "failed.")
-		return fmt.Errorf("%s", op.Error.Message)
+		return newOperationError(op.Error)
 	}
 	fmt.Fprintln(s.inv.stderr, "done.")
 	return nil

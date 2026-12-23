@@ -32,7 +32,7 @@ func cmWaitOp(ctx context.Context, svc *certificatemanager.Service, op *certific
 		op = got
 	}
 	if op.Error != nil {
-		return op, fmt.Errorf("operation %s failed: %s", op.Name, op.Error.Message)
+		return op, newOperationError(op.Error)
 	}
 	return op, nil
 }

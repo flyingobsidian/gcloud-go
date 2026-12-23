@@ -648,13 +648,29 @@ func pyTransformFloat(f float64) string {
 	case math.IsInf(f, -1):
 		return "-inf"
 	}
-	s := strconv.FormatFloat(f, 'g', 6, 64)
+	s := pyFormatPrecision6(f)
 	if i := strings.Index(s, "e+"); i >= 0 {
 		if exp, _ := strconv.Atoi(s[i+2:]); exp < 9 {
 			return strconv.FormatFloat(f, 'f', 1, 64)
 		}
-		return s
 	}
+	return s
+}
+
+// pyFormatPrecision6 is Python's '{:.6}'.format(f): like '%.6g', but in
+// exponent form from an exponent of 5 (not 6), and with at least one digit
+// after the point in fixed form.
+func pyFormatPrecision6(f float64) string {
+	e := strconv.FormatFloat(f, 'e', 5, 64)
+	mant, expStr, _ := strings.Cut(e, "e")
+	exp, _ := strconv.Atoi(expStr)
+	if exp < -4 || exp >= 5 {
+		if strings.Contains(mant, ".") {
+			mant = strings.TrimRight(strings.TrimRight(mant, "0"), ".")
+		}
+		return mant + "e" + expStr
+	}
+	s := strconv.FormatFloat(f, 'g', 6, 64)
 	if !strings.ContainsAny(s, ".e") {
 		s += ".0"
 	}
