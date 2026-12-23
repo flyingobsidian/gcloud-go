@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"io"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -426,7 +427,7 @@ func (s *sourceManagerCmds) runSMOperationsWait(cmd *cobra.Command, args []strin
 		return err
 	}
 	name := smOperationName(args[0], project, region)
-	op, err := pollSMOperation(ctx, svc, name)
+	op, err := pollSMOperation(ctx, s.inv.stderr, svc, name)
 	if err != nil {
 		return err
 	}
@@ -662,17 +663,30 @@ func (s *sourceManagerCmds) smReposModifyIam(id string, mutate func(*securesourc
 
 // pollSMOperation blocks until the given operation is Done or the context is
 // cancelled. Callers with a wall-clock deadline should wrap the context.
-func pollSMOperation(ctx context.Context, svc *securesourcemanager.Service, name string) (*securesourcemanager.Operation, error) {
-	for {
+//
+// It follows gcloud-python's securesourcemanager GetOperationResult: if the
+// operation is already done and failed, the error is logged as the apitools
+// Status repr and the command fails with its message; if it fails after
+// polling, the failure is the shared operation error.
+func pollSMOperation(ctx context.Context, w io.Writer, svc *securesourcemanager.Service, name string) (*securesourcemanager.Operation, error) {
+	for first := true; ; first = false {
 		op, err := svc.Projects.Locations.Operations.Get(name).Context(ctx).Do()
 		if err != nil {
 			return nil, fmt.Errorf("polling operation: %w", err)
 		}
 		if op.Done {
-			if op.Error != nil {
-				return op, fmt.Errorf("operation %s failed: %s", name, op.Error.Message)
+			if op.Error == nil {
+				return op, nil
 			}
-			return op, nil
+			if !first {
+				return op, newOperationError(op.Error)
+			}
+			repr := apitoolsStatusRepr(op.Error.Code, op.Error.Message, op.Error.Details)
+			fmt.Fprintf(w, "ERROR: Operation failed: %s\n", repr)
+			if op.Error.Message != "" {
+				return op, &verbatimError{msg: op.Error.Message}
+			}
+			return op, &verbatimError{msg: repr}
 		}
 		select {
 		case <-ctx.Done():
