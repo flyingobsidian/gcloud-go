@@ -14,9 +14,9 @@ import (
 // connectivity resources. Each resource plugs API service calls in via
 // closures so registerNC* only has to build the cobra subcommands.
 type ncCRUD[T any] struct {
-	s          *networkConnectivityCmds
-	group      string
-	singular   string
+	s        *networkConnectivityCmds
+	group    string
+	singular string
 	// collection is the resource's collection under parentFn's parent,
 	// e.g. "hubs" under projects/p/locations/global.
 	collection string

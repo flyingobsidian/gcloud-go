@@ -2,6 +2,9 @@ package cli
 
 import (
 	"fmt"
+	"maps"
+	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -52,6 +55,8 @@ func (s *networkManagementCmds) initNetworkManagement() {
 	s.netmgmtCTUpdateCmd.Flags().StringVar(&s.flagNMFile, "config-from-file", "", "YAML/JSON file with the ConnectivityTest patch")
 	s.netmgmtCTUpdateCmd.Flags().StringVar(&s.flagNMTestDescription, "description", "", "New description")
 	s.netmgmtCTUpdateCmd.Flags().StringToStringVar(&s.flagNMTestLabels, "labels", nil, "Labels (replaces the existing set)")
+	addNMDatastreamFlags(s.netmgmtCTCreateCmd, &s.nmCTDatastream, false)
+	addNMDatastreamFlags(s.netmgmtCTUpdateCmd, &s.nmCTDatastream, true)
 
 	s.netmgmtCTListCmd.Flags().StringVar(&s.flagNMLocation, "location", "global", "Location to list tests in")
 	s.netmgmtCTListCmd.Flags().StringVar(&s.flagNMFilter, "filter", "", "Server-side filter expression")
@@ -201,20 +206,15 @@ func (s *networkManagementCmds) runNMCTCreate(cmd *cobra.Command, args []string)
 	if err != nil {
 		return err
 	}
-	var base *networkmanagement.ConnectivityTest
-	if s.flagNMFile != "" {
-		base = &networkmanagement.ConnectivityTest{}
-		if err := loadYAMLOrJSONInto(s.flagNMFile, base); err != nil {
-			return err
-		}
+	if err := s.nmCTDatastream.validate(cmd); err != nil {
+		return err
 	}
-	test := s.buildConnectivityTest(base)
-	ctx := cmd.Context()
-	svc, err := s.inv.clients().NetworkManagement(ctx)
+	test, err := s.nmTestBody(cmd, &s.nmCTDatastream)
 	if err != nil {
 		return err
 	}
-	op, err := svc.Projects.Locations.Global.ConnectivityTests.Create(s.nmParent(project), test).TestId(args[0]).Context(ctx).Do()
+	op, err := s.nmRawOperation(cmd.Context(), http.MethodPost, s.nmParent(project)+"/connectivityTests",
+		map[string]string{"testId": args[0]}, test)
 	if err != nil {
 		return fmt.Errorf("creating connectivity test: %w", err)
 	}
@@ -323,14 +323,13 @@ func (s *networkManagementCmds) runNMCTUpdate(cmd *cobra.Command, args []string)
 	if err != nil {
 		return err
 	}
-	var base *networkmanagement.ConnectivityTest
-	if s.flagNMFile != "" {
-		base = &networkmanagement.ConnectivityTest{}
-		if err := loadYAMLOrJSONInto(s.flagNMFile, base); err != nil {
-			return err
-		}
+	if err := s.nmCTDatastream.validate(cmd); err != nil {
+		return err
 	}
-	test := s.buildConnectivityTest(base)
+	test, err := s.nmTestBody(cmd, &s.nmCTDatastream)
+	if err != nil {
+		return err
+	}
 	var mask []string
 	if s.flagNMTestDescription != "" {
 		mask = append(mask, "description")
@@ -343,23 +342,20 @@ func (s *networkManagementCmds) runNMCTUpdate(cmd *cobra.Command, args []string)
 	}
 	if s.flagNMTestSourceIP != "" || s.flagNMTestSourceProj != "" || s.flagNMTestSourceNet != "" {
 		mask = append(mask, "source")
+	} else if cmd.Flags().Changed("source-datastream-private-connection") || s.nmCTDatastream.clear {
+		mask = append(mask, "source.datastreamPrivateConnection")
 	}
 	if s.flagNMTestDestIP != "" || s.flagNMTestDestPort > 0 || s.flagNMTestDestProj != "" || s.flagNMTestDestNet != "" {
 		mask = append(mask, "destination")
 	}
 	if s.flagNMFile != "" && len(mask) == 0 {
-		mask = nonEmptyJSONFields(test)
+		mask = slices.Sorted(maps.Keys(test))
 	}
 	if len(mask) == 0 {
 		return fmt.Errorf("nothing to update: pass one of --description, --protocol, --labels, --source-*, --destination-*, or --config-from-file")
 	}
-	ctx := cmd.Context()
-	svc, err := s.inv.clients().NetworkManagement(ctx)
-	if err != nil {
-		return err
-	}
-	op, err := svc.Projects.Locations.Global.ConnectivityTests.Patch(s.nmQualify(args[0], project, "connectivityTests"), test).
-		UpdateMask(strings.Join(mask, ",")).Context(ctx).Do()
+	op, err := s.nmRawOperation(cmd.Context(), http.MethodPatch, s.nmQualify(args[0], project, "connectivityTests"),
+		map[string]string{"updateMask": strings.Join(mask, ",")}, test)
 	if err != nil {
 		return fmt.Errorf("updating connectivity test: %w", err)
 	}
@@ -732,6 +728,8 @@ func (s *networkManagementCmds) runNMVFLUpdate(cmd *cobra.Command, args []string
 // command group, so invocations don't share state (#2070).
 type networkManagementCmds struct {
 	inv *invocation
+
+	nmCTDatastream nmDatastreamFlags
 
 	networkManagementCmd *cobra.Command
 	flagNMLocation       string
