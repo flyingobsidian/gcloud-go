@@ -2585,6 +2585,14 @@ No code change needed:
   `policies verify` and `settings binauthz-config describe|update`** —
   alpha only, and gcloud-go follows the GA track.
 
+## Workload Manager 590.0.0–594.0.1 (#2202)
+
+No code change needed:
+
+- **`workload-manager evaluations|rules` commands** — the new
+  `workload-manager` group is alpha only, and gcloud-go follows the GA
+  track.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
