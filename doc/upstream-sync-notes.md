@@ -2428,6 +2428,46 @@ No code change needed:
   `network-connectivity` (#2191) do. Without flags, the update mask is
   still the file's top-level keys.
 
+## Network Security 590.0.0–592.0.0 (#2193)
+
+No code change needed:
+
+- **WildFire promoted to GA** — the WildFire flags on `network-security
+  firewall-endpoints create|update` (591.0.0) and `--wildfire-analysis-profile`
+  on `security-profile-groups create|update` (590.0.0). gcloud-go's
+  commands take the resource from `--config-file`, and the vendored
+  networksecurity/v1 structs already have the fields:
+  `wildfireSettings` (`enabled`, `wildfireRegion`,
+  `wildfireRealtimeLookupDuration`, `wildfireRealtimeLookupTimeoutAction`,
+  `wildfireInlineCloudAnalysisSettings`), `endpointSettings`
+  (`contentCloudRegion`, `httpPartialResponseBlocked`) and
+  `SecurityProfileGroup.wildfireAnalysisProfile`. A WildFire analysis
+  profile is a `security-profiles create` body with `type:
+  WILDFIRE_ANALYSIS` and `wildfireAnalysisProfile` (overrides, inline ML
+  exceptions, submission and inline cloud analysis rules). The 592.0.0
+  YAML schema updates are for Python's export/import, which gcloud-go's
+  `security-profiles` and `security-profile-groups` don't have.
+- **`security-profiles wildfire-analysis` subcommands promoted to GA**
+  (`create|delete|describe|list|update`, `add-override|update-override|delete-override`,
+  `add-|delete-inline-ml-exception`, `add-|delete-submission-rule`,
+  `add-|delete-inline-cloud-analysis-rule`; 590.0.0–591.0.0), including the
+  fix for full resource URIs without `--location=global` — gcloud-go has
+  only the generic `security-profiles` CRUD, not the per-type subgroups.
+- **`firewall-endpoints wildfire-verdict-change-requests create|get|list`
+  promoted to GA, and `--async` removed from `create`** (591.0.0) — not
+  ported to gcloud-go.
+- **`server-tls-policies create|update` promoted to GA** (591.0.0) —
+  gcloud-go already has them (from `--config-file`).
+- **`--wildfire-analysis-profile-project` on `security-profile-groups
+  update`** (591.0.0) — names a project-scoped profile. In gcloud-go it's
+  the full profile name (`projects/P/locations/global/securityProfiles/N`)
+  in the `wildfireAnalysisProfile` field of the `--config-file` body.
+- **`--scm-profile*` and `--clear-scm-profile` on
+  `security-profile-groups create|update`, and `security-profiles scm`**
+  — alpha only.
+- **Hidden `cost-per-token-policies`, `token-aggregation-policies` and
+  `token-budget-policies` groups** — hidden in gcloud-python, so not ported.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
