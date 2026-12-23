@@ -2570,6 +2570,13 @@ No code change needed:
   **`service-extensions cdn-edge-extensions`** (beta) — not GA, and
   gcloud-go follows the GA track.
 
+## Service Health 593.0.0 (#2200)
+
+No code change needed:
+
+- **`service-health impacts describe|list`** (593.0.0) — alpha/beta only,
+  and gcloud-go follows the GA track.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
