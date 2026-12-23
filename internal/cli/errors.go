@@ -3,11 +3,38 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 
 	"github.com/spf13/cobra"
 	"google.golang.org/api/googleapi"
 )
+
+// verbatimError is an error whose message gcloud-python prints exactly as
+// is: formatCLIError adds no trailing period and no authentication sentence.
+type verbatimError struct {
+	msg string
+}
+
+func (e *verbatimError) Error() string { return e.msg }
+
+// verbatimErrorf returns a verbatimError with the message
+// fmt.Sprintf(format, args...).
+func verbatimErrorf(format string, args ...any) error {
+	return &verbatimError{msg: fmt.Sprintf(format, args...)}
+}
+
+// logResourceFailure writes gcloud-python's log message for a failed
+// operation (such as "delete") on resource of kind (log._PrintResourceChange
+// with failed): "ERROR: Failed to OPERATION KIND [RESOURCE]: FAILED", ending
+// with a period.
+func logResourceFailure(w io.Writer, operation, kind, resource, failed string) {
+	msg := "Failed to " + operation + " " + kind + " [" + resource + "]: " + failed
+	if !strings.HasSuffix(msg, ".") {
+		msg += "."
+	}
+	fmt.Fprintln(w, "ERROR: "+msg)
+}
 
 // formatCLIError is FormatCLIError with the trailing authentication sentence
 // (see authContextMessage) given as authContext; "" omits it. The error's
@@ -30,6 +57,13 @@ func formatCLIError(cmd *cobra.Command, err error, authContext string, parseDeta
 			msg += "\n" + details
 		}
 		return msg
+	}
+
+	// gcloud-python prints most errors' messages as is; only gcloud-go's
+	// own messages get the trailing period below.
+	var vErr *verbatimError
+	if errors.As(err, &vErr) {
+		return prefix + err.Error()
 	}
 
 	var status, message, details string
