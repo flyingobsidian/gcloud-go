@@ -301,7 +301,7 @@ func (s *databaseMigrationCmds) runDMMJFetchSourceObjects(cmd *cobra.Command, ar
 		fmt.Fprintf(s.inv.stderr, "Fetch in progress (operation: %s).\n", op.Name)
 		return emitFormattedTo(s.inv.stdout, op, "")
 	}
-	op, err = waitForDMOperation(ctx, svc, op)
+	op, err = waitForDMOperationNoResource(ctx, svc, op)
 	if err != nil {
 		return err
 	}
@@ -331,11 +331,17 @@ func (s *databaseMigrationCmds) dmMJInvokeAction(name, verb string, async bool, 
 // dmFinishOp either prints the operation name (when async) or blocks until it
 // completes, then prints a short success message on stderr.
 func (s *databaseMigrationCmds) dmFinishOp(ctx context.Context, svc *datamigration.Service, op *datamigration.Operation, verb, name string, async bool) error {
+	return s.dmFinishOpWith(ctx, svc, op, verb, name, async, waitForDMOperation)
+}
+
+// dmFinishOpWith is dmFinishOp waiting for the operation with wait.
+func (s *databaseMigrationCmds) dmFinishOpWith(ctx context.Context, svc *datamigration.Service, op *datamigration.Operation, verb, name string, async bool,
+	wait func(context.Context, *datamigration.Service, *datamigration.Operation) (*datamigration.Operation, error)) error {
 	if async {
 		fmt.Fprintf(s.inv.stderr, "%s in progress (operation: %s).\n", verb, op.Name)
 		return emitFormattedTo(s.inv.stdout, op, "")
 	}
-	op, err := waitForDMOperation(ctx, svc, op)
+	op, err := wait(ctx, svc, op)
 	if err != nil {
 		return err
 	}
