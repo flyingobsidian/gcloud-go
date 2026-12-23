@@ -548,13 +548,13 @@ func (inv *invocation) parseErrorDetails() bool {
 // Status as json.dumps(..., indent=2, sort_keys=True, separators=(',', ': ')).
 func pySerializeError(status map[string]any) string {
 	var b strings.Builder
-	writePyJSON(&b, status, 0)
+	writePyJSON(&b, status, 0, true)
 	return b.String()
 }
 
 // writePyJSON writes v as Python's json.dumps does with indent=2,
-// sort_keys=True, separators=(',', ': ') and ensure_ascii.
-func writePyJSON(b *strings.Builder, v any, level int) {
+// sort_keys=True, separators=(',', ': ') and ensure_ascii=ensureASCII.
+func writePyJSON(b *strings.Builder, v any, level int, ensureASCII bool) {
 	pad := func(n int) string { return "\n" + strings.Repeat("  ", n) }
 	switch t := v.(type) {
 	case nil:
@@ -562,7 +562,7 @@ func writePyJSON(b *strings.Builder, v any, level int) {
 	case bool:
 		b.WriteString(strconv.FormatBool(t))
 	case string:
-		b.WriteString(pyJSONString(t))
+		b.WriteString(pyJSONString(t, ensureASCII))
 	case json.Number, float64:
 		b.WriteString(pyStr(t))
 	case []any:
@@ -576,7 +576,7 @@ func writePyJSON(b *strings.Builder, v any, level int) {
 				b.WriteByte(',')
 			}
 			b.WriteString(pad(level + 1))
-			writePyJSON(b, item, level+1)
+			writePyJSON(b, item, level+1, ensureASCII)
 		}
 		b.WriteString(pad(level) + "]")
 	case map[string]any:
@@ -589,8 +589,8 @@ func writePyJSON(b *strings.Builder, v any, level int) {
 			if i > 0 {
 				b.WriteByte(',')
 			}
-			b.WriteString(pad(level+1) + pyJSONString(k) + ": ")
-			writePyJSON(b, t[k], level+1)
+			b.WriteString(pad(level+1) + pyJSONString(k, ensureASCII) + ": ")
+			writePyJSON(b, t[k], level+1, ensureASCII)
 		}
 		b.WriteString(pad(level) + "}")
 	default:
@@ -598,8 +598,9 @@ func writePyJSON(b *strings.Builder, v any, level int) {
 	}
 }
 
-// pyJSONString is Python json's ensure_ascii string encoding.
-func pyJSONString(s string) string {
+// pyJSONString is Python json's string encoding, with ensure_ascii when
+// ensureASCII is set.
+func pyJSONString(s string, ensureASCII bool) string {
 	var b strings.Builder
 	b.WriteByte('"')
 	for _, r := range s {
@@ -618,7 +619,7 @@ func pyJSONString(s string) string {
 			b.WriteString(`\b`)
 		case r == '\f':
 			b.WriteString(`\f`)
-		case r >= 0x20 && r <= 0x7e:
+		case r >= 0x20 && r <= 0x7e, !ensureASCII && r >= 0x20:
 			b.WriteRune(r)
 		case r > 0xffff:
 			r -= 0x10000

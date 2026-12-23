@@ -23,7 +23,8 @@ func msChild(collection, id, parent string) string {
 	return fmt.Sprintf("%s/%s/%s", parent, collection, id)
 }
 
-func msWaitOp(ctx context.Context, svc *metastore.APIService, op *metastore.Operation) (*metastore.Operation, error) {
+// msPollOp polls op until it is done and returns it, failed or not.
+func msPollOp(ctx context.Context, svc *metastore.APIService, op *metastore.Operation) (*metastore.Operation, error) {
 	for !op.Done {
 		got, err := svc.Projects.Locations.Operations.Get(op.Name).Context(ctx).Do()
 		if err != nil {
@@ -31,10 +32,90 @@ func msWaitOp(ctx context.Context, svc *metastore.APIService, op *metastore.Oper
 		}
 		op = got
 	}
+	return op, nil
+}
+
+// msWaitOp waits for op as the declarative (YAML) metastore commands do: a
+// failed operation is the shared operation error.
+func msWaitOp(ctx context.Context, svc *metastore.APIService, op *metastore.Operation) (*metastore.Operation, error) {
+	op, err := msPollOp(ctx, svc, op)
+	if err != nil {
+		return nil, err
+	}
 	if op.Error != nil {
-		return op, fmt.Errorf("operation %s failed: %s", op.Name, op.Error.Message)
+		return op, newOperationError(op.Error)
 	}
 	return op, nil
+}
+
+// msOperationFailed is the message of the metastore util.OperationError for
+// the operation name that failed with description.
+func msOperationFailed(name, description string) string {
+	return fmt.Sprintf("Operation [%s] failed: %s", name, description)
+}
+
+// msFinishDelete is msFinishOp for services delete and federations delete,
+// which gcloud-python implements in Python (delete_util): a failed deletion
+// is logged, then the command fails.
+func (g *metastoreCmds) msFinishDelete(ctx context.Context, svc *metastore.APIService, op *metastore.Operation, verb, kind, resource, name string, async bool) error {
+	if async {
+		return g.msFinishOp(ctx, svc, op, verb, name, async)
+	}
+	final, err := msPollOp(ctx, svc, op)
+	if err != nil {
+		return err
+	}
+	if final.Error != nil {
+		logResourceFailure(g.inv.stderr, "delete", kind, resource, msOperationFailed(final.Name, final.Error.Message))
+		return verbatimErrorf("Some requested deletions did not succeed.")
+	}
+	return g.msFinishOp(ctx, svc, final, verb, name, async)
+}
+
+// msQueryFailed reports the failed query-metadata operation op as
+// gcloud-python's _OperationPollerWithError and the command do: the error's
+// code, message and details as status lines, then the failure, which the
+// command only logs.
+func (g *metastoreCmds) msQueryFailed(op *metastore.Operation, service string) {
+	w := g.inv.stderr
+	if op.Error.Code != 0 {
+		fmt.Fprintf(w, "Status Code: %d\n", op.Error.Code)
+	}
+	if op.Error.Message != "" {
+		fmt.Fprintf(w, "Error message: %s\n", op.Error.Message)
+	}
+	if len(op.Error.Details) > 0 {
+		if detail, ok := msErrorDetail(op.Error.Details[0]); ok {
+			fmt.Fprintf(w, "Error details: %s\n", detail)
+		}
+	}
+	logResourceFailure(w, "update", "service", service, msOperationFailed(op.Name, ""))
+}
+
+// msErrorDetail is the "Error details:" value _OperationPollerWithError
+// prints for the first error detail: the first property of its "details"
+// object, or None when that is not a string. ok is false where there is no
+// such property (gcloud-python fails there).
+func msErrorDetail(detail []byte) (string, bool) {
+	v, err := decodeOrderedJSON(detail)
+	obj, _ := v.(pyOrderedObject)
+	if err != nil {
+		return "", false
+	}
+	for _, m := range obj {
+		if m.key != "details" {
+			continue
+		}
+		props, _ := m.value.(pyOrderedObject)
+		if len(props) == 0 {
+			return "", false
+		}
+		if s, ok := props[0].value.(string); ok {
+			return s, true
+		}
+		return "None", true
+	}
+	return "", false
 }
 
 func (g *metastoreCmds) msFinishOp(ctx context.Context, svc *metastore.APIService, op *metastore.Operation, verb, name string, async bool) error {
@@ -232,11 +313,12 @@ func (g *metastoreCmds) runMSFedDelete(cmd *cobra.Command, args []string) error 
 	if err != nil {
 		return err
 	}
-	op, err := svc.Projects.Locations.Federations.Delete(msFedName(args[0], project, g.flagMSLocation)).Context(ctx).Do()
+	name := msFedName(args[0], project, g.flagMSLocation)
+	op, err := svc.Projects.Locations.Federations.Delete(name).Context(ctx).Do()
 	if err != nil {
 		return fmt.Errorf("deleting federation: %w", err)
 	}
-	return g.msFinishOp(ctx, svc, op, "Delete federation", args[0], g.flagMSAsync)
+	return g.msFinishDelete(ctx, svc, op, "Delete federation", "federation", name, args[0], g.flagMSAsync)
 }
 
 func (g *metastoreCmds) runMSFedDescribe(cmd *cobra.Command, args []string) error {
@@ -592,11 +674,12 @@ func (g *metastoreCmds) runMSSvcDelete(cmd *cobra.Command, args []string) error 
 	if err != nil {
 		return err
 	}
-	op, err := svc.Projects.Locations.Services.Delete(msSvcName(args[0], project, g.flagMSLocation)).Context(ctx).Do()
+	name := msSvcName(args[0], project, g.flagMSLocation)
+	op, err := svc.Projects.Locations.Services.Delete(name).Context(ctx).Do()
 	if err != nil {
 		return fmt.Errorf("deleting service: %w", err)
 	}
-	return g.msFinishOp(ctx, svc, op, "Delete service", args[0], g.flagMSAsync)
+	return g.msFinishDelete(ctx, svc, op, "Delete service", "service", name, args[0], g.flagMSAsync)
 }
 
 func (g *metastoreCmds) runMSSvcDescribe(cmd *cobra.Command, args []string) error {
@@ -811,14 +894,19 @@ func (g *metastoreCmds) runMSSvcQuery(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	op, err := svc.Projects.Locations.Services.QueryMetadata(msSvcName(args[0], project, g.flagMSLocation),
+	name := msSvcName(args[0], project, g.flagMSLocation)
+	op, err := svc.Projects.Locations.Services.QueryMetadata(name,
 		&metastore.QueryMetadataRequest{Query: g.flagMSQuery}).Context(ctx).Do()
 	if err != nil {
 		return fmt.Errorf("querying metadata: %w", err)
 	}
-	final, err := msWaitOp(ctx, svc, op)
+	final, err := msPollOp(ctx, svc, op)
 	if err != nil {
 		return err
+	}
+	if final.Error != nil {
+		g.msQueryFailed(final, name)
+		return nil
 	}
 	return emitFormattedTo(g.inv.stdout, final, g.flagMSFormat)
 }

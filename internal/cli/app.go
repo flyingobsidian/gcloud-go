@@ -41,9 +41,30 @@ func appWaitOp(ctx context.Context, svc *appengine.APIService, app string, op *a
 		op = got
 	}
 	if op.Error != nil {
-		return op, fmt.Errorf("operation %s failed: %s", op.Name, op.Error.Message)
+		return op, appOperationError(op.Error)
 	}
 	return op, nil
+}
+
+// appOperationError is the OperationError gcloud-python's
+// AppEngineOperationPoller raises for the operation error status:
+// requests.ExtractErrorMessage of the error as a dict. A code of 0 reads as
+// unset, as gcloud-go's client can't tell them apart.
+func appOperationError(status *appengine.Status) error {
+	code := "UNKNOWN"
+	if status.Code != 0 {
+		code = strconv.FormatInt(status.Code, 10)
+	}
+	msg := "Error Response: [" + code + "] " + status.Message
+	if len(status.Details) > 0 {
+		details := make([]any, len(status.Details))
+		for i, d := range status.Details {
+			details[i] = apitoolsNumbers(decodePyJSON(string(d)))
+		}
+		// resource_printer.Print(resources=[details], print_format='json').
+		msg += "\n\nDetails: " + pyJSONDumps([]any{details}, false) + "\n"
+	}
+	return &verbatimError{msg: msg}
 }
 
 func (g *appCmds) appFinishOp(ctx context.Context, svc *appengine.APIService, app string, op *appengine.Operation, verb, name string) error {
