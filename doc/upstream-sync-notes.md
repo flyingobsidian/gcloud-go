@@ -2577,6 +2577,14 @@ No code change needed:
 - **`service-health impacts describe|list`** (593.0.0) — alpha/beta only,
   and gcloud-go follows the GA track.
 
+## Software Delivery Trust 590.0.0–594.0.1 (#2201)
+
+No code change needed:
+
+- **`software-delivery-trust attestations create`, `authorities`,
+  `policies verify` and `settings binauthz-config describe|update`** —
+  alpha only, and gcloud-go follows the GA track.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
