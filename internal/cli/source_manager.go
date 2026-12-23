@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -71,6 +73,8 @@ func (s *sourceManagerCmds) initSourceManager() {
 	s.sourceManagerReposCreateCmd.MarkFlagRequired("instance")
 
 	s.sourceManagerReposUpdateCmd.Flags().StringVar(&s.flagSMDescription, "description", "", "New description for the repository")
+	addSMVulnScanFlags(s.sourceManagerReposCreateCmd)
+	addSMVulnScanFlags(s.sourceManagerReposUpdateCmd)
 
 	s.sourceManagerReposListCmd.Flags().StringVar(&s.flagSMRegion, "region", "", "Region to list repositories in")
 	s.sourceManagerReposListCmd.Flags().StringVar(&s.flagSMInstance, "instance", "", "Only list repositories on this instance")
@@ -448,12 +452,12 @@ func (s *sourceManagerCmds) runSMReposCreate(cmd *cobra.Command, args []string) 
 	if s.flagSMDefaultBranch != "" {
 		repo.InitialConfig = &securesourcemanager.InitialConfig{DefaultBranch: s.flagSMDefaultBranch}
 	}
-	ctx := cmd.Context()
-	svc, err := s.inv.clients().SecureSourceManager(ctx)
+	body, err := smRepoBody(cmd, repo)
 	if err != nil {
 		return err
 	}
-	op, err := svc.Projects.Locations.Repositories.Create(smParent(project, region), repo).RepositoryId(args[0]).Context(ctx).Do()
+	op, err := s.smRawOp(cmd.Context(), http.MethodPost, smParent(project, region)+"/repositories",
+		url.Values{"repositoryId": {args[0]}}, body)
 	if err != nil {
 		return fmt.Errorf("creating repository: %w", err)
 	}
@@ -550,15 +554,21 @@ func (s *sourceManagerCmds) runSMReposUpdate(cmd *cobra.Command, args []string) 
 		repo.Description = s.flagSMDescription
 		mask = "description"
 	}
-	if mask == "" {
-		return fmt.Errorf("nothing to update: pass --description")
+	if smVulnScanChanged(cmd) {
+		if mask != "" {
+			mask += ","
+		}
+		mask += "scanConfig.vulnerabilityScanConfig.enabled"
 	}
-	ctx := cmd.Context()
-	svc, err := s.inv.clients().SecureSourceManager(ctx)
+	if mask == "" {
+		return fmt.Errorf("nothing to update: pass --description or --[no-]enable-vulnerability-scanning")
+	}
+	body, err := smRepoBody(cmd, repo)
 	if err != nil {
 		return err
 	}
-	op, err := svc.Projects.Locations.Repositories.Patch(smRepoName(args[0], project, region), repo).UpdateMask(mask).Context(ctx).Do()
+	op, err := s.smRawOp(cmd.Context(), http.MethodPatch, smRepoName(args[0], project, region),
+		url.Values{"updateMask": {mask}}, body)
 	if err != nil {
 		return fmt.Errorf("updating repository: %w", err)
 	}
