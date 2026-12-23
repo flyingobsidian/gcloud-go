@@ -2562,6 +2562,14 @@ No code change needed:
   beta** (591.0.0) — still alpha/beta only, so gcloud-go (GA track) doesn't
   have them.
 
+## Service Extensions 590.0.0 (#2199)
+
+No code change needed:
+
+- **`service-extensions extension-bindings`** (alpha/beta) and
+  **`service-extensions cdn-edge-extensions`** (beta) — not GA, and
+  gcloud-go follows the GA track.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
