@@ -2475,6 +2475,22 @@ No code change needed:
 - **`onboarding express get-project`** — the new `onboarding` group is
   alpha only, and gcloud-go follows the GA track.
 
+## Network Services 593.0.0 (#2194)
+
+- **`network-services multicast-group-consumer-activations list` uses one
+  default table for every track** (`NAME`, `CREATE_TIME`,
+  `MULTICAST_CONSUMER_ASSOCIATION`, `MULTICAST_GROUP_RANGE_ACTIVATION`) —
+  gcloud-go's `list` printed the raw resources as YAML. It now prints that
+  table (and `Listed 0 items.` on stderr when empty) unless `--format` is
+  given.
+- **`multicast-group-producer-activations create` drops the alpha
+  `--multicast-group`, and its `list` uses one table** — gcloud-go's
+  `multicast-group-producer-activations` commands are not-yet-implemented
+  stubs.
+- **`network-services express-links`** (593.0.0) — alpha/beta only.
+- **Hidden `network-services registered-clusters`** — hidden and alpha only.
+- **`service-lb-policies create|update`** — help-text escaping only.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
