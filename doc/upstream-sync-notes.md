@@ -2593,6 +2593,16 @@ No code change needed:
   `workload-manager` group is alpha only, and gcloud-go follows the GA
   track.
 
+## Workspace Add Ons 594.0.0 (#2203)
+
+No code change needed:
+
+- **`beta workspace-add-ons chat-app-config describe|update`** (594.0.0) —
+  beta only, and gcloud-go follows the GA track.
+- **`beta workspace-add-ons deployments` and `beta workspace-add-ons
+  get-authorization`** (594.0.0) — beta copies of the existing GA commands,
+  which is what gcloud-go implements.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys
