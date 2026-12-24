@@ -1179,6 +1179,23 @@ binaries, not changes to the `gcloud anthos` command surface:
 - **`nomos` 1.26.1-rc.1, built with Go 1.26.12** (596.0.2) — the `nomos`
   component (Config Sync CLI) is not bundled with gcloud-go either.
 
+## Apigee 595.0.0 (#2322)
+
+No code change needed:
+
+- **`--from-template` help on `gcloud apigee apis import`** (595.0.0) —
+  feature file paths in a template now resolve relative to the template's
+  directory, so they can be in a subdirectory such as `features/`. The
+  matching `command_lib/apigee/aft` changes (a `<ProxyOperationMode>`
+  element with an optional `defaultLlmProvider` attribute, validated against
+  `LLM`/`MCP` and `GEMINI`/`OPENAI`/`VERTEX_GOOGLE`) are part of the Apigee
+  Feature Template compiler. gcloud-go does not implement template
+  compilation: `apis import --from-template` fails and asks for
+  `--from-bundle` (`internal/cli/apigee_apis.go`), so there is nothing to
+  mirror until the compiler is ported.
+- **`--service-account` on `gcloud apigee apis deploy` promoted to GA**
+  (595.0.0) — gcloud-go has not ported `apigee apis deploy`.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
