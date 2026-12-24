@@ -1,11 +1,14 @@
 package cli
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/spf13/cobra"
 	aiplatform "google.golang.org/api/aiplatform/v1"
+	"google.golang.org/api/googleapi"
 )
 
 // --- gcloud ai semantic-governance-policies /
@@ -20,6 +23,7 @@ import (
 //
 // `--agent-response-denial-message` on create/update (#1899) ports the
 // 587.0.0 addition that sets agentResponseCustomization.denialMessage.
+// `--ignore-conflicts` and the conflict check report (#2317) port 596.0.0.
 
 const aiSGPDenialMessageMask = "agentResponseCustomization.denialMessage"
 
@@ -51,6 +55,14 @@ func (s *aiCmds) initAiSemanticGovernance() {
 		c.Flags().StringVar(&s.flagAISGPDenialMessage, "agent-response-denial-message", "",
 			"Sets agent_response_customization.denial_message on the policy: a custom message shown to the end user when the policy denies a request. Max 1000 characters.")
 	}
+	s.aiSGPCreateCmd.Flags().BoolVar(&s.flagAISGPIgnoreConflicts, "ignore-conflicts", false,
+		"Save the policy without checking it for conflicts with other policies on its agent. Without this flag, "+
+			"a policy that the check finds conflicting isn't saved, and the command shows the conflicts. "+
+			"Use it after reviewing the conflicts.")
+	s.aiSGPUpdateCmd.Flags().BoolVar(&s.flagAISGPIgnoreConflicts, "ignore-conflicts", false,
+		"Save the change without checking the policy for conflicts with other policies on its agent. Without this flag, "+
+			"the check runs when the update changes the natural language constraint, MCP tools or agent, "+
+			"and a change that the check finds conflicting isn't saved.")
 
 	s.aiSGPListCmd.Flags().Int64Var(&s.flagAISGPPageSize, "page-size", 0, "Maximum results per page")
 
@@ -87,9 +99,12 @@ func (s *aiCmds) runAISGPCreate(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	op, err := svc.Projects.Locations.SemanticGovernancePolicies.Create(parent, body).
-		SemanticGovernancePolicyId(s.flagAISGPPolicyID).Context(ctx).Do()
+		SemanticGovernancePolicyId(s.flagAISGPPolicyID).Context(ctx).Do(s.aiSGPCallOptions()...)
 	if err != nil {
 		return fmt.Errorf("creating semantic governance policy: %w", err)
+	}
+	if err := s.aiSGPReportPolicyAnalysis(op, s.flagAISGPPolicyID); err != nil {
+		return err
 	}
 	fmt.Fprintf(s.inv.stderr, "Create request issued for semantic governance policy [%s] (operation: %s).\n",
 		s.flagAISGPPolicyID, op.Name)
@@ -196,9 +211,12 @@ func (s *aiCmds) runAISGPUpdate(cmd *cobra.Command, args []string) error {
 	if mask != "" {
 		call = call.UpdateMask(mask)
 	}
-	op, err := call.Do()
+	op, err := call.Do(s.aiSGPCallOptions()...)
 	if err != nil {
 		return fmt.Errorf("updating semantic governance policy: %w", err)
+	}
+	if err := s.aiSGPReportPolicyAnalysis(op, lastPathSegment(name)); err != nil {
+		return err
 	}
 	fmt.Fprintf(s.inv.stderr, "Update request issued for semantic governance policy [%s] (operation: %s).\n",
 		args[0], op.Name)
@@ -259,4 +277,135 @@ func (s *aiCmds) runAISGPEDeprovision(cmd *cobra.Command, args []string) error {
 	fmt.Fprintf(s.inv.stderr, "Deprovision request issued for semantic governance policy engine (operation: %s).\n",
 		op.Name)
 	return emitFormattedTo(s.inv.stdout, op, s.flagAISGPFormat)
+}
+
+// aiSGPConflictsFoundReason is the ErrorInfo reason of the error that fails a
+// create or update operation when the conflict check finds a CONFLICT.
+const aiSGPConflictsFoundReason = "SEMANTIC_GOVERNANCE_POLICY_CONFLICTS_FOUND"
+
+// aiSGPCallOptions sends --ignore-conflicts as the ignoreConflicts query
+// parameter, which the vendored aiplatform client does not expose.
+func (s *aiCmds) aiSGPCallOptions() []googleapi.CallOption {
+	if !s.flagAISGPIgnoreConflicts {
+		return nil
+	}
+	return []googleapi.CallOption{googleapi.QueryParameter("ignoreConflicts", "true")}
+}
+
+// aiSGPFinding is one finding of the operation metadata's policyAnalysis.
+type aiSGPFinding struct {
+	Type             string `json:"type"`
+	Reason           string `json:"reason"`
+	Explanation      string `json:"explanation"`
+	InvolvedPolicies []struct {
+		SemanticGovernancePolicy string `json:"semanticGovernancePolicy"`
+		DryRun                   bool   `json:"dryRun"`
+	} `json:"involvedPolicies"`
+}
+
+// format is gcloud-python's _format_finding: the finding's type, the other
+// policies involved, and its reason and explanation.
+func (f aiSGPFinding) format(policyID string) string {
+	var others []string
+	for _, p := range f.InvolvedPolicies {
+		name := lastPathSegment(p.SemanticGovernancePolicy)
+		if name != "" && name != policyID {
+			if p.DryRun {
+				name += " (dry run)"
+			}
+			others = append(others, name)
+		}
+	}
+	typ := f.Type
+	if typ == "" {
+		typ = "FINDING_TYPE_UNSPECIFIED"
+	}
+	line := "  " + typ
+	if len(others) > 0 {
+		line += " with [" + strings.Join(others, ", ") + "]"
+	}
+	lines := []string{line}
+	if f.Reason != "" {
+		lines = append(lines, "    Reason: "+f.Reason)
+	}
+	if f.Explanation != "" {
+		lines = append(lines, "    Explanation: "+f.Explanation)
+	}
+	return strings.Join(lines, "\n")
+}
+
+// aiSGPReportPolicyAnalysis is gcloud-python's _report_policy_analysis: the
+// server returns a create or update operation already done, with the
+// conflict check's result in its metadata. A CONFLICT fails the operation
+// and nothing is saved, so this returns an error listing the findings; other
+// findings, and a failed check, are logged as warnings.
+func (s *aiCmds) aiSGPReportPolicyAnalysis(op *aiplatform.GoogleLongrunningOperation, policyID string) error {
+	if op == nil || !op.Done {
+		return nil
+	}
+	var meta struct {
+		PolicyAnalysis struct {
+			State    string         `json:"state"`
+			Findings []aiSGPFinding `json:"findings"`
+			Error    struct {
+				Message string `json:"message"`
+			} `json:"error"`
+		} `json:"policyAnalysis"`
+	}
+	if len(op.Metadata) > 0 {
+		_ = json.Unmarshal(op.Metadata, &meta)
+	}
+	analysis := meta.PolicyAnalysis
+	var conflicts, others []aiSGPFinding
+	for _, f := range analysis.Findings {
+		if f.Type == "CONFLICT" {
+			conflicts = append(conflicts, f)
+		} else {
+			others = append(others, f)
+		}
+	}
+
+	if op.Error != nil {
+		found := false
+		for _, d := range op.Error.Details {
+			var detail struct {
+				Reason string `json:"reason"`
+			}
+			if json.Unmarshal(d, &detail) == nil && detail.Reason == aiSGPConflictsFoundReason {
+				found = true
+			}
+		}
+		if !found {
+			return nil
+		}
+		lines := []string{fmt.Sprintf("Policy [%s] wasn't saved: it conflicts with other policies on its agent.", policyID)}
+		for _, f := range conflicts {
+			lines = append(lines, f.format(policyID))
+		}
+		if len(others) > 0 {
+			lines = append(lines, "Other findings, which don't block the save:")
+			for _, f := range others {
+				lines = append(lines, f.format(policyID))
+			}
+		}
+		lines = append(lines, "To save it anyway, run the command again with --ignore-conflicts.")
+		return &verbatimError{msg: strings.Join(lines, "\n")}
+	}
+
+	if len(analysis.Findings) > 0 {
+		formatted := make([]string, len(analysis.Findings))
+		for i, f := range analysis.Findings {
+			formatted[i] = f.format(policyID)
+		}
+		s.inv.logWarning(fmt.Sprintf("Policy [%s] was saved with these findings from the conflict check:\n%s",
+			policyID, strings.Join(formatted, "\n")))
+	}
+	if analysis.State == "FAILED" {
+		msg := analysis.Error.Message
+		if msg == "" {
+			msg = "the check failed."
+		}
+		s.inv.logWarning(fmt.Sprintf("Policy [%s] was saved without a conflict check: %s", policyID, msg))
+	}
+	return nil
 }
