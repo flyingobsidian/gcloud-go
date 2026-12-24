@@ -1062,6 +1062,45 @@ gcloud-go follows the GA track (its `firebase` group carries the GA
   (`internal/cli/telco_automation*.go`), so `gcloud telco-automation` is
   an unknown command, as in gcloud-python.
 
+## Breaking Changes 595.0.0–596.0.0 (#2316)
+
+- **`gcloud data-catalog` entries, entry-groups, tag-templates, tags and
+  search removed** (596.0.0) — Python keeps them in the tree under
+  `@base.Deprecate(is_removed=True)`: hidden, help prefixed `(REMOVED)`,
+  and failing once their arguments parse with `This command has been
+  removed. Please use \`gcloud dataplex ...\` instead.` gcloud-go does the
+  same with `markRemoved` (`internal/cli/removed_commands.go`), printing the
+  message as is (no trailing period or auth sentence), and drops the API
+  code behind those commands. Only `data-catalog taxonomies` (and its
+  policy-tags) is still visible and working. gcloud-go's own required-flag
+  errors still come first, but its wording differs from Python's
+  `argument (...): Must be specified.` as it already did.
+- **`gcloud notebooks runtimes`, `instances` and `environments` removed**
+  (595.0.0) — the groups are gone from Python's tree, so gcloud-go deletes
+  them (`internal/cli/notebooks_{runtimes,instances,environments}.go`);
+  only `notebooks locations list` is left.
+- **`gcloud cluster-director clusters export|import` check fields inside map
+  entries** (595.0.0–596.0.0) — the hypercomputecluster v1 export schemas
+  now describe `computeResources`, `networkResources`, `storageResources`
+  and `labels` with `additionalProperties`, so export drops output-only
+  fields inside them (such as `storageResources.*.bucket`) and import
+  rejects them and fields `create`/`update` don't support (such as
+  `terminalStorageClass`, or `bootDisk.storagePools` on Slurm login nodes
+  and node sets). gcloud-go's embedded schemas
+  (`internal/cli/schemas/hypercomputecluster/v1/`) are refreshed from
+  596.0.2; `export_schema.go` already walked `additionalProperties`
+  schemas. The export output was checked against Python's
+  `export_util.Export`.
+- **`gcloud compute disks update --replace-license` fails when the license
+  is absent** (595.0.0) — gcloud-go has no `compute disks update`.
+- **`bq mk|update --connection` drops `--s3_service_directory_service`;
+  `--udf_resource`/`--view_udf_resource` read a local file only when the
+  whole value is a path** (596.0.0) — the `bq` CLI is not part of gcloud-go
+  (its `gcloud bq` group covers only migration workflows).
+- **Python 3.10 deprecated, 32-bit platforms and `CLOUDSDK_PYTHON` support
+  ending** (596.0.0) and **`skaffold`/`minikube` dropped from the Snap
+  package** (595.0.0) — packaging only; gcloud-go is a static Go binary.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on

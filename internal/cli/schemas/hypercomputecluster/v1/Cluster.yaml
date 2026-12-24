@@ -31,7 +31,9 @@ properties:
       compute resource by which it can be referenced elsewhere, and must conform
       to [RFC-1034](https://datatracker.ietf.org/doc/html/rfc1034) (lower-case,
       alphanumeric, and at most 63 characters).
-    $ref: ComputeResourcesValue.yaml
+    type: object
+    additionalProperties:
+      $ref: ComputeResource.yaml
   description:
     description: |-
       A description for your cluster. You can use up to 2,048 characters.
@@ -41,7 +43,9 @@ properties:
       [Labels](https://cloud.google.com/compute/docs/labeling- resources)
       applied to the cluster. Labels can be used to organize clusters and to
       filter them in queries.
-    $ref: LabelsValue.yaml
+    type: object
+    additionalProperties:
+      type: string
   name:
     description: |-
       Identifier. [Relative resource name](https://google.aip.dev/122) of the
@@ -55,7 +59,9 @@ properties:
       referenced elsewhere, and must conform to
       [RFC-1034](https://datatracker.ietf.org/doc/html/rfc1034) (lower-case,
       alphanumeric, and at most 63 characters).
-    $ref: NetworkResourcesValue.yaml
+    type: object
+    additionalProperties:
+      $ref: NetworkResource.yaml
   orchestrator:
     description: |-
       Orchestrator that is responsible for scheduling and running jobs on the
@@ -67,4 +73,6 @@ properties:
       storage resource by which it can be referenced elsewhere, and must conform
       to [RFC-1034](https://datatracker.ietf.org/doc/html/rfc1034) (lower-case,
       alphanumeric, and at most 63 characters).
-    $ref: StorageResourcesValue.yaml
+    type: object
+    additionalProperties:
+      $ref: StorageResource.yaml

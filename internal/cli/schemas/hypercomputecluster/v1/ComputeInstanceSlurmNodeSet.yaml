@@ -32,7 +32,9 @@ properties:
     description: |-
       [Labels](https://cloud.google.com/compute/docs/labeling- resources) that
       should be applied to each VM instance in the nodeset.
-    $ref: LabelsValue.yaml
+    type: object
+    additionalProperties:
+      type: string
   startupScript:
     description: |-
       [Startup script](https://cloud.google.com/compute/docs/instances/startup-
