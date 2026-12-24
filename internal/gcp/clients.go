@@ -219,6 +219,16 @@ func (c *Clients) AuditManager(ctx context.Context) (*auditmanager.Service, erro
 	return newService(ctx, c, auditmanager.NewService)
 }
 
+// AuditManagerAt returns an Audit Manager v1 client. A non-empty endpoint
+// overrides the global base URL (for --endpoint-mode).
+func (c *Clients) AuditManagerAt(ctx context.Context, endpoint string) (*auditmanager.Service, error) {
+	var opts []option.ClientOption
+	if endpoint != "" {
+		opts = append(opts, option.WithEndpoint(endpoint))
+	}
+	return newService(ctx, c, auditmanager.NewService, opts...)
+}
+
 // AssuredWorkloads returns an Assured Workloads v1 client. A non-empty
 // endpoint (e.g. https://REGION-assuredworkloads.googleapis.com/) overrides
 // the global default.

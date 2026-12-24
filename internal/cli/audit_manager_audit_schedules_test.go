@@ -97,7 +97,7 @@ func TestAuditManagerCreateWithOverrides(t *testing.T) {
 		t.Fatal(err)
 	}
 	sched := &auditmanager.AuditSchedule{GcsUri: "gs://b", ReportFormat: "AUDIT_REPORT_FORMAT_ODF"}
-	if err := grp.auditManagerCreateWithOverrides(context.Background(), newRESTClient(server.URL+"/v1"), "projects/p/locations/l", sched, overrides); err != nil {
+	if err := grp.auditManagerCreateREST(context.Background(), newRESTClient(server.URL+"/v1"), "projects/p/locations/l", sched, map[string]any{"parameterOverrides": overrides}); err != nil {
 		t.Fatal(err)
 	}
 	if gotReq != "POST /v1/projects/p/locations/l/auditSchedules?auditScheduleId=s" {

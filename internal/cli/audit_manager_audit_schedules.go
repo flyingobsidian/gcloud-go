@@ -65,6 +65,8 @@ func (g *auditManagerCmds) initAuditManagerAuditSchedules() {
 	f.StringVar(&g.flagAMDisplayName, "display-name", "", "Display name for the audit schedule.")
 	f.StringVar(&g.flagAMParameterOverrides, "parameter-overrides", "",
 		"Overrides for the parameters of parameterized cloud controls, applied when the audit runs.")
+	f.StringSliceVar(&g.flagAMReportExportFormats, "report-export-formats", nil,
+		"Additional formats in which to export the audit report, in addition to the ODF report: pdf.")
 	for _, name := range []string{"audit-schedule-id", "compliance-framework", "report-format", "gcs-uri", "start-time", "frequency"} {
 		_ = g.auditManagerSchedulesCreateCmd.MarkFlagRequired(name)
 	}
@@ -77,6 +79,19 @@ func (g *auditManagerCmds) initAuditManagerAuditSchedules() {
 	_ = g.auditManagerSchedulesUpdateCmd.MarkFlagRequired("state")
 	g.auditManagerSchedulesUpdateCmd.Flags().StringVar(&g.flagAMFormat, "format", "", "Output format")
 	g.auditManagerSchedulesDescribeCmd.Flags().StringVar(&g.flagAMFormat, "format", "", "Output format")
+	// AUDIT_SCHEDULE is a multitype resource argument (596.0.0): a full
+	// resource name, or an ID with --location and --project, --folder or
+	// --organization.
+	for _, c := range []*cobra.Command{g.auditManagerSchedulesUpdateCmd, g.auditManagerSchedulesDescribeCmd} {
+		c.Flags().StringVar(&g.flagAMFolder, "folder", "", "The folder id of the audit_schedule resource")
+		c.Flags().StringVar(&g.flagAMOrganization, "organization", "", "The organization id of the audit_schedule resource")
+		c.Flags().StringVar(&g.flagAMLocation, "location", "", "The location id of the audit_schedule resource")
+	}
+	// @base.RegionalEndpointsSupported (596.0.0); describe stays global-only.
+	for _, c := range []*cobra.Command{g.auditManagerSchedulesCreateCmd, g.auditManagerSchedulesListCmd,
+		g.auditManagerSchedulesUpdateCmd, g.auditManagerOperationsDescribeCmd} {
+		addEndpointModeFlag(c, &g.flagAMEndpointMode)
+	}
 
 	o := g.auditManagerOperationsDescribeCmd.Flags()
 	o.StringVar(&g.flagAMFolder, "folder", "", "The folder ID of the operation")
@@ -160,15 +175,30 @@ func (g *auditManagerCmds) runAuditManagerSchedulesCreate(cmd *cobra.Command, ar
 	if err != nil {
 		return err
 	}
-	ctx := cmd.Context()
-	if cmd.Flags().Changed("parameter-overrides") {
-		overrides, err := parseAuditManagerParameterOverrides(g.flagAMParameterOverrides)
-		if err != nil {
-			return err
-		}
-		return g.auditManagerCreateWithOverrides(ctx, auditManagerRest(), parent, body, overrides)
+	exportFormats, err := auditManagerReportExportFormats(g.flagAMReportExportFormats)
+	if err != nil {
+		return err
 	}
-	svc, err := g.inv.clients().AuditManager(ctx)
+	endpoint, err := g.auditManagerEndpoint(g.flagAMLocation)
+	if err != nil {
+		return err
+	}
+	ctx := cmd.Context()
+	if cmd.Flags().Changed("parameter-overrides") || len(exportFormats) > 0 {
+		extra := map[string]any{}
+		if cmd.Flags().Changed("parameter-overrides") {
+			overrides, err := parseAuditManagerParameterOverrides(g.flagAMParameterOverrides)
+			if err != nil {
+				return err
+			}
+			extra["parameterOverrides"] = overrides
+		}
+		if len(exportFormats) > 0 {
+			extra["reportExportFormats"] = exportFormats
+		}
+		return g.auditManagerCreateREST(ctx, auditManagerRest(endpoint), parent, body, extra)
+	}
+	svc, err := g.inv.clients().AuditManagerAt(ctx, endpoint)
 	if err != nil {
 		return err
 	}
@@ -183,23 +213,29 @@ func (g *auditManagerCmds) runAuditManagerSchedulesCreate(cmd *cobra.Command, ar
 	return emitFormattedTo(g.inv.stdout, got, g.flagAMFormat)
 }
 
-// auditManagerRest is the Audit Manager v1 REST endpoint, used where the
-// vendored client lacks a field.
-func auditManagerRest() *restClient {
-	return newRESTClient("https://auditmanager.googleapis.com/v1")
+// auditManagerRest is the Audit Manager v1 REST client for endpoint (the
+// global endpoint when ""), used where the vendored client lacks a field.
+func auditManagerRest(endpoint string) *restClient {
+	if endpoint == "" {
+		endpoint = "https://auditmanager.googleapis.com/"
+	}
+	return newRESTClient(strings.TrimSuffix(endpoint, "/") + "/v1")
 }
 
-// auditManagerCreateWithOverrides creates the schedule over REST so the
-// request can carry parameterOverrides (gcloud-python 593.0.0), which the
-// vendored google.golang.org/api auditmanager/v1 client does not model.
-func (g *auditManagerCmds) auditManagerCreateWithOverrides(ctx context.Context, rc *restClient, parent string,
-	schedule *auditmanager.AuditSchedule, overrides map[string]any) error {
+// auditManagerCreateREST creates the schedule over REST so the request can
+// carry the fields in extra, which the vendored google.golang.org/api
+// auditmanager/v1 client does not model: parameterOverrides (593.0.0) and
+// reportExportFormats (595.0.0).
+func (g *auditManagerCmds) auditManagerCreateREST(ctx context.Context, rc *restClient, parent string,
+	schedule *auditmanager.AuditSchedule, extra map[string]any) error {
 	rows, err := jsonRows(schedule)
 	if err != nil {
 		return err
 	}
 	body := rows[0]
-	body["parameterOverrides"] = overrides
+	for k, v := range extra {
+		body[k] = v
+	}
 	var got map[string]any
 	err = g.inv.rest(rc).do(ctx, http.MethodPost, "/"+parent+"/auditSchedules",
 		url.Values{"auditScheduleId": {g.flagAMScheduleID}}, body, &got)
@@ -209,15 +245,24 @@ func (g *auditManagerCmds) auditManagerCreateWithOverrides(ctx context.Context, 
 	return emitFormattedTo(g.inv.stdout, got, g.flagAMFormat)
 }
 
-// runAuditManagerSchedulesDescribe gets the schedule named by its full
-// resource name (gcloud-python 591.0.0).
+// runAuditManagerSchedulesDescribe gets the schedule named by AUDIT_SCHEDULE
+// (gcloud-python 591.0.0; a resource argument since 596.0.0). Python's
+// describe is not annotated for regional endpoints, so it always uses the
+// global endpoint and rejects regional/endpoint_mode=regional.
 func (g *auditManagerCmds) runAuditManagerSchedulesDescribe(cmd *cobra.Command, args []string) error {
+	name, err := g.auditManagerResourceName(cmd, args[0], "audit_schedule", "auditSchedules")
+	if err != nil {
+		return err
+	}
+	if err := g.inv.checkGlobalOnlyEndpointMode(); err != nil {
+		return err
+	}
 	ctx := cmd.Context()
 	svc, err := g.inv.clients().AuditManager(ctx)
 	if err != nil {
 		return err
 	}
-	got, err := svc.Projects.Locations.AuditSchedules.Get(args[0]).Context(ctx).Do()
+	got, err := svc.Projects.Locations.AuditSchedules.Get(name).Context(ctx).Do()
 	if err != nil {
 		return fmt.Errorf("describing audit schedule: %w", err)
 	}
@@ -229,8 +274,12 @@ func (g *auditManagerCmds) runAuditManagerSchedulesList(cmd *cobra.Command, args
 	if err != nil {
 		return err
 	}
+	endpoint, err := g.auditManagerEndpoint(g.flagAMLocation)
+	if err != nil {
+		return err
+	}
 	ctx := cmd.Context()
-	svc, err := g.inv.clients().AuditManager(ctx)
+	svc, err := g.inv.clients().AuditManagerAt(ctx, endpoint)
 	if err != nil {
 		return err
 	}
@@ -285,15 +334,16 @@ func (g *auditManagerCmds) runAuditManagerSchedulesUpdate(cmd *cobra.Command, ar
 	if err != nil {
 		return err
 	}
-	name := args[0]
-	if !strings.HasPrefix(name, "projects/") && !strings.HasPrefix(name, "folders/") && !strings.HasPrefix(name, "organizations/") {
-		return fmt.Errorf("Invalid value for [name]: Audit schedule name must be of the form " +
-			"projects/{project}/locations/{location}/auditSchedules/{audit_schedule}, " +
-			"folders/{folder}/locations/{location}/auditSchedules/{audit_schedule}, or " +
-			"organizations/{organization}/locations/{location}/auditSchedules/{audit_schedule}.")
+	name, err := g.auditManagerResourceName(cmd, args[0], "audit_schedule", "auditSchedules")
+	if err != nil {
+		return err
+	}
+	endpoint, err := g.auditManagerEndpoint(auditManagerNameLocation(name))
+	if err != nil {
+		return err
 	}
 	ctx := cmd.Context()
-	svc, err := g.inv.clients().AuditManager(ctx)
+	svc, err := g.inv.clients().AuditManagerAt(ctx, endpoint)
 	if err != nil {
 		return err
 	}
@@ -305,16 +355,17 @@ func (g *auditManagerCmds) runAuditManagerSchedulesUpdate(cmd *cobra.Command, ar
 	return emitFormattedTo(g.inv.stdout, got, g.flagAMFormat)
 }
 
-// auditManagerOperationName resolves OPERATION to
-// {projects|folders|organizations}/X/locations/L/operationDetails/OP.
-func (g *auditManagerCmds) auditManagerOperationName(cmd *cobra.Command, op string) (string, error) {
+// auditManagerResourceName resolves the multitype resource argument arg
+// (kind "operation" or "audit_schedule") to
+// {projects|folders|organizations}/X/locations/L/COLLECTION/ID.
+func (g *auditManagerCmds) auditManagerResourceName(cmd *cobra.Command, arg, kind, collection string) (string, error) {
 	for _, p := range []string{"projects/", "folders/", "organizations/"} {
-		if strings.HasPrefix(op, p) {
-			return op, nil
+		if strings.HasPrefix(arg, p) {
+			return arg, nil
 		}
 	}
 	if g.flagAMLocation == "" {
-		return "", fmt.Errorf("Error parsing [operation]. The [operation] resource is not properly specified. Failed to find attribute [location].")
+		return "", fmt.Errorf("Error parsing [%s]. The [%s] resource is not properly specified. Failed to find attribute [location].", kind, kind)
 	}
 	if cmd.Flags().Changed("folder") && cmd.Flags().Changed("organization") {
 		return "", fmt.Errorf("At most one of --folder | --organization can be specified.")
@@ -332,16 +383,76 @@ func (g *auditManagerCmds) auditManagerOperationName(cmd *cobra.Command, op stri
 		}
 		scope = "projects/" + project
 	}
-	return fmt.Sprintf("%s/locations/%s/operationDetails/%s", scope, g.flagAMLocation, op), nil
+	return fmt.Sprintf("%s/locations/%s/%s/%s", scope, g.flagAMLocation, collection, arg), nil
+}
+
+// auditManagerNameLocation returns the location segment of a
+// SCOPE/X/locations/L/... resource name.
+func auditManagerNameLocation(name string) string {
+	if parts := strings.Split(name, "/"); len(parts) >= 4 && parts[2] == "locations" {
+		return parts[3]
+	}
+	return ""
+}
+
+// auditManagerRegionalEndpointRegions returns the locations gcloud-python
+// 596.0.2's API map lists regional endpoints for, for auditmanager.
+func auditManagerRegionalEndpointRegions() []string {
+	return []string{"asia-south1", "europe-west1", "me-central2", "us-central1"}
+}
+
+// auditManagerEndpoint is util.GetClientInstance's endpoint choice for
+// location (596.0.0): "global" counts as no location; in regional mode
+// without an api_endpoint_overrides/auditmanager override a regional
+// location is required; otherwise --endpoint-mode (or
+// regional/endpoint_mode) picks the endpoint (see regionalEndpoint).
+func (g *auditManagerCmds) auditManagerEndpoint(location string) (string, error) {
+	if location == "global" {
+		location = ""
+	}
+	mode, err := g.inv.endpointMode(g.flagAMEndpointMode)
+	if err != nil {
+		return "", err
+	}
+	if location == "" {
+		override, _ := g.inv.env.Property("api_endpoint_overrides", "auditmanager")
+		if mode == endpointModeRegional && override == "" {
+			return "", errors.New("Invalid value for [--location]: A regional location must be provided when" +
+				" regional endpoint mode (regional/endpoint_mode=regional) is enabled. Specify" +
+				" --location=<REGION> or use --endpoint-mode=global|regional-preferred.")
+		}
+		// Global endpoint; regionalEndpoint still rejects an invalid mode.
+		_, err := regionalEndpoint(mode, "auditmanager", "", nil)
+		return "", err
+	}
+	return regionalEndpoint(mode, "auditmanager", location, auditManagerRegionalEndpointRegions())
+}
+
+// auditManagerReportExportFormats checks --report-export-formats (lower-cased,
+// as arg_parsers.ArgList(element_type=str.lower) does) and maps it to the
+// AuditSchedule's reportExportFormats enum values.
+func auditManagerReportExportFormats(formats []string) ([]string, error) {
+	var out []string
+	for _, f := range formats {
+		if strings.ToLower(f) != "pdf" {
+			return nil, fmt.Errorf("argument --report-export-formats: %s must be one of [pdf]", strings.ToLower(f))
+		}
+		out = append(out, "REPORT_EXPORT_FORMAT_PDF")
+	}
+	return out, nil
 }
 
 func (g *auditManagerCmds) runAuditManagerOperationsDescribe(cmd *cobra.Command, args []string) error {
-	name, err := g.auditManagerOperationName(cmd, args[0])
+	name, err := g.auditManagerResourceName(cmd, args[0], "operation", "operationDetails")
+	if err != nil {
+		return err
+	}
+	endpoint, err := g.auditManagerEndpoint(auditManagerNameLocation(name))
 	if err != nil {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := g.inv.clients().AuditManager(ctx)
+	svc, err := g.inv.clients().AuditManagerAt(ctx, endpoint)
 	if err != nil {
 		return err
 	}

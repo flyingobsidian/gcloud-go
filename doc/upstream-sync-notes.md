@@ -1264,6 +1264,36 @@ create`). gcloud-go has not ported `app-lifecycle-manager flags`.
   controls. A KAJ-only update no longer sends `cloudControlConfigs`.
 - **`--workload-id` metavar** (595.0.0) — help text only.
 
+## Audit Manager 595.0.0–596.0.0 (#2327)
+
+- **Regional endpoints (REP)** (596.0.0) — `audit-schedules create`,
+  `list` and `update` and `operations describe` are now
+  `@base.RegionalEndpointsSupported`, so they take `--endpoint-mode`
+  (with the `regional/endpoint_mode` property fallback) and build their
+  client for the schedule's or operation's location (`auditManagerEndpoint`).
+  `global` counts as no location. In `regional` mode with no location (and
+  no `api_endpoint_overrides/auditmanager`) they fail with Python's
+  `A regional location must be provided ...` error. The 596.0.2 API map
+  lists `asia-south1`, `europe-west1`, `me-central2` and `us-central1`
+  for `regional-preferred`. `audit-schedules describe` is not annotated in
+  Python, so it stays global and rejects `regional/endpoint_mode=regional`
+  with the "does not support regional endpoints" error.
+- **`--report-export-formats` on `audit-schedules create`** (595.0.0) —
+  ported: `pdf` (case-insensitive, `ArgList` error `X must be one of
+  [pdf]`) is sent as `reportExportFormats: [REPORT_EXPORT_FORMAT_PDF]`.
+  The vendored auditmanager v1 client lacks the field, so such creates go
+  over REST, as `--parameter-overrides` already did
+  (`auditManagerCreateREST`).
+- **`AUDIT_SCHEDULE` is a resource argument on `audit-schedules describe`
+  and `update`** (596.0.0) — a full resource name still works, and a short
+  ID now combines with `--location` and `--project`, `--folder` or
+  `--organization` (`auditManagerResourceName`, shared with `operations
+  describe`). gcloud-go's parse errors are shorter than Python's multitype
+  resource errors.
+- `audit-reports generate` (`--report-export-formats`), `audit-scopes
+  generate` and `enrollments add` (location in the suggested enroll
+  command) are not ported (they are stubs in gcloud-go).
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
