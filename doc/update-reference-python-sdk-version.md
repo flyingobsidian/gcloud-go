@@ -2,8 +2,8 @@
 
 ## Definitions
 
-- `previous_version` is `589.0.0`
-- `new_version` is `594.0.1`
+- `previous_version` is `594.0.1`
+- `new_version` is `596.0.2`
 
 ## Resources
 
