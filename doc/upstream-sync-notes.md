@@ -1250,6 +1250,20 @@ create`). gcloud-go has not ported `app-lifecycle-manager flags`.
 - `util.py` lazily imports `upgrade_util`; `vpcsc-config` and
   `requests.py` changes are help text only.
 
+## Assured Workloads 595.0.0–596.0.0 (#2326)
+
+- **`--kaj-enrollment-type` on `gcloud assured workloads create|update`**
+  (596.0.0) — ported for `--version=v2`. Choices are
+  `key-access-transparency-enabled|disabled`, sent as the Workload's
+  `kajEnrollmentType`; on update it adds `kaj_enrollment_type` to the
+  update mask. With `--version=v1` the flag is rejected with Python's
+  message. Python's new validation is mirrored: on create, the flag needs
+  `--cloud-control-config` or `--cloud-control-configs-from-file`. A V2
+  update now needs at least one of the controls flags or
+  `--kaj-enrollment-type`, and `--framework-major-revision` still needs
+  controls. A KAJ-only update no longer sends `cloudControlConfigs`.
+- **`--workload-id` metavar** (595.0.0) — help text only.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
