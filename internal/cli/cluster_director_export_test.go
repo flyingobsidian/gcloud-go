@@ -32,7 +32,9 @@ const cdExportCluster = `{
   }}
 }`
 
-// cdExportYAML is cdExportCluster as gcloud-python's export writes it.
+// cdExportYAML is cdExportCluster as gcloud-python's export writes it. Since
+// 596.0.0 the output-only fields inside map entries (the storage resource's
+// bucket) are dropped too.
 const cdExportYAML = `computeResources:
   cpu:
     config:
@@ -64,8 +66,6 @@ orchestrator:
       - ns
 storageResources:
   home:
-    bucket:
-      bucket: b
     config:
       existingBucket:
         bucket: b
@@ -217,6 +217,10 @@ func TestClusterDirectorClustersImportInvalid(t *testing.T) {
 		{"orchestrator:\n  slurm:\n    loginNodes: {count: 1, machineType: m, zone: z}\n    nodeSets:\n    - id: a\n", "'computeId' is a required property"},
 		{"orchestrator:\n  slurm:\n    loginNodes: {count: 1, machineType: m, zone: z}\n    nodeSets:\n    - id: a\n      computeId: c\n      staticNodeCount: many\n", "'many' is not of type 'integer'"},
 		{"", "None is not of type 'object'"},
+		// 596.0.0 checks the fields inside map entries.
+		{"storageResources:\n  home:\n    bucket: {bucket: b}\n", "'config' is a required property"},
+		{"storageResources:\n  home:\n    bucket: {bucket: b}\n    config: {existingBucket: {bucket: b}}\n", "Additional properties are not allowed ('bucket' was unexpected)"},
+		{"storageResources:\n  home:\n    config:\n      newBucket:\n        bucket: b\n        autoclass: {enabled: true, terminalStorageClass: NEARLINE}\n", "Additional properties are not allowed ('terminalStorageClass' was unexpected)"},
 	}
 	for _, c := range cases {
 		api := &cdImportFakeAPI{}

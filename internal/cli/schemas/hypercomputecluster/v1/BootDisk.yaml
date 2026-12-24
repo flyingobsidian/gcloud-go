@@ -26,8 +26,7 @@ properties:
     items:
       type: string
   sizeGb:
-    description: |-
-      The size of the disk in gigabytes (GB), which must be at least 40 GB.
+    description: The size of the disk in gigabytes (GB).
     type: integer
   type:
     description: |-

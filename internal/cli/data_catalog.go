@@ -14,6 +14,20 @@ func (s *dataCatalogCmds) initDataCatalog() {
 
 }
 
+// markDataCatalogRemoved applies gcloud-python 596.0.0's removals: the
+// entries, entry-groups, tag-templates and tags groups and the search command
+// are hidden and fail with Python's error message. Their flags still parse
+// first, as in Python.
+func (s *dataCatalogCmds) markDataCatalogRemoved() {
+	markRemoved(s.dcEntriesCmd, "This command has been removed. Please use `gcloud dataplex entries` instead.")
+	markRemoved(s.dcEntryGroupsCmd, "This command has been removed. Please use `gcloud dataplex entry-groups` instead.")
+	markRemoved(s.dcTTCmd, "This command has been removed. Please use `gcloud dataplex aspect-types` instead.")
+	markRemoved(s.dcTagsCmd, "This command has been removed. Please use `gcloud dataplex entries` instead. "+
+		"Note that aspects - successors of tags - are part of the entry resource and are managed by "+
+		"`gcloud dataplex entries` command.")
+	markRemoved(s.dataCatalogSearchCmd, "This command has been removed. Please use `gcloud dataplex entries search` instead.")
+}
+
 func dcLocationParent(project, location string) string {
 	return fmt.Sprintf("projects/%s/locations/%s", project, location)
 }
@@ -261,149 +275,148 @@ func newDataCatalogCmds(inv *invocation) *dataCatalogCmds {
 	s.dcEntriesCmd = &cobra.Command{Use: "entries", Short: "Manage Data Catalog entries"}
 	s.dcEntriesCreateCmd = &cobra.Command{
 		Use: "create ENTRY", Short: "Create a Data Catalog entry",
-		Args: cobra.ExactArgs(1), RunE: s.runDCEntryCreate,
+		Args: cobra.ExactArgs(1),
 	}
 	s.dcEntriesDeleteCmd = &cobra.Command{
 		Use: "delete ENTRY", Short: "Delete a Data Catalog entry",
-		Args: cobra.ExactArgs(1), RunE: s.runDCEntryDelete,
+		Args: cobra.ExactArgs(1),
 	}
 	s.dcEntriesDescribeCmd = &cobra.Command{
 		Use: "describe ENTRY", Short: "Describe a Data Catalog entry",
-		Args: cobra.ExactArgs(1), RunE: s.runDCEntryDescribe,
+		Args: cobra.ExactArgs(1),
 	}
 	s.dcEntriesListCmd = &cobra.Command{
 		Use: "list", Short: "List Data Catalog entries in an entry-group",
-		Args: cobra.NoArgs, RunE: s.runDCEntryList,
+		Args: cobra.NoArgs,
 	}
 	s.dcEntriesUpdateCmd = &cobra.Command{
 		Use: "update ENTRY", Short: "Update a Data Catalog entry",
-		Args: cobra.ExactArgs(1), RunE: s.runDCEntryUpdate,
+		Args: cobra.ExactArgs(1),
 	}
 	s.dcEntriesLookupCmd = &cobra.Command{
 		Use: "lookup", Short: "Look up a Data Catalog entry by resource / SQL / fully-qualified name",
-		Args: cobra.NoArgs, RunE: s.runDCEntryLookup,
+		Args: cobra.NoArgs,
 	}
 	s.dcEntriesStarCmd = &cobra.Command{
 		Use: "star ENTRY", Short: "Star (bookmark) an entry",
-		Args: cobra.ExactArgs(1), RunE: s.runDCEntryStar,
+		Args: cobra.ExactArgs(1),
 	}
 	s.dcEntriesUnstarCmd = &cobra.Command{
 		Use: "unstar ENTRY", Short: "Unstar an entry",
-		Args: cobra.ExactArgs(1), RunE: s.runDCEntryUnstar,
+		Args: cobra.ExactArgs(1),
 	}
 	s.dcEntryGroupsCmd = &cobra.Command{Use: "entry-groups", Short: "Manage Data Catalog entry groups"}
 	s.dcEGCreateCmd = &cobra.Command{
 		Use: "create ENTRY_GROUP", Short: "Create an entry group",
-		Args: cobra.ExactArgs(1), RunE: s.runDCEGCreate,
+		Args: cobra.ExactArgs(1),
 	}
 	s.dcEGDeleteCmd = &cobra.Command{
 		Use: "delete ENTRY_GROUP", Short: "Delete an entry group",
-		Args: cobra.ExactArgs(1), RunE: s.runDCEGDelete,
+		Args: cobra.ExactArgs(1),
 	}
 	s.dcEGDescribeCmd = &cobra.Command{
 		Use: "describe ENTRY_GROUP", Short: "Describe an entry group",
-		Args: cobra.ExactArgs(1), RunE: s.runDCEGDescribe,
+		Args: cobra.ExactArgs(1),
 	}
 	s.dcEGListCmd = &cobra.Command{
 		Use: "list", Short: "List entry groups",
-		Args: cobra.NoArgs, RunE: s.runDCEGList,
+		Args: cobra.NoArgs,
 	}
 	s.dcEGUpdateCmd = &cobra.Command{
 		Use: "update ENTRY_GROUP", Short: "Update an entry group",
-		Args: cobra.ExactArgs(1), RunE: s.runDCEGUpdate,
+		Args: cobra.ExactArgs(1),
 	}
 	s.dcEGGetIamCmd = &cobra.Command{
 		Use: "get-iam-policy ENTRY_GROUP", Short: "Get the IAM policy for an entry group",
-		Args: cobra.ExactArgs(1), RunE: s.runDCEGGetIam,
+		Args: cobra.ExactArgs(1),
 	}
 	s.dcEGSetIamCmd = &cobra.Command{
 		Use: "set-iam-policy ENTRY_GROUP POLICY_FILE", Short: "Set the IAM policy for an entry group",
-		Args: cobra.ExactArgs(2), RunE: s.runDCEGSetIam,
+		Args: cobra.ExactArgs(2),
 	}
 	s.dcEGAddIamCmd = &cobra.Command{
 		Use: "add-iam-policy-binding ENTRY_GROUP", Short: "Add an IAM policy binding to an entry group",
-		Args: cobra.ExactArgs(1), RunE: s.runDCEGAddIam,
+		Args: cobra.ExactArgs(1),
 	}
 	s.dcEGRemoveIamCmd = &cobra.Command{
 		Use: "remove-iam-policy-binding ENTRY_GROUP", Short: "Remove an IAM policy binding from an entry group",
-		Args: cobra.ExactArgs(1), RunE: s.runDCEGRemoveIam,
+		Args: cobra.ExactArgs(1),
 	}
 	s.dataCatalogSearchCmd = &cobra.Command{
 		Use:   "search QUERY",
 		Short: "Search Data Catalog",
 		Args:  cobra.MaximumNArgs(1),
-		RunE:  s.runDCSearch,
 	}
 	s.dcTTCmd = &cobra.Command{Use: "tag-templates", Short: "Manage Data Catalog tag templates"}
 	s.dcTTCreateCmd = &cobra.Command{
 		Use: "create TAG_TEMPLATE", Short: "Create a tag template",
-		Args: cobra.ExactArgs(1), RunE: s.runDCTTCreate,
+		Args: cobra.ExactArgs(1),
 	}
 	s.dcTTDeleteCmd = &cobra.Command{
 		Use: "delete TAG_TEMPLATE", Short: "Delete a tag template",
-		Args: cobra.ExactArgs(1), RunE: s.runDCTTDelete,
+		Args: cobra.ExactArgs(1),
 	}
 	s.dcTTDescribeCmd = &cobra.Command{
 		Use: "describe TAG_TEMPLATE", Short: "Describe a tag template",
-		Args: cobra.ExactArgs(1), RunE: s.runDCTTDescribe,
+		Args: cobra.ExactArgs(1),
 	}
 	s.dcTTUpdateCmd = &cobra.Command{
 		Use: "update TAG_TEMPLATE", Short: "Update a tag template",
-		Args: cobra.ExactArgs(1), RunE: s.runDCTTUpdate,
+		Args: cobra.ExactArgs(1),
 	}
 	s.dcTTGetIamCmd = &cobra.Command{
 		Use: "get-iam-policy TAG_TEMPLATE", Short: "Get the IAM policy for a tag template",
-		Args: cobra.ExactArgs(1), RunE: s.runDCTTGetIam,
+		Args: cobra.ExactArgs(1),
 	}
 	s.dcTTSetIamCmd = &cobra.Command{
 		Use: "set-iam-policy TAG_TEMPLATE POLICY_FILE", Short: "Set the IAM policy for a tag template",
-		Args: cobra.ExactArgs(2), RunE: s.runDCTTSetIam,
+		Args: cobra.ExactArgs(2),
 	}
 	s.dcTTAddIamCmd = &cobra.Command{
 		Use: "add-iam-policy-binding TAG_TEMPLATE", Short: "Add an IAM policy binding to a tag template",
-		Args: cobra.ExactArgs(1), RunE: s.runDCTTAddIam,
+		Args: cobra.ExactArgs(1),
 	}
 	s.dcTTRemoveIamCmd = &cobra.Command{
 		Use: "remove-iam-policy-binding TAG_TEMPLATE", Short: "Remove an IAM policy binding from a tag template",
-		Args: cobra.ExactArgs(1), RunE: s.runDCTTRemoveIam,
+		Args: cobra.ExactArgs(1),
 	}
 	s.dcTTFieldsCmd = &cobra.Command{Use: "fields", Short: "Manage tag template fields"}
 	s.dcTTFieldCreateCmd = &cobra.Command{
 		Use: "create FIELD", Short: "Create a tag template field",
-		Args: cobra.ExactArgs(1), RunE: s.runDCTTFieldCreate,
+		Args: cobra.ExactArgs(1),
 	}
 	s.dcTTFieldDeleteCmd = &cobra.Command{
 		Use: "delete FIELD", Short: "Delete a tag template field",
-		Args: cobra.ExactArgs(1), RunE: s.runDCTTFieldDelete,
+		Args: cobra.ExactArgs(1),
 	}
 	s.dcTTFieldUpdateCmd = &cobra.Command{
 		Use: "update FIELD", Short: "Update a tag template field",
-		Args: cobra.ExactArgs(1), RunE: s.runDCTTFieldUpdate,
+		Args: cobra.ExactArgs(1),
 	}
 	s.dcTTFieldRenameCmd = &cobra.Command{
 		Use: "rename FIELD", Short: "Rename a tag template field ID",
-		Args: cobra.ExactArgs(1), RunE: s.runDCTTFieldRename,
+		Args: cobra.ExactArgs(1),
 	}
 	s.dcTTFieldRenameEnumCmd = &cobra.Command{
 		Use: "rename-enum-value FIELD ENUM_VALUE", Short: "Rename an enum value on a tag template field",
-		Args: cobra.ExactArgs(2), RunE: s.runDCTTFieldRenameEnum,
+		Args: cobra.ExactArgs(2),
 	}
 	s.dcTagsCmd = &cobra.Command{Use: "tags", Short: "Manage Data Catalog tags"}
 	s.dcTagCreateCmd = &cobra.Command{
 		Use: "create", Short: "Create a tag",
-		Args: cobra.NoArgs, RunE: s.runDCTagCreate,
+		Args: cobra.NoArgs,
 	}
 	s.dcTagDeleteCmd = &cobra.Command{
 		Use: "delete TAG", Short: "Delete a tag",
-		Args: cobra.ExactArgs(1), RunE: s.runDCTagDelete,
+		Args: cobra.ExactArgs(1),
 	}
 	s.dcTagListCmd = &cobra.Command{
 		Use: "list", Short: "List tags on an entry or entry group",
-		Args: cobra.NoArgs, RunE: s.runDCTagList,
+		Args: cobra.NoArgs,
 	}
 	s.dcTagUpdateCmd = &cobra.Command{
 		Use: "update TAG", Short: "Update a tag",
-		Args: cobra.ExactArgs(1), RunE: s.runDCTagUpdate,
+		Args: cobra.ExactArgs(1),
 	}
 	s.dcTaxCmd = &cobra.Command{Use: "taxonomies", Short: "Manage Data Catalog policy taxonomies"}
 	s.dcTaxDescribeCmd = &cobra.Command{
@@ -484,5 +497,6 @@ func newDataCatalogCmds(inv *invocation) *dataCatalogCmds {
 	s.initDataCatalogTags()
 	s.initDataCatalogTaxonomies()
 	s.initDataCatalogTaxonomies8()
+	s.markDataCatalogRemoved()
 	return s
 }
