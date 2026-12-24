@@ -1211,6 +1211,14 @@ No code change needed:
   `MigrateCodeFile`) along with `command_lib/app/migration_util.py`. No
   command in the 594.0.1 surface used them, and gcloud-go has no equivalent.
 
+## App Lifecycle Manager 595.0.0–596.0.2 (#2324)
+
+No code change needed: the changes to `gcloud app-lifecycle-manager flags
+create`, `flags list`, `flags releases list|update` and `flags revisions
+create` are help examples only (`--location=global` instead of
+`us-central1`, plus a `--with-default-evaluation` example on `flags
+create`). gcloud-go has not ported `app-lifecycle-manager flags`.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
