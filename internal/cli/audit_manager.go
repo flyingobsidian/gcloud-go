@@ -83,6 +83,8 @@ type auditManagerCmds struct {
 	flagAMLimit                       int64
 	flagAMPageSize                    int64
 	flagAMParameterOverrides          string
+	flagAMReportExportFormats         []string
+	flagAMEndpointMode                string
 	auditManagerSchedulesCreateCmd    *cobra.Command
 	auditManagerSchedulesListCmd      *cobra.Command
 	auditManagerSchedulesUpdateCmd    *cobra.Command
