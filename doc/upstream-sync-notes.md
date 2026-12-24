@@ -1196,6 +1196,21 @@ No code change needed:
 - **`--service-account` on `gcloud apigee apis deploy` promoted to GA**
   (595.0.0) — gcloud-go has not ported `apigee apis deploy`.
 
+## App Engine 595.0.0 (#2323)
+
+No code change needed:
+
+- **Java SDK 5.2.1, Jetty 12.1.15, the dev server classpath fix and
+  RemoteRpc deserialization allowlist** (595.0.0) — these are changes to the
+  separately installed `app-engine-java` component and local development
+  server, which gcloud-go does not ship.
+- **`command_lib/app/exceptions.py` and `api_lib/app/appengine_api_client.py`**
+  — Python deletes the Gen1-to-Gen2 migration helpers
+  (`UnsupportedRuntimeError`, `InvalidOutputDirectoryError`,
+  `MissingGen1ApplicationError`, `CheckGen1AppId`, `MigrateConfigYaml`,
+  `MigrateCodeFile`) along with `command_lib/app/migration_util.py`. No
+  command in the 594.0.1 surface used them, and gcloud-go has no equivalent.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
