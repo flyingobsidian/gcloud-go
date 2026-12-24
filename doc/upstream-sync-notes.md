@@ -1141,6 +1141,16 @@ gcloud-go follows the GA track (its `firebase` group carries the GA
   and `revoke-authorization` commands (GA since before 594.0.1); they are
   not part of this sync.
 
+## API Gateway 595.0.0–596.0.2 (#2318)
+
+No code change needed: the only change is to the help of `--enable-streaming`
+on `gcloud api-gateway gateways create`. It gains a paragraph on gateways
+recreated within 34 days of deleting a non-streaming gateway with the same
+ID, which keep non-streaming mode and their hostname unless the flag is
+given. That is server behaviour. gcloud-go's flag help is the one-line
+summary of Python's first paragraph, and the flag still sets
+`streamingMode: STREAMING_MODE_ENABLED` (see the 585.0.0 note below).
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
