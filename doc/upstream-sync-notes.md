@@ -1151,6 +1151,24 @@ given. That is server behaviour. gcloud-go's flag help is the one-line
 summary of Python's first paragraph, and the flag still sets
 `streamingMode: STREAMING_MODE_ENABLED` (see the 585.0.0 note below).
 
+## AlloyDB 595.0.0 (#2320)
+
+No code change needed:
+
+- **AlloyDB Auth Proxy install instructions in `gcloud alloydb connect`
+  download the latest release** (595.0.0) — the URLs in `connect.py` move
+  from `.../alloydb-auth-proxy/v1.17.2` to `.../alloydb-auth-proxy/latest`.
+  gcloud-go has not ported `alloydb connect` (see the 592.0.0 note under
+  AlloyDB 590.0.0–594.0.0).
+- **`instance_helper.py` Agent Pool update logic** (`_UpdateAgentPoolConfig`,
+  595.0.0) — `--agent-pool-min-size`/`--agent-pool-max-size` exist only in
+  alpha and beta, and `_IsAgentPool` is always false on GA because the v1
+  API has no `AGENT_POOL` instance type. So on GA the only effect is an
+  extra instance GET when `--psc-auto-connections` or
+  `--clear-psc-auto-connections` is given, which changes nothing.
+  gcloud-go follows GA, and its `alloydb instances update` takes the body
+  from `--config-file` rather than those flags.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
