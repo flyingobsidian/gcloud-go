@@ -1302,6 +1302,28 @@ views update` (with the matching `command_lib/biglake/arguments.py`
 helpers). `biglake iceberg views` is alpha/beta only, and gcloud-go follows
 the GA track and has not ported it.
 
+## BigQuery 595.0.0–596.0.0 (#2329)
+
+No code change needed:
+
+- **`bq` CLI changes** (595.0.0–596.0.0): Google Auth by default for
+  impersonated and Compute Engine service accounts, `bq update --edition
+  --reservations --capacity_commitments`, `--secret_manager_managed_params`,
+  resource ID/URL and `--location` validation, `bq truncate` and `bq ls
+  --format=csv` fixes, credential redaction in debug output, reading
+  `--connection_credential`/`--connector_configuration`/`--params` from a
+  file, the resumable-upload URL check, the universe-domain warning, and
+  the bundled `requests`/`urllib3`/`httplib2` updates. The standalone `bq`
+  tool is not part of gcloud-go: its `gcloud bq` group only wraps the
+  BigQuery Migration API (`bq migration-workflows`).
+- **`bqms` component 0.2.46** (596.0.0) — packaging only.
+- **New alpha group `gcloud alpha bq migration lineage`** (`describe`,
+  `trace`) and the `bq migration` extractor/translation changes
+  (`--prompt-for-password`, `--password-secret-version`,
+  `--bucket-owner-project`, `--skip-bucket-verification`, and
+  `command_lib`/`api_lib` `bq/migration` updates) — alpha only, and
+  gcloud-go has not ported `bq migration` (see BigQuery 590.0.1–593.0.0).
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
