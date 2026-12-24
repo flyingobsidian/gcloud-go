@@ -33,13 +33,18 @@ func (g *agentIdentityCmds) initAgentIdentity() {
 		g.aiAPCreateCmd, g.aiAPDeleteCmd, g.aiAPDescribeCmd, g.aiAPListCmd, g.aiAPUpdateCmd,
 		g.aiAPEnableCmd, g.aiAPDisableCmd, g.aiAPUndeleteCmd,
 		g.aiAPGetIamCmd, g.aiAPSetIamCmd, g.aiAPAddIamCmd, g.aiAPRemoveIamCmd, g.aiAPTestIamCmd,
-		g.aiASDescribeCmd, g.aiASListCmd,
+		g.aiASDescribeCmd, g.aiASListCmd, g.aiAPResolveAuthzCmd,
 	}
 	for _, c := range locCmds {
 		c.Flags().StringVar(&g.flagAILocation, "location", "", "Location (required)")
 		_ = c.MarkFlagRequired("location")
 		c.Flags().StringVar(&g.flagAIFormat, "format", "", "Output format")
+		addEndpointModeFlag(c, &g.flagAIEndpointMode)
 	}
+
+	g.aiAPResolveAuthzCmd.Flags().StringVar(&g.flagAIClientUserID, "client-user-id", "",
+		"User ID of the client for whom the authorization is resolved (required)")
+	_ = g.aiAPResolveAuthzCmd.MarkFlagRequired("client-user-id")
 
 	// list flags
 	g.aiAPListCmd.Flags().StringVar(&g.flagAIFilter, "filter", "", "Server-side list filter")
@@ -79,6 +84,7 @@ func (g *agentIdentityCmds) initAgentIdentity() {
 		g.aiAPCreateCmd, g.aiAPDeleteCmd, g.aiAPDescribeCmd, g.aiAPListCmd, g.aiAPUpdateCmd,
 		g.aiAPEnableCmd, g.aiAPDisableCmd, g.aiAPUndeleteCmd,
 		g.aiAPGetIamCmd, g.aiAPSetIamCmd, g.aiAPAddIamCmd, g.aiAPRemoveIamCmd, g.aiAPTestIamCmd,
+		g.aiAPResolveAuthzCmd,
 	)
 	g.agentIdentityAccessSummariesCmd.AddCommand(g.aiASDescribeCmd, g.aiASListCmd)
 	g.agentIdentityCmd.AddCommand(g.agentIdentityAuthProvidersCmd, g.agentIdentityAccessSummariesCmd)
@@ -215,7 +221,7 @@ func (g *agentIdentityCmds) runAIAPCreate(cmd *cobra.Command, args []string) err
 	}
 	aiApplyThreeLeggedContinueURI(ap, g.flagAIThreeLeggedOAuthDefContinueURI)
 	ctx := cmd.Context()
-	svc, err := g.inv.clients().AgentIdentity(ctx)
+	svc, err := g.aiService(ctx)
 	if err != nil {
 		return err
 	}
@@ -234,7 +240,7 @@ func (g *agentIdentityCmds) runAIAPDelete(cmd *cobra.Command, args []string) err
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := g.inv.clients().AgentIdentity(ctx)
+	svc, err := g.aiService(ctx)
 	if err != nil {
 		return err
 	}
@@ -251,7 +257,7 @@ func (g *agentIdentityCmds) runAIAPDescribe(cmd *cobra.Command, args []string) e
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := g.inv.clients().AgentIdentity(ctx)
+	svc, err := g.aiService(ctx)
 	if err != nil {
 		return err
 	}
@@ -268,7 +274,7 @@ func (g *agentIdentityCmds) runAIAPList(cmd *cobra.Command, args []string) error
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := g.inv.clients().AgentIdentity(ctx)
+	svc, err := g.aiService(ctx)
 	if err != nil {
 		return err
 	}
@@ -319,7 +325,7 @@ func (g *agentIdentityCmds) runAIAPUpdate(cmd *cobra.Command, args []string) err
 		mask = joinMask(nonEmptyJSONFields(ap))
 	}
 	ctx := cmd.Context()
-	svc, err := g.inv.clients().AgentIdentity(ctx)
+	svc, err := g.aiService(ctx)
 	if err != nil {
 		return err
 	}
@@ -341,7 +347,7 @@ func (g *agentIdentityCmds) runAIAPEnable(cmd *cobra.Command, args []string) err
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := g.inv.clients().AgentIdentity(ctx)
+	svc, err := g.aiService(ctx)
 	if err != nil {
 		return err
 	}
@@ -360,7 +366,7 @@ func (g *agentIdentityCmds) runAIAPDisable(cmd *cobra.Command, args []string) er
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := g.inv.clients().AgentIdentity(ctx)
+	svc, err := g.aiService(ctx)
 	if err != nil {
 		return err
 	}
@@ -379,7 +385,7 @@ func (g *agentIdentityCmds) runAIAPUndelete(cmd *cobra.Command, args []string) e
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := g.inv.clients().AgentIdentity(ctx)
+	svc, err := g.aiService(ctx)
 	if err != nil {
 		return err
 	}
@@ -400,7 +406,7 @@ func (g *agentIdentityCmds) runAIAPGetIam(cmd *cobra.Command, args []string) err
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := g.inv.clients().AgentIdentity(ctx)
+	svc, err := g.aiService(ctx)
 	if err != nil {
 		return err
 	}
@@ -422,7 +428,7 @@ func (g *agentIdentityCmds) runAIAPSetIam(cmd *cobra.Command, args []string) err
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := g.inv.clients().AgentIdentity(ctx)
+	svc, err := g.aiService(ctx)
 	if err != nil {
 		return err
 	}
@@ -441,7 +447,7 @@ func (g *agentIdentityCmds) runAIAPAddIam(cmd *cobra.Command, args []string) err
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := g.inv.clients().AgentIdentity(ctx)
+	svc, err := g.aiService(ctx)
 	if err != nil {
 		return err
 	}
@@ -470,7 +476,7 @@ func (g *agentIdentityCmds) runAIAPRemoveIam(cmd *cobra.Command, args []string) 
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := g.inv.clients().AgentIdentity(ctx)
+	svc, err := g.aiService(ctx)
 	if err != nil {
 		return err
 	}
@@ -498,7 +504,7 @@ func (g *agentIdentityCmds) runAIAPTestIam(cmd *cobra.Command, args []string) er
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := g.inv.clients().AgentIdentity(ctx)
+	svc, err := g.aiService(ctx)
 	if err != nil {
 		return err
 	}
@@ -518,7 +524,7 @@ func (g *agentIdentityCmds) runAIASDescribe(cmd *cobra.Command, args []string) e
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := g.inv.clients().AgentIdentity(ctx)
+	svc, err := g.aiService(ctx)
 	if err != nil {
 		return err
 	}
@@ -535,7 +541,7 @@ func (g *agentIdentityCmds) runAIASList(cmd *cobra.Command, args []string) error
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := g.inv.clients().AgentIdentity(ctx)
+	svc, err := g.aiService(ctx)
 	if err != nil {
 		return err
 	}
@@ -576,6 +582,9 @@ type agentIdentityCmds struct {
 
 	agentIdentityCmd                     *cobra.Command
 	flagAILocation                       string
+	flagAIEndpointMode                   string
+	flagAIClientUserID                   string
+	aiAPResolveAuthzCmd                  *cobra.Command
 	flagAIFormat                         string
 	flagAIFilter                         string
 	flagAIConfigFile                     string
@@ -689,6 +698,11 @@ func newAgentIdentityCmds(inv *invocation) *agentIdentityCmds {
 	g.aiAPTestIamCmd = &cobra.Command{
 		Use: "test-iam-permissions AUTH_PROVIDER", Short: "Test IAM permissions on an auth provider",
 		Args: cobra.ExactArgs(1), RunE: g.runAIAPTestIam,
+	}
+	g.aiAPResolveAuthzCmd = &cobra.Command{
+		Use: "resolve-authorization AUTH_PROVIDER", Short: "Resolve authorization for a user on an auth provider",
+		Long: "Resolve an authorization for a user on an auth provider, creating one if it does not exist or returning an existing one.",
+		Args: cobra.ExactArgs(1), RunE: g.runAIAPResolveAuthz,
 	}
 	g.agentIdentityAccessSummariesCmd = &cobra.Command{
 		Use:   "access-summaries",

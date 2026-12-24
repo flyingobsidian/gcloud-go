@@ -74,24 +74,6 @@ func TestAIAuthorizationName(t *testing.T) {
 	}
 }
 
-func TestAIAuthzEndpoint(t *testing.T) {
-	cases := map[string]string{
-		"":                   "",
-		"global":             "",
-		"regional-preferred": "",
-		"regional":           "https://agentidentity.us-central1.rep.googleapis.com/",
-	}
-	for mode, want := range cases {
-		got, err := aiAuthzEndpoint(mode, "us-central1")
-		if err != nil || got != want {
-			t.Errorf("mode %q: got %q, %v; want %q", mode, got, err, want)
-		}
-	}
-	if _, err := aiAuthzEndpoint("bogus", "us-central1"); err == nil {
-		t.Fatal("expected error for invalid endpoint mode")
-	}
-}
-
 func TestAIAuthzAddBinding(t *testing.T) {
 	pol := &agentidentity.Policy{Bindings: []*agentidentity.Binding{
 		{Role: "roles/a", Members: []string{"user:x"}},
