@@ -34,6 +34,7 @@ func (g *agentIdentityCmds) initAgentIdentity() {
 		g.aiAPEnableCmd, g.aiAPDisableCmd, g.aiAPUndeleteCmd,
 		g.aiAPGetIamCmd, g.aiAPSetIamCmd, g.aiAPAddIamCmd, g.aiAPRemoveIamCmd, g.aiAPTestIamCmd,
 		g.aiASDescribeCmd, g.aiASListCmd, g.aiAPResolveAuthzCmd,
+		g.aiAPQueryCmd, g.aiAPQueryWorkloadsCmd, g.aiAPRevokeAuthzCmd,
 	}
 	for _, c := range locCmds {
 		c.Flags().StringVar(&g.flagAILocation, "location", "", "Location (required)")
@@ -84,7 +85,7 @@ func (g *agentIdentityCmds) initAgentIdentity() {
 		g.aiAPCreateCmd, g.aiAPDeleteCmd, g.aiAPDescribeCmd, g.aiAPListCmd, g.aiAPUpdateCmd,
 		g.aiAPEnableCmd, g.aiAPDisableCmd, g.aiAPUndeleteCmd,
 		g.aiAPGetIamCmd, g.aiAPSetIamCmd, g.aiAPAddIamCmd, g.aiAPRemoveIamCmd, g.aiAPTestIamCmd,
-		g.aiAPResolveAuthzCmd,
+		g.aiAPResolveAuthzCmd, g.aiAPQueryCmd, g.aiAPQueryWorkloadsCmd, g.aiAPRevokeAuthzCmd,
 	)
 	g.agentIdentityAccessSummariesCmd.AddCommand(g.aiASDescribeCmd, g.aiASListCmd)
 	g.agentIdentityCmd.AddCommand(g.agentIdentityAuthProvidersCmd, g.agentIdentityAccessSummariesCmd)
@@ -585,6 +586,11 @@ type agentIdentityCmds struct {
 	flagAIEndpointMode                   string
 	flagAIClientUserID                   string
 	aiAPResolveAuthzCmd                  *cobra.Command
+	flagAIWorkloadID                     string
+	flagAIUserID                         string
+	aiAPQueryCmd                         *cobra.Command
+	aiAPQueryWorkloadsCmd                *cobra.Command
+	aiAPRevokeAuthzCmd                   *cobra.Command
 	flagAIFormat                         string
 	flagAIFilter                         string
 	flagAIConfigFile                     string
@@ -740,7 +746,9 @@ func newAgentIdentityCmds(inv *invocation) *agentIdentityCmds {
 		Use: "test-iam-permissions AUTHORIZATION", Short: "Test IAM permissions for an Agent Identity authorization",
 		Args: cobra.ExactArgs(1), RunE: g.runAIAuthzTestIam,
 	}
+	g.newAgentIdentityQueryCmds()
 	g.initAgentIdentity()
+	g.initAgentIdentityQuery()
 	g.initAgentIdentityAuthorizations()
 	return g
 }

@@ -1137,9 +1137,9 @@ gcloud-go follows the GA track (its `firebase` group carries the GA
   through `inv.rawConfigCall`, since the vendored agentidentity v1 client
   has no `ResolveAuthorization`, and prints the response (`authorization:
   NAME`).
-- gcloud-go still lacks the GA `auth-providers query`, `query-workloads`
-  and `revoke-authorization` commands (GA since before 594.0.1); they are
-  not part of this sync.
+- The GA `auth-providers query`, `query-workloads` and
+  `revoke-authorization` commands (GA since before 594.0.1) were not part of
+  this sync; #2390 added them.
 
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
