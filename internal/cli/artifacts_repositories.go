@@ -48,6 +48,8 @@ func (s *artifactsCmds) initArtifactsRepositories() {
 	s.artifactsRepositoriesDeleteCmd.Flags().BoolVar(&s.flagArtRepoAsync, "async", false, "Return without waiting for operation")
 	s.artifactsRepositoriesListCmd.Flags().StringVar(&s.flagArtRepoFilter, "filter", "", "Filter expression")
 	s.artifactsRepositoriesListCmd.Flags().Int64Var(&s.flagArtRepoPageSize, "page-size", 0, "Page size")
+	s.artifactsRepositoriesListCmd.Flags().Int64Var(&s.flagArtRepoLimit, "limit", 0,
+		"Maximum number of resources to list. The default is unlimited.")
 
 	s.artifactsRepositoriesUpdateCmd.Flags().StringVar(&s.flagArtRepoConfigFile, "config-file", "", "YAML/JSON body for the Repository update (required)")
 	s.artifactsRepositoriesUpdateCmd.Flags().StringVar(&s.flagArtRepoMask, "update-mask", "", "Fields to update")
@@ -218,30 +220,52 @@ func (s *artifactsCmds) runArtifactsRepositoriesList(cmd *cobra.Command, args []
 		return err
 	}
 	parent := artLocationParent(project, s.flagArtRepoLocation)
-	var all []*artifactregistry.Repository
-	token := ""
-	for {
+	all, err := listArtRepos(func(pageSize int64, token string) (*artifactregistry.ListRepositoriesResponse, error) {
 		call := svc.Projects.Locations.Repositories.List(parent).Context(ctx)
 		if s.flagArtRepoFilter != "" {
 			call = call.Filter(s.flagArtRepoFilter)
 		}
-		if s.flagArtRepoPageSize > 0 {
-			call = call.PageSize(s.flagArtRepoPageSize)
+		if pageSize > 0 {
+			call = call.PageSize(pageSize)
 		}
 		if token != "" {
 			call = call.PageToken(token)
 		}
-		resp, err := call.Do()
-		if err != nil {
-			return fmt.Errorf("listing repositories: %w", err)
+		return call.Do()
+	}, s.flagArtRepoPageSize, s.flagArtRepoLimit)
+	if err != nil {
+		return fmt.Errorf("listing repositories: %w", err)
+	}
+	return emitFormattedTo(s.inv.stdout, all, s.flagArtRepoFormat)
+}
+
+// listArtRepos pages through repositories as apitools' YieldFromList does
+// with gcloud-python's --limit (595.0.0): each request asks for at most the
+// remaining limit (when --page-size is set) and paging stops once limit
+// repositories have been read. limit 0 means no limit.
+func listArtRepos(page func(pageSize int64, token string) (*artifactregistry.ListRepositoriesResponse, error), pageSize, limit int64) ([]*artifactregistry.Repository, error) {
+	var all []*artifactregistry.Repository
+	token := ""
+	for {
+		size := pageSize
+		if remaining := limit - int64(len(all)); limit > 0 && size > remaining {
+			size = remaining
 		}
-		all = append(all, resp.Repositories...)
+		resp, err := page(size, token)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range resp.Repositories {
+			all = append(all, r)
+			if limit > 0 && int64(len(all)) >= limit {
+				return all, nil
+			}
+		}
 		if resp.NextPageToken == "" {
-			break
+			return all, nil
 		}
 		token = resp.NextPageToken
 	}
-	return emitFormattedTo(s.inv.stdout, all, s.flagArtRepoFormat)
 }
 
 func (s *artifactsCmds) runArtifactsRepositoriesUpdate(cmd *cobra.Command, args []string) error {

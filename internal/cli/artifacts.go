@@ -858,6 +858,7 @@ type artifactsCmds struct {
 	flagArtRepoFormat                       string
 	flagArtRepoFilter                       string
 	flagArtRepoPageSize                     int64
+	flagArtRepoLimit                        int64
 	flagArtRepoConfigFile                   string
 	flagArtRepoMask                         string
 	flagArtRepoAsync                        bool

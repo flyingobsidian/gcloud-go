@@ -1219,6 +1219,37 @@ create` are help examples only (`--location=global` instead of
 `us-central1`, plus a `--with-default-evaluation` example on `flags
 create`). gcloud-go has not ported `app-lifecycle-manager flags`.
 
+## Artifact Registry 595.0.0 (#2325)
+
+- **`gcloud artifacts repositories list` applies `--limit` while paging**
+  (595.0.0) — gcloud-go's `repositories list` had no `--limit`. It now has
+  one and pages as apitools' `YieldFromList` does: each request asks for at
+  most the remaining limit when `--page-size` is set, and no further pages
+  are fetched once the limit is reached (`listArtRepos`). gcloud-go lists
+  one location with a server-side `--filter` and has no `--sort-by`, so
+  Python's fallbacks that drop the server limit (client-side filtering,
+  multi-key sort) don't arise.
+- **`print-settings` serializes the active service account's credentials**
+  (`print_settings/credentials.py`) — instead of reading
+  `legacy_credentials/ACCOUNT/adc.json`, Python base64-encodes
+  `creds.ADC(cred).adc` as `json.dumps(sort_keys=True, indent=2)`. gcloud-go
+  used to encode the stored key file as is. It now builds the same
+  seven-field ADC (`type`, `client_email`, `private_key_id`, `private_key`,
+  `client_id`, the effective `token_uri`, and `universe_domain`, which
+  defaults to `googleapis.com`) with the same layout
+  (`artServiceAccountADC`). `--json-key` files are still encoded as is, as
+  in Python.
+- **Universe-aware Docker URI parsing** (`docker_util.py`,
+  `vulnerabilities/list.py` now `UniverseCompatible`, `endpoint_util.py`)
+  — the regexes and `repo_index` logic are unchanged in the default
+  universe. gcloud-go's artifacts commands support only the default
+  universe, so nothing changes.
+- **Ruby versions in the vulnerability scan of `versions describe`**
+  (`version_util.py`) — gcloud-go's `versions describe` does not show the
+  package vulnerability scan.
+- `util.py` lazily imports `upgrade_util`; `vpcsc-config` and
+  `requests.py` changes are help text only.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
