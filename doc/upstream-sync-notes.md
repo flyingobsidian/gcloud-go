@@ -1169,6 +1169,16 @@ No code change needed:
   gcloud-go follows GA, and its `alloydb instances update` takes the body
   from `--config-file` rather than those flags.
 
+## Anthos 595.0.0–596.0.2 (#2321)
+
+No code change needed: both items are rebuilds of separately shipped Go
+binaries, not changes to the `gcloud anthos` command surface:
+
+- **`anthoscli` 0.2.63, built with Go 1.26.11** (595.0.0) — gcloud-go does
+  not bundle `anthoscli` (see Anthos 588.0.0 below).
+- **`nomos` 1.26.1-rc.1, built with Go 1.26.12** (596.0.2) — the `nomos`
+  component (Config Sync CLI) is not bundled with gcloud-go either.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
