@@ -20,7 +20,7 @@ func assuredFreshCmd(t *testing.T, flags ...string) *cobra.Command {
 		"framework-major-revision", "target-project", "target-folder", "new-project-config",
 		"new-folder-config", "cloud-control-config", "cloud-control-configs-from-file",
 		"cmek-key-ring", "cmek-dedicated-project-config", "description", "workload-id",
-		"external-identifier", "async", "etag"} {
+		"external-identifier", "async", "etag", "kaj-enrollment-type"} {
 		c.Flags().String(f, "", "")
 	}
 	for _, f := range flags {
@@ -49,6 +49,11 @@ func TestAssuredValidateCreateFlags(t *testing.T) {
 		{"v2", []string{"framework", "target-folder", "display-name"}, nil,
 			"Invalid value for [--display-name]: Flag cannot be used with --version=v2."},
 		{"v2", []string{"framework", "target-folder", "workload-id"}, []string{"w"}, "At most one of [[WORKLOAD] --external-identifier | --workload-id]"},
+		{"v2", []string{"framework", "target-project", "kaj-enrollment-type"}, nil,
+			"Missing required argument [--cloud-control-config]: One of --cloud-control-config or --cloud-control-configs-from-file must be specified when configuring --kaj-enrollment-type."},
+		{"v2", []string{"framework", "target-project", "kaj-enrollment-type", "cloud-control-config"}, nil, ""},
+		{"v1", []string{"display-name", "compliance-regime", "billing-account", "kaj-enrollment-type"}, nil,
+			"Invalid value for [--kaj-enrollment-type]: Flag cannot be used with --version=v1. The --kaj-enrollment-type flag is only supported with --version=v2."},
 	}
 	for _, tc := range cases {
 		err := assuredValidateCreateFlags(assuredFreshCmd(t, tc.flags...), tc.args, tc.version)
@@ -63,8 +68,19 @@ func TestAssuredValidateCreateFlags(t *testing.T) {
 
 func TestAssuredValidateUpdateAndDeleteFlags(t *testing.T) {
 	if err := assuredValidateUpdateFlags(assuredFreshCmd(t, "framework-major-revision"), "v2"); err == nil ||
-		!strings.Contains(err.Error(), "[--cloud-control-config]") {
+		!strings.Contains(err.Error(), "must be specified when updating --framework-major-revision.") {
 		t.Errorf("v2 update without controls: %v", err)
+	}
+	if err := assuredValidateUpdateFlags(assuredFreshCmd(t, "async"), "v2"); err == nil ||
+		!strings.Contains(err.Error(), "At least one update field (--cloud-control-config, --cloud-control-configs-from-file, or --kaj-enrollment-type)") {
+		t.Errorf("v2 update without fields: %v", err)
+	}
+	if err := assuredValidateUpdateFlags(assuredFreshCmd(t, "kaj-enrollment-type"), "v2"); err != nil {
+		t.Errorf("v2 KAJ-only update: %v", err)
+	}
+	if err := assuredValidateUpdateFlags(assuredFreshCmd(t, "kaj-enrollment-type", "display-name"), "v1"); err == nil ||
+		!strings.Contains(err.Error(), "[--kaj-enrollment-type]") {
+		t.Errorf("v1 update with --kaj-enrollment-type: %v", err)
 	}
 	if err := assuredValidateUpdateFlags(assuredFreshCmd(t, "cloud-control-config", "async"), "v2"); err != nil {
 		t.Errorf("v2 update: %v", err)
@@ -200,5 +216,39 @@ func TestAssuredWorkloadRef(t *testing.T) {
 	}
 	if got := assuredRegionOf(full); got != "us-central1" {
 		t.Errorf("assuredRegionOf = %q", got)
+	}
+}
+
+func TestAssuredKajEnrollmentType(t *testing.T) {
+	for in, want := range map[string]string{
+		"key-access-transparency-enabled":  "KEY_ACCESS_TRANSPARENCY_ENABLED",
+		"key-access-transparency-disabled": "KEY_ACCESS_TRANSPARENCY_DISABLED",
+	} {
+		if got, err := assuredKajEnrollmentType(in); err != nil || got != want {
+			t.Errorf("%s: got %q, %v; want %q", in, got, err, want)
+		}
+	}
+	_, err := assuredKajEnrollmentType("kaj-enrollment-type-unspecified")
+	want := "argument --kaj-enrollment-type: Invalid choice: 'kaj-enrollment-type-unspecified'.\n\nValid choices are [key-access-transparency-disabled, key-access-transparency-enabled]."
+	if err == nil || err.Error() != want {
+		t.Errorf("err = %v, want %q", err, want)
+	}
+}
+
+func TestAssuredV2UpdateBodyKajOnly(t *testing.T) {
+	grp := newAssuredCmds(legacyTestInvocation())
+	cmd := grp.assuredWorkloadUpdateCmd
+	if err := cmd.Flags().Set("kaj-enrollment-type", "key-access-transparency-disabled"); err != nil {
+		t.Fatal(err)
+	}
+	body, mask, err := grp.assuredV2UpdateBody(cmd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := map[string]any{"kajEnrollmentType": "KEY_ACCESS_TRANSPARENCY_DISABLED"}; !reflect.DeepEqual(body, want) {
+		t.Errorf("body = %v, want %v", body, want)
+	}
+	if want := []string{"kaj_enrollment_type"}; !reflect.DeepEqual(mask, want) {
+		t.Errorf("mask = %v, want %v", mask, want)
 	}
 }

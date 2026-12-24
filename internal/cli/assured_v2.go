@@ -52,6 +52,7 @@ func assuredV2OnlyCreateFlags() []assuredVersionFlag {
 		{"description", "Use '--display-name' when creating V1 workloads."},
 		{"workload-id", "Explicit workload-id is only supported in V2 workloads."},
 		{"async", "Asynchronous operations are only supported on V2 workloads."},
+		{"kaj-enrollment-type", "The --kaj-enrollment-type flag is only supported with --version=v2."},
 	}
 }
 
@@ -67,7 +68,17 @@ func assuredV2OnlyUpdateFlags() []assuredVersionFlag {
 		{"cloud-control-config", "Cloud control configs are only supported on V2 workloads."},
 		{"cloud-control-configs-from-file", "Cloud control configs are only supported on V2 workloads."},
 		{"async", "Asynchronous operations are only supported on V2 workloads."},
+		{"kaj-enrollment-type", "The --kaj-enrollment-type flag is only supported with --version=v2."},
 	}
+}
+
+// assuredKajEnrollmentType maps --kaj-enrollment-type to the V2 Workload's
+// kajEnrollmentType enum (596.0.0).
+func assuredKajEnrollmentType(v string) (string, error) {
+	return arChoice("kaj-enrollment-type", v, map[string]string{
+		"key-access-transparency-enabled":  "KEY_ACCESS_TRANSPARENCY_ENABLED",
+		"key-access-transparency-disabled": "KEY_ACCESS_TRANSPARENCY_DISABLED",
+	}, []string{"key-access-transparency-disabled", "key-access-transparency-enabled"})
 }
 
 func (g *assuredCmds) initAssuredV2() {
@@ -112,8 +123,15 @@ func (g *assuredCmds) initAssuredV2() {
 		"KMS Key Ring resource path for Customer-Managed Encryption Keys (V2)")
 	c.Flags().StringToStringVar(&g.flagAssuredCmekDedicated, "cmek-dedicated-project-config", nil,
 		"Dedicated KMS project configuration: project_id, billing_account, display_name (valid only with folder targets)")
+	c.Flags().StringVar(&g.flagAssuredKajEnrollment, "kaj-enrollment-type", "",
+		"Key Access Transparency (KAT) enrollment type for the workload (V2): key-access-transparency-enabled or "+
+			"key-access-transparency-disabled. If omitted, KAT is enabled by default for eligible frameworks deployed in "+
+			"preventive mode. At least one cloud control must use PREVENTIVE enforcement mode.")
 
 	ccFlags(g.assuredWorkloadUpdateCmd)
+	g.assuredWorkloadUpdateCmd.Flags().StringVar(&g.flagAssuredKajEnrollment, "kaj-enrollment-type", "",
+		"Updated Key Access Transparency (KAT) enrollment type for the workload (V2): key-access-transparency-enabled "+
+			"or key-access-transparency-disabled. At least one cloud control must use PREVENTIVE enforcement mode.")
 }
 
 // assuredAPIVersion validates and returns --version.
@@ -157,6 +175,9 @@ func assuredValidateCreateFlags(cmd *cobra.Command, args []string, version strin
 		if !changed("target-project") && !changed("target-folder") && !changed("new-project-config") && !changed("new-folder-config") {
 			return fmt.Errorf("Missing required argument [--target-project]: One of --target-project, --target-folder, --new-project-config, or --new-folder-config is required for V2 workloads.")
 		}
+		if changed("kaj-enrollment-type") && !changed("cloud-control-config") && !changed("cloud-control-configs-from-file") {
+			return fmt.Errorf("Missing required argument [--cloud-control-config]: One of --cloud-control-config or --cloud-control-configs-from-file must be specified when configuring --kaj-enrollment-type.")
+		}
 		return nil
 	}
 	if len(args) > 0 {
@@ -180,8 +201,12 @@ func assuredValidateUpdateFlags(cmd *cobra.Command, version string) error {
 	}
 	changed := cmd.Flags().Changed
 	if version == "v2" {
-		if !changed("cloud-control-config") && !changed("cloud-control-configs-from-file") {
-			return fmt.Errorf("Missing required argument [--cloud-control-config]: One of --cloud-control-config or --cloud-control-configs-from-file must be specified when updating V2 workloads.")
+		hasControls := changed("cloud-control-config") || changed("cloud-control-configs-from-file")
+		if changed("framework-major-revision") && !hasControls {
+			return fmt.Errorf("Missing required argument [--cloud-control-config]: One of --cloud-control-config or --cloud-control-configs-from-file must be specified when updating --framework-major-revision.")
+		}
+		if !hasControls && !changed("kaj-enrollment-type") {
+			return fmt.Errorf("Missing required argument [--cloud-control-config]: At least one update field (--cloud-control-config, --cloud-control-configs-from-file, or --kaj-enrollment-type) must be specified when updating V2 workloads.")
 		}
 		return nil
 	}
@@ -580,6 +605,13 @@ func (g *assuredCmds) runAssuredWorkloadCreateV2(cmd *cobra.Command, args []stri
 	if g.flagAssuredDescription != "" {
 		body["description"] = g.flagAssuredDescription
 	}
+	if cmd.Flags().Changed("kaj-enrollment-type") {
+		kaj, err := assuredKajEnrollmentType(g.flagAssuredKajEnrollment)
+		if err != nil {
+			return err
+		}
+		body["kajEnrollmentType"] = kaj
+	}
 	q := url.Values{}
 	workloadID := g.flagAssuredWorkloadID
 	if len(args) > 0 {
@@ -623,24 +655,45 @@ func (g *assuredCmds) runAssuredWorkloadCreateV2(cmd *cobra.Command, args []stri
 	return nil
 }
 
-func (g *assuredCmds) runAssuredWorkloadUpdateV2(cmd *cobra.Command, name string) error {
+// assuredV2UpdateBody builds the V2 workload patch body and its update mask
+// from the flags set on cmd, as CreateAssuredWorkloadForUpdateV2 and
+// CreateUpdateMaskV2 do.
+func (g *assuredCmds) assuredV2UpdateBody(cmd *cobra.Command) (map[string]any, []string, error) {
 	body := map[string]any{}
 	var mask []string
 	if cmd.Flags().Changed("framework-major-revision") {
 		body["framework"] = map[string]any{"majorRevisionId": g.flagAssuredFrameworkRevision}
 		mask = append(mask, "framework.major_revision_id")
 	}
-	ccs, err := g.assuredCloudControlConfigs()
-	if err != nil {
-		return err
+	if cmd.Flags().Changed("cloud-control-config") || cmd.Flags().Changed("cloud-control-configs-from-file") {
+		ccs, err := g.assuredCloudControlConfigs()
+		if err != nil {
+			return nil, nil, err
+		}
+		if ccs == nil {
+			ccs = []map[string]any{}
+		}
+		body["cloudControlConfigs"] = ccs
+		mask = append(mask, "cloud_control_configs")
 	}
-	if ccs == nil {
-		ccs = []map[string]any{}
+	if cmd.Flags().Changed("kaj-enrollment-type") {
+		kaj, err := assuredKajEnrollmentType(g.flagAssuredKajEnrollment)
+		if err != nil {
+			return nil, nil, err
+		}
+		body["kajEnrollmentType"] = kaj
+		mask = append(mask, "kaj_enrollment_type")
 	}
-	body["cloudControlConfigs"] = ccs
-	mask = append(mask, "cloud_control_configs")
 	if cmd.Flags().Changed("etag") {
 		body["etag"] = g.flagAssuredEtag
+	}
+	return body, mask, nil
+}
+
+func (g *assuredCmds) runAssuredWorkloadUpdateV2(cmd *cobra.Command, name string) error {
+	body, mask, err := g.assuredV2UpdateBody(cmd)
+	if err != nil {
+		return err
 	}
 	q := url.Values{}
 	q.Set("updateMask", strings.Join(mask, ","))
