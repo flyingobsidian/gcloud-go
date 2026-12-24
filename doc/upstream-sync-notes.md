@@ -1101,6 +1101,23 @@ gcloud-go follows the GA track (its `firebase` group carries the GA
   ending** (596.0.0) and **`skaffold`/`minikube` dropped from the Snap
   package** (595.0.0) — packaging only; gcloud-go is a static Go binary.
 
+## AI Platform 596.0.0 (#2317)
+
+- **`--ignore-conflicts` on `gcloud ai semantic-governance-policies
+  create|update`** (596.0.0) — sent as the `ignoreConflicts` query parameter
+  (`googleapi.QueryParameter`, since the vendored aiplatform v1 client does
+  not have it yet). Python adds the flag on GA only; gcloud-go has one track.
+- **Conflicting policies listed when the conflict check blocks a save**
+  (596.0.0) — the server returns the create/patch operation already done;
+  when it failed with ErrorInfo reason
+  `SEMANTIC_GOVERNANCE_POLICY_CONFLICTS_FOUND`, gcloud-go fails with
+  Python's `PolicyConflictsError` text (`Policy [ID] wasn't saved: ...`,
+  one block per finding, ending `To save it anyway, run the command again
+  with --ignore-conflicts.`), printed as is. Non-blocking findings and a
+  `FAILED` check are logged as Python's two warnings
+  (`aiSGPReportPolicyAnalysis` in `internal/cli/ai_semantic_governance.go`).
+  Other operation errors are left alone, as before.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
