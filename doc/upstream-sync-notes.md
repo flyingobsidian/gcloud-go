@@ -1294,6 +1294,14 @@ create`). gcloud-go has not ported `app-lifecycle-manager flags`.
   generate` and `enrollments add` (location in the suggested enroll
   command) are not ported (they are stubs in gcloud-go).
 
+## BigLake 596.0.0 (#2328)
+
+No code change needed: `--update-from-file`, `--update-representations` and
+`--remove-representations` were added to `gcloud beta biglake iceberg
+views update` (with the matching `command_lib/biglake/arguments.py`
+helpers). `biglake iceberg views` is alpha/beta only, and gcloud-go follows
+the GA track and has not ported it.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
