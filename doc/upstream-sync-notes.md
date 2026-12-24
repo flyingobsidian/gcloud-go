@@ -1118,6 +1118,29 @@ gcloud-go follows the GA track (its `firebase` group carries the GA
   (`aiSGPReportPolicyAnalysis` in `internal/cli/ai_semantic_governance.go`).
   Other operation errors are left alone, as before.
 
+## Agent Identity 595.0.0–596.0.0 (#2319)
+
+- **Regional endpoints (REP) for `gcloud agent-identity`** (595.0.0) —
+  every command is now `regional_endpoint_compatibility: SUPPORTED`, so
+  `--endpoint-mode` is on all `auth-providers` and `access-summaries`
+  commands as well as the `authorizations` ones. They share
+  `regionalEndpoint` with the `regional/endpoint_mode` property fallback
+  (`internal/cli/agent_identity_endpoint.go`); the `authorizations`
+  commands, which ignored the property, now honour it too. The 596.0.2 API
+  map lists agentidentity endpoints for `us`, `eu`, `us-central1`,
+  `us-east1`, `us-east4`, `us-east7`, `us-west1` and `us-west8`, so
+  `regional-preferred` now picks `agentidentity.LOCATION.rep.googleapis.com`
+  there (it was always global before).
+- **`auth-providers resolve-authorization` promoted to GA** (596.0.0) —
+  ported: `resolve-authorization AUTH_PROVIDER --client-user-id=ID
+  --location=L` POSTs `v1/NAME:resolveAuthorization` with `clientUserId`
+  through `inv.rawConfigCall`, since the vendored agentidentity v1 client
+  has no `ResolveAuthorization`, and prints the response (`authorization:
+  NAME`).
+- gcloud-go still lacks the GA `auth-providers query`, `query-workloads`
+  and `revoke-authorization` commands (GA since before 594.0.1); they are
+  not part of this sync.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on

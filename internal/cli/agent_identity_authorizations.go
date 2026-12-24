@@ -28,12 +28,6 @@ import (
 // IAM spec in the reference YAML sets enable_condition: false, so the binding
 // commands take no condition flags.
 
-const (
-	aiEndpointModeGlobal            = "global"
-	aiEndpointModeRegional          = "regional"
-	aiEndpointModeRegionalPreferred = "regional-preferred"
-)
-
 func (g *agentIdentityCmds) initAgentIdentityAuthorizations() {
 	all := []*cobra.Command{g.aiAuthzGetIamCmd, g.aiAuthzSetIamCmd, g.aiAuthzAddIamCmd, g.aiAuthzRemoveIamCmd, g.aiAuthzTestIamCmd}
 	for _, c := range all {
@@ -41,8 +35,7 @@ func (g *agentIdentityCmds) initAgentIdentityAuthorizations() {
 		// they are only needed when AUTHORIZATION is not a full resource name.
 		c.Flags().StringVar(&g.flagAIAuthzLocation, "location", "", "The location id of the authorization resource")
 		c.Flags().StringVar(&g.flagAIAuthzAuthProvider, "auth-provider", "", "The authProvider id of the authorization resource")
-		c.Flags().StringVar(&g.flagAIAuthzEndpointMode, "endpoint-mode", "",
-			"Endpoint mode: global (default), regional, or regional-preferred")
+		addEndpointModeFlag(c, &g.flagAIAuthzEndpointMode)
 	}
 
 	// get-iam-policy is a ListCommand in gcloud-python. The policy is a single
@@ -94,25 +87,6 @@ func (g *agentIdentityCmds) aiAuthorizationName(arg string) (string, error) {
 		project, g.flagAIAuthzLocation, g.flagAIAuthzAuthProvider, arg), nil
 }
 
-// aiAuthzEndpoint returns the base URL override for the given endpoint mode
-// and location, or "" for the global endpoint. It mirrors gcloud-python's
-// _ShouldUseRegionalEndpoints for a command annotated
-// regional_endpoint_compatibility: SUPPORTED. The 589.0.0 API map lists no
-// known regional endpoints for agentidentity, so regional-preferred always
-// resolves to global, while an explicit regional request is let through to
-// the {service}.{region}.rep.googleapis.com form.
-func aiAuthzEndpoint(mode, location string) (string, error) {
-	switch mode {
-	case "", aiEndpointModeGlobal, aiEndpointModeRegionalPreferred:
-		return "", nil
-	case aiEndpointModeRegional:
-		return fmt.Sprintf("https://agentidentity.%s.rep.googleapis.com/", location), nil
-	default:
-		return "", fmt.Errorf("argument --endpoint-mode: Invalid choice: '%s'. Valid choices are [%s, %s, %s]",
-			mode, aiEndpointModeGlobal, aiEndpointModeRegional, aiEndpointModeRegionalPreferred)
-	}
-}
-
 // aiAuthzService resolves the authorization name and returns a v1 client
 // pointed at the endpoint selected by --endpoint-mode.
 func (g *agentIdentityCmds) aiAuthzService(ctx context.Context, arg string) (*agentidentity.Service, string, error) {
@@ -120,7 +94,7 @@ func (g *agentIdentityCmds) aiAuthzService(ctx context.Context, arg string) (*ag
 	if err != nil {
 		return nil, "", err
 	}
-	endpoint, err := aiAuthzEndpoint(g.flagAIAuthzEndpointMode, strings.Split(name, "/")[3])
+	endpoint, err := g.aiEndpointFor(g.flagAIAuthzEndpointMode, strings.Split(name, "/")[3])
 	if err != nil {
 		return nil, "", err
 	}
