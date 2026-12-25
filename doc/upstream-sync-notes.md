@@ -1588,6 +1588,21 @@ No code change needed:
   `--msdtc-host-mappings`, `--semi-managed-sql-server`).
 - **Hidden `sql instances start` / `stop`** are alpha only.
 
+## Cloud Services 595.0.0–596.0.2 (#2351)
+
+No code change needed:
+
+- `services api-keys create|delete|get-key-string|update` gain an
+  `@express_hooks.TrackCommand` decorator for `cloud-express.yaml` tracking,
+  which gcloud-go has not ported (see Cloud Run, #2349).
+- The new `common_flags.py` flags (`--key`, `--key-string-id`,
+  `--create-key-string`, `--description`, `--expire-time`, `--clear-expiry`,
+  `--reason`, `--etag`, ...) and the `apikeys.py` v3 helpers are for the
+  API Keys v3 / alpha commands. The GA `add_key_create_args` /
+  `add_key_update_args` / `add_key_undelete_args` defaults keep the v2
+  behaviour, so the GA commands are unchanged.
+- `services identity create` is help text only, and not in gcloud-go.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
