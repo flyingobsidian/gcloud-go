@@ -1518,6 +1518,18 @@ source object's generation from the upload response's `x-goog-generation`
 header (`source_util.UploadToGeneratedUrl`, `v2/deploy/command.py`).
 gcloud-go has not ported `functions deploy`.
 
+## Cloud Infrastructure Manager 595.0.0 (#2345)
+
+No code change needed: Python's `infra-manager deployments apply` now builds
+an `updateMask` from the flags given (`deploy_util._BuildDeploymentUpdateMask`).
+That lets `--labels=""`, `--annotations=""` and `--input-values=""` clear
+entries, and Python now backfills partial Git source fields from the existing
+deployment. gcloud-go's `deployments apply` takes the Deployment body from
+`--config-file` rather than per-field flags. On update it already sends an
+`updateMask`, either `--update-mask` or the body's populated top-level
+fields. To clear a field, list it in `--update-mask` and leave it empty in
+the body.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
