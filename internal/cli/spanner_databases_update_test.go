@@ -28,7 +28,7 @@ func TestSpannerDatabasesUpdateFlags(t *testing.T) {
 	notice := func(prefix, target string) string {
 		return prefix + "Existing data is re-encrypted in the background, which can take several hours. " +
 			"To wait until re-encryption finishes, run:\n" +
-			"  $ gcloud alpha spanner databases wait-for-reencryption d --instance=i --project=p " + target + "\n" +
+			"  $ gcloud beta spanner databases wait-for-reencryption d --instance=i --project=p " + target + "\n" +
 			"Do not disable or destroy the previous KMS key(s) until re-encryption finishes. " +
 			"Backups are not re-encrypted; keep the key(s) they were created with until those backups are deleted or expire.\n"
 	}
