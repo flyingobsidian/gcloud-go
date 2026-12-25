@@ -1413,6 +1413,15 @@ No code change needed:
   `dags_util.py`) — alpha/beta only; gcloud-go follows GA.
 - `environments_util.py` — help text only otherwise.
 
+## Cloud Data Catalog 595.0.0–596.0.2 (#2335)
+
+Already handled under Breaking Changes 595.0.0–596.0.0 (#2316): the
+`data-catalog entries`, `entry-groups`, `search`, `tag-templates` and
+`tags` commands are hidden and fail with Python's "This command has been
+removed" message (`markRemoved`). The remaining
+`entries create|delete|describe|list|lookup|update` YAML changes only set
+`is_removed: true` on help/deprecation metadata.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
