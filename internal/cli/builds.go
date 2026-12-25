@@ -195,6 +195,7 @@ func (s *buildsCmds) initBuilds() {
 				"release versions (for example, `2026.09`, `legacy`). See "+
 				"https://docs.cloud.google.com/build/docs/release-channels.")
 	}
+	s.addBuildsWPRankedMachineSeriesFlags()
 	for _, c := range []*cobra.Command{s.buildsWPCreateCmd, s.buildsWPDeleteCmd, s.buildsWPUpdateCmd} {
 		c.Flags().BoolVar(&s.flagBuildsAsync, "async", false, "Return the long-running operation without waiting")
 	}
@@ -729,13 +730,16 @@ func (s *buildsCmds) runBuildsWPCreate(cmd *cobra.Command, args []string) error 
 		return err
 	}
 	s.applyBuildsWPWorkerRelease(cmd, wp)
+	series, rawSeries, err := s.buildsWPRankedSeriesBody(cmd)
+	if err != nil {
+		return err
+	}
 	ctx := cmd.Context()
 	svc, err := s.inv.clients().CloudBuild(ctx)
 	if err != nil {
 		return err
 	}
-	op, err := svc.Projects.Locations.WorkerPools.Create(buildsLocationParent(project, s.flagBuildsRegion), wp).
-		WorkerPoolId(args[0]).Context(ctx).Do()
+	op, err := s.buildsWPCreateOp(ctx, svc, buildsLocationParent(project, s.flagBuildsRegion), args[0], wp, series, rawSeries)
 	if err != nil {
 		return fmt.Errorf("creating worker pool: %w", err)
 	}
@@ -815,14 +819,20 @@ func (s *buildsCmds) runBuildsWPUpdate(cmd *cobra.Command, args []string) error 
 	} else {
 		fields = nonEmptyJSONFields(wp)
 	}
+	series, rawSeries, err := s.buildsWPRankedSeriesBody(cmd)
+	if err != nil {
+		return err
+	}
+	if rawSeries {
+		fields = buildsWPAddRankedSeriesMask(fields)
+	}
 	mask := buildsWPUpdateMask(fields, s.applyBuildsWPWorkerRelease(cmd, wp))
 	ctx := cmd.Context()
 	svc, err := s.inv.clients().CloudBuild(ctx)
 	if err != nil {
 		return err
 	}
-	op, err := svc.Projects.Locations.WorkerPools.Patch(buildsWPName(args[0], project, s.flagBuildsRegion), wp).
-		UpdateMask(mask).Context(ctx).Do()
+	op, err := s.buildsWPPatchOp(ctx, svc, buildsWPName(args[0], project, s.flagBuildsRegion), mask, wp, series, rawSeries)
 	if err != nil {
 		return fmt.Errorf("updating worker pool: %w", err)
 	}
@@ -882,10 +892,13 @@ type buildsCmds struct {
 	// flagBuildsWorkerRelease sets privatePoolV1Config.workerConfig.workerRelease
 	// on `worker-pools create|update` (gcloud-python 587.0.0).
 	flagBuildsWorkerRelease string
-	flagBuildsListRegion    string
-	flagBuildsListOngoing   bool
-	flagBuildsListLimit     int64
-	flagBuildsListPageSize  int64
+	// --worker-ranked-machine-series / --clear-worker-ranked-machine-series (596.0.0).
+	flagBuildsWPRankedSeries      []string
+	flagBuildsWPClearRankedSeries bool
+	flagBuildsListRegion          string
+	flagBuildsListOngoing         bool
+	flagBuildsListLimit           int64
+	flagBuildsListPageSize        int64
 }
 
 // newBuildsCmd returns the "builds" command group for inv.

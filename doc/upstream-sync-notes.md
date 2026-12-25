@@ -1351,6 +1351,30 @@ No code change needed:
 - **`cbt` 1.25.10–1.25.14** (595.0.0–596.0.2) — the `cbt` component is not
   bundled with gcloud-go.
 
+## Cloud Build 596.0.0 (#2333)
+
+- **`--worker-ranked-machine-series` on `gcloud builds worker-pools
+  create|update` and `--clear-worker-ranked-machine-series` on update**
+  (596.0.0) — ported. Values `e`, `n` and `c` (case-insensitive, with
+  Python's `ArgList` error `X must be one of [e, n, c]`) become
+  `MACHINE_SERIES_E|N|C` in
+  `privatePoolV1Config.workerConfig.rankedMachineSeries`. Clearing sends an
+  empty list. On update, the path is added to the update mask unless
+  `privatePoolV1Config` already covers it. The vendored cloudbuild v1
+  client has no such field, so those requests are sent as raw REST
+  (`internal/cli/builds_ranked_machine_series.go`); the two flags are
+  mutually exclusive.
+- **`worker-pools update --kms-key/--clear-kms-key` and the KMS key region
+  check** — gcloud-go's worker-pool commands take the body from
+  `--config-file` (`privatePoolV1Config.kmsKeyName`), so there are no such
+  flags. The server checks the key's region.
+- **Non-default universes for `gcloud builds`** (596.0.0), `worker-pools
+  create|update` becoming `DefaultUniverseOnly`, and universe-specific help
+  for `submit --tag/--pack/--no-cache` — gcloud-go's builds commands
+  support only the default universe.
+- `builds pipelines run --file` and `pipeline-runs list` changes are alpha
+  only and not ported.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
