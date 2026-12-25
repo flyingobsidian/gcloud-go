@@ -1457,6 +1457,13 @@ repair`. `command_lib/dataproc/flags.py` adds a
 `--serverless-runtime-profile` resource argument helper that no 596.0.2
 command uses yet.
 
+## Cloud Datastream 595.0.0–596.0.2 (#2339)
+
+No code change needed: `api_lib/datastream/util.py` is refactored (the
+MySQL, Oracle and PostgreSQL column/table/schema parsers now share
+`_SetOptionalFields` and list comprehensions) with no change in the
+messages they build.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
