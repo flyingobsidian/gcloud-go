@@ -1603,6 +1603,18 @@ No code change needed:
   behaviour, so the GA commands are unchanged.
 - `services identity create` is help text only, and not in gcloud-go.
 
+## Cloud Spanner 595.0.0–596.0.2 (#2352)
+
+- **`wait-for-reencryption` promoted to beta** (595.0.0). The re-encryption
+  notice printed by `spanner databases update` after a KMS key change now
+  suggests `gcloud beta spanner databases wait-for-reencryption` (was
+  `gcloud alpha`). gcloud-go prints the same text. gcloud-go follows GA, so
+  it doesn't port `wait-for-reencryption` itself.
+- **Hidden `--auto-match-partitions` on `spanner backups copy`** and the
+  matching `backups.py` change are alpha only.
+- `spanner-migration-tool` 4.0.11 is a packaged component, which gcloud-go
+  doesn't ship.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
