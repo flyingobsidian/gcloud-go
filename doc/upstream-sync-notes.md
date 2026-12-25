@@ -1530,6 +1530,11 @@ deployment. gcloud-go's `deployments apply` takes the Deployment body from
 fields. To clear a field, list it in `--update-mask` and leave it empty in
 the body.
 
+## Cloud Logging 595.0.0–596.0.2 (#2346)
+
+No code change needed: the `logging sinks create` and `logging sinks update`
+changes are help text only.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
