@@ -184,6 +184,18 @@ func TestRunIamWpCreateLoginConfig(t *testing.T) {
 	if cfg["token_url"] != "https://sts.googleapis.com/v1/oauthtoken" {
 		t.Errorf("token_url = %v", cfg["token_url"])
 	}
+	if cfg["revoke_url"] != "https://cloudoauth.googleapis.com/v1/common/revoke" {
+		t.Errorf("revoke_url = %v", cfg["revoke_url"])
+	}
+	grp.flagIamWpLcEnableMtls = true
+	if err := grp.runIamWpCreateLoginConfig(nil, []string{"pool/prov"}); err != nil {
+		t.Fatalf("error: %v", err)
+	}
+	data, _ = os.ReadFile(out)
+	_ = json.Unmarshal(data, &cfg)
+	if cfg["revoke_url"] != "https://cloudoauth.mtls.googleapis.com/v1/common/revoke" {
+		t.Errorf("mTLS revoke_url = %v", cfg["revoke_url"])
+	}
 }
 
 func TestRunCreateCredConfigX509Mtls(t *testing.T) {

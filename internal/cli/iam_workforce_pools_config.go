@@ -253,6 +253,7 @@ func (s *iamCmds) runIamWpCreateLoginConfig(cmd *cobra.Command, args []string) e
 		"auth_url":                  fmt.Sprintf("https://auth.%s/authorize", cloudWebDomain),
 		"token_url":                 stsBase + "/v1/oauthtoken",
 		"token_info_url":            stsBase + "/v1/introspect",
+		"revoke_url":                cloudOAuthBaseURL(universe, s.flagIamWpLcEnableMtls) + "/v1/common/revoke",
 	}
 
 	data, err := json.MarshalIndent(output, "", "  ")
@@ -267,4 +268,16 @@ func (s *iamCmds) runIamWpCreateLoginConfig(cmd *cobra.Command, args []string) e
 		fmt.Fprintf(s.inv.stdout, "Set auth/login_config_file requested but not persisted (unsupported in gcloud-go).\n")
 	}
 	return nil
+}
+
+// cloudOAuthBaseURL is cred_config.CloudOauthEndpoints' base URL (595.0.0).
+func cloudOAuthBaseURL(universeDomain string, enableMtls bool) string {
+	if universeDomain == "" {
+		universeDomain = "googleapis.com"
+	}
+	mtls := ""
+	if enableMtls {
+		mtls = "mtls."
+	}
+	return fmt.Sprintf("https://cloudoauth.%s%s", mtls, universeDomain)
 }
