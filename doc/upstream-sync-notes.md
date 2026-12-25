@@ -1446,6 +1446,17 @@ alpha-only `CreateAlpha` class, with the matching `resources.yaml` and
 change-events describe|list` group are all alpha only. gcloud-go follows
 the GA track.
 
+## Cloud Dataproc 595.0.0–596.0.2 (#2338)
+
+No code change needed: the changes are to `gcloud dataproc environments`
+(`create`, `delete`, `export`, `import`, `list`, `update`, `revisions`,
+with new `--network-tags`, `--service-account`, `--subnetwork`, `--etag`
+and `--clear-*` flags in `command_lib/dataproc/environments/util.py`),
+which gcloud-go has not ported, and help text of `dataproc clusters
+repair`. `command_lib/dataproc/flags.py` adds a
+`--serverless-runtime-profile` resource argument helper that no 596.0.2
+command uses yet.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
