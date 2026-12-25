@@ -1394,6 +1394,25 @@ generate-insights` all concern commands that are still
 not-yet-implemented stubs in gcloud-go (see the other Cloud Backup DR
 notes).
 
+## Cloud Composer 595.0.0 (#2334)
+
+No code change needed:
+
+- **API error message in permission-denied (HTTP 403) errors from
+  `gcloud composer environments create|update`** (595.0.0) — Python adds
+  the status message to its custom "operation failed because of lack of
+  proper permissions" text. gcloud-go never had that custom text; it
+  already prints the API's own error message for any failed create or
+  update.
+- **`--airflow-rbac-*` create flags in GA** — gcloud-go's `environments
+  create` takes the Environment body from `--config-file`, where
+  `config.airflowRbacConfig` can be set, so there are no such flags. The
+  related `airflow_rbac_util.py` changes (GA messages, a confirmation
+  prompt before removing the last binding) are part of those flags.
+- **`environments list-workloads --show-running-tasks`** (`flags.py`,
+  `dags_util.py`) — alpha/beta only; gcloud-go follows GA.
+- `environments_util.py` — help text only otherwise.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
