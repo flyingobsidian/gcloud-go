@@ -1382,6 +1382,18 @@ No code change needed: the `gcloud certificate-manager` group is now marked
 `command_lib/certificate_manager/resource_args.py` changes only help text,
 and `certificate-manager observed-certificates` is not ported to gcloud-go.
 
+## Cloud Backup DR 596.0.0 (#2331)
+
+No code change needed: the `backup-labels` key in `--backup-rule`,
+`--add-backup-rule` and `--backup-rules-from-file` on `gcloud backup-dr
+backup-plans create|update`, the help changes to `backup-plans create`,
+`backup-plan-associations fetch-for-resource-type` and the
+`restore-verification-plan-associations` commands, the
+`restore-templates update` change and the hidden `backups
+generate-insights` all concern commands that are still
+not-yet-implemented stubs in gcloud-go (see the other Cloud Backup DR
+notes).
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
