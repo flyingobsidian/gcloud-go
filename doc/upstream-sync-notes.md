@@ -1464,6 +1464,18 @@ MySQL, Oracle and PostgreSQL column/table/schema parsers now share
 `_SetOptionalFields` and list comprehensions) with no change in the
 messages they build.
 
+## Cloud Firestore 595.0.0 (#2342)
+
+- **`--enable-firestore-data-access`, `--enable-mongodb-compatible-data-access`
+  and `--enable-realtime-updates` on `gcloud firestore databases update`
+  in GA** (595.0.0) — ported, with their `--no-` forms. They set
+  `firestoreDataAccessMode`/`mongodbCompatibleDataAccessMode`
+  (`DATA_ACCESS_MODE_ENABLED|DISABLED`) and `realtimeUpdatesMode`
+  (`REALTIME_UPDATES_MODE_ENABLED|DISABLED`) and add those fields to the
+  update mask. gcloud-go's `databases update` still takes the rest of the
+  body from `--config-file`, which is now optional when one of these flags
+  is given (`internal/cli/firestore_databases_data_access.go`).
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
