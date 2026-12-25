@@ -1535,6 +1535,13 @@ the body.
 No code change needed: the `logging sinks create` and `logging sinks update`
 changes are help text only.
 
+## Cloud Monitoring 595.0.0–596.0.2 (#2347)
+
+No code change needed: the new hidden `gcloud alpha monitoring slo-configs`
+group (`create`, `delete`, `describe`, `list`, `update`), its `location` and
+`slo_config` entries in `resources.yaml`, and the `SetSloConfigUpdateMask`
+hook in `hooks.py` are alpha only. gcloud-go follows the GA track.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
