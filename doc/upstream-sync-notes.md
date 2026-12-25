@@ -1542,6 +1542,13 @@ group (`create`, `delete`, `describe`, `list`, `update`), its `location` and
 `slo_config` entries in `resources.yaml`, and the `SetSloConfigUpdateMask`
 hook in `hooks.py` are alpha only. gcloud-go follows the GA track.
 
+## Cloud Resource Manager 595.0.0–596.0.2 (#2348)
+
+No code change needed: the new `gcloud alpha resource-manager semantic-tags
+bindings describe` command and its `semantic_tags.GetSemanticTagBinding`
+helper are alpha only. gcloud-go follows the GA track and has not ported
+`resource-manager semantic-tags`.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
