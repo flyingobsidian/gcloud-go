@@ -1549,6 +1549,31 @@ bindings describe` command and its `semantic_tags.GetSemanticTagBinding`
 helper are alpha only. gcloud-go follows the GA track and has not ported
 `resource-manager semantic-tags`.
 
+## Cloud Run 595.0.0–596.0.0 (#2349)
+
+No code change needed. The changes touch features gcloud-go's `run` commands
+don't have:
+
+- **Universe-aware console links** for `run jobs` and `run worker-pools`
+  (596.0.0, `messages_util._GetCloudWebDomain`). These only differ outside
+  the default universe, and gcloud-go supports only the default universe.
+- **`run worker-pools update --gpu=0`** fix (595.0.0) and in-place
+  manual-to-automatic scaling in `beta run worker-pools update` (595.0.0).
+  gcloud-go has no `--gpu` or scaling flags, and its `worker-pools update`
+  patches a `--config-file` body.
+- **`cloud-express.yaml` tracking** in `run deploy` and `run services
+  delete`, the source-upload archive/MIME type changes
+  (`sourcedeploys/sources.py`), unified build `--base-image` /
+  `--clear-base-image` / `--automatic-updates`, and the poller and
+  `serverless_operations.py` refactors. gcloud-go's `run deploy` is
+  image-only and has no source deploys.
+- **SSH and dev commands** (`run jobs ssh`, `run services ssh`, hidden
+  `run worker-pools ssh`, `--execution`/`--task`/`--session`/`--message`,
+  `run services|instances dev sync`, `run start-iap-tunnel`,
+  `api_lib/run/ssh.py`, `iap_tunnel.py`, `ssh_command.py`) are hidden and
+  alpha/beta only, and not ported.
+- `api_lib/run/constants.py` is help text only.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
