@@ -1574,6 +1574,20 @@ don't have:
   alpha/beta only, and not ported.
 - `api_lib/run/constants.py` is help text only.
 
+## Cloud SQL 595.0.0–596.0.2 (#2350)
+
+No code change needed:
+
+- **`cloud-sql-proxy` component 2.28.2 / 2.28.4** — gcloud-go doesn't ship
+  packaged components.
+- **Hidden `--auto-reencrypt-resources` / `--clear-auto-reencrypt-resources`
+  on `sql instances patch`** (`diskEncryptionConfiguration.autoReencryptConfig`,
+  `flags.AddAutoReencryptResources`, `instances._ParseAutoReencryptConfig`).
+  The flags are hidden, and gcloud-go doesn't port Cloud SQL's other hidden
+  `patch` flags either (`--enforce-cmek-log-encryption-at-source`,
+  `--msdtc-host-mappings`, `--semi-managed-sql-server`).
+- **Hidden `sql instances start` / `stop`** are alpha only.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
