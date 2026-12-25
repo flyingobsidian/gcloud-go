@@ -1437,6 +1437,15 @@ No code change needed:
   create`** (595.0.0) and the `config-store-settings` help changes —
   gcloud-go has not ported `config-store-settings`.
 
+## Cloud Dataplex 595.0.0–596.0.2 (#2337)
+
+No code change needed: the new `gcloud alpha dataplex entry-groups
+batch-change-metadata` command, `entry-groups create --type` (split into an
+alpha-only `CreateAlpha` class, with the matching `resources.yaml` and
+`api_lib/dataplex/entry_group.py` changes) and the hidden `dataplex
+change-events describe|list` group are all alpha only. gcloud-go follows
+the GA track.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
