@@ -1422,6 +1422,21 @@ removed" message (`markRemoved`). The remaining
 `entries create|delete|describe|list|lookup|update` YAML changes only set
 `is_removed: true` on help/deprecation metadata.
 
+## Cloud Dataflow 595.0.0–596.0.0 (#2336)
+
+No code change needed:
+
+- **`--cloud-build-worker-pool` on `gcloud dataflow flex-template build`**
+  (beta in 595.0.0, GA in 596.0.0) — the flag is in Python's image-building
+  group (with the legacy-release warning and regional build submission in
+  `api_lib/dataflow/apis.py`), so it only applies when gcloud builds the
+  template image. gcloud-go's `flex-template build` only writes the spec
+  for a prebuilt `--image`, so there is no image build to route to a worker
+  pool.
+- **`--enable`/`--disable` on `gcloud dataflow config-store-settings
+  create`** (595.0.0) and the `config-store-settings` help changes —
+  gcloud-go has not ported `config-store-settings`.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
