@@ -1324,6 +1324,33 @@ No code change needed:
   `command_lib`/`api_lib` `bq/migration` updates) — alpha only, and
   gcloud-go has not ported `bq migration` (see BigQuery 590.0.1–593.0.0).
 
+## Cloud Bigtable 595.0.0–596.0.2 (#2332)
+
+- **`gcloud bigtable memory-layers describe|list|update` promoted to GA**
+  (595.0.0) — ported (`internal/cli/bigtable_memory_layers.go`):
+  `describe CLUSTER --instance`, `list --instance [--cluster]` (parent
+  `.../clusters/-` without `--cluster`, default table
+  `CLUSTER`/`STATE` sorted by cluster) and `update CLUSTER --instance
+  --enable|--disable [--async]`. Update patches `memoryLayer` with update
+  mask `memory_config` (`--enable` sends an empty `memoryConfig`), waits
+  with `Updating memory layer for cluster [C]...done.` and prints the
+  operation's resulting memory layer; with `--async` it logs `Update in
+  progress for memory layer [NAME].`
+- **`--deletion-protection`, `--enable-automated-backup`,
+  `--automated-backup-retention-period` and `--automated-backup-locations`
+  on `bigtable instances tables restore` in GA** (596.0.0) — gcloud-go's
+  `tables restore` already had them. The GA group also brings
+  `--automated-backup-keep-hot-duration` (sets `keepHotDuration`), now
+  added, and `--no-enable-automated-backup`, which sends a disabled policy
+  (`{disabled: true}`) and is hidden, as Python does not document it.
+- **`--use-memory-layer` on `app-profiles create|update` in GA and the
+  `USE_MEMORY_LAYER` column in `app-profiles list`** (595.0.0) — gcloud-go's
+  app-profile commands take the body from `--config-file` (set
+  `standardIsolation.memoryConfig: {}` there) and print the full resources,
+  so there is no flag or column to add.
+- **`cbt` 1.25.10–1.25.14** (595.0.0–596.0.2) — the `cbt` component is not
+  bundled with gcloud-go.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
