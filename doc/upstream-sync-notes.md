@@ -1505,6 +1505,12 @@ messages they build.
 No code change needed: `command_lib/deploy/release_util.py` changes only
 help text.
 
+## Cloud Filestore 596.0.0 (#2341)
+
+No code change needed: the new `gcloud beta filestore volume-pools` group
+(`create`, `delete`, `describe`, `list` and the `volumes` subgroup) and its
+`resources.yaml` entries are beta only. gcloud-go follows the GA track.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
