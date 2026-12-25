@@ -1511,6 +1511,13 @@ No code change needed: the new `gcloud beta filestore volume-pools` group
 (`create`, `delete`, `describe`, `list` and the `volumes` subgroup) and its
 `resources.yaml` entries are beta only. gcloud-go follows the GA track.
 
+## Cloud Functions 595.0.0–596.0.2 (#2343)
+
+No code change needed: `functions deploy` (2nd gen) now pins the uploaded
+source object's generation from the upload response's `x-goog-generation`
+header (`source_util.UploadToGeneratedUrl`, `v2/deploy/command.py`).
+gcloud-go has not ported `functions deploy`.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
