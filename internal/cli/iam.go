@@ -665,7 +665,8 @@ func (s *iamCmds) runWIPProvDelete(cmd *cobra.Command, args []string) error {
 // iamCmds holds the commands and flag values of one invocation's "iam"
 // command group, so invocations don't share state (#2070).
 type iamCmds struct {
-	inv *invocation
+	inv     *invocation
+	iamWpIA iamWpIACmds
 
 	iamCmd                          *cobra.Command
 	workloadIdentityPoolsCmd        *cobra.Command
@@ -1216,5 +1217,6 @@ func newIamCmds(inv *invocation) *iamCmds {
 	s.initIamWorkforcePools()
 	s.initIamWorkforcePoolsConfig()
 	s.initIamWorkforcePoolsSubjects()
+	s.initIamWorkforcePoolsInstalledApps()
 	return s
 }

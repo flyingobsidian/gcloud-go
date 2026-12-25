@@ -1476,6 +1476,30 @@ messages they build.
   body from `--config-file`, which is now optional when one of these flags
   is given (`internal/cli/firestore_databases_data_access.go`).
 
+## Cloud IAM 595.0.0 (#2344)
+
+- **`revoke_url` in `gcloud iam workforce-pools create-login-config`**
+  (595.0.0) — the generated file now includes
+  `revoke_url: https://cloudoauth.UNIVERSE/v1/common/revoke`
+  (`cloudoauth.mtls.UNIVERSE` with `--enable-mtls`), as Python's
+  `cred_config.CloudOauthEndpoints` builds it.
+- **New `gcloud iam workforce-pools installed-apps` group** (595.0.0) —
+  ported (`internal/cli/iam_workforce_pools_installed_apps.go`):
+  `create INSTALLED_APP --client-id --all-scopes-granted [--display-name]
+  [--description]`, `delete`, `describe`, `list [--show-deleted]
+  [--page-size]`, `undelete` and `update [--display-name] [--description]
+  [--all-scopes-granted]`, each with `--location` and `--workforce-pool`
+  (or a full `locations/L/workforcePools/P/installedApps/A` name). The
+  vendored iam v1 client has no installedApps service, so they are raw REST.
+  Output follows the declarative commands: `create` logs `Created workforce
+  pool installed app [ID].` and prints the app; `delete` and `update` log
+  `Deleted`/`Updated ...` and print nothing unless `--format` is given;
+  `describe`, `list` and `undelete` print the response.
+- **`--clear-workload-identity-federation-config` (`flags.yaml`) and
+  `workload-identity-pools update`** — gcloud-go has not ported
+  `workload-identity-pools update`. The `cred_config.py` change is the
+  `CloudOauthEndpoints` helper above.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
