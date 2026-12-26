@@ -2016,6 +2016,36 @@ No code change needed:
 - **Hidden `connectivity-tests execute`**: hidden, so not ported. The
   `globalLocation` entry in `resources.yaml` supports it.
 
+## Oracle Database 595.0.0 (#2375)
+
+Implemented:
+
+- **`oracle-database locations list|describe`** (595.0.0, GA): raw JSON
+  `projects/P/locations[/L]`.
+- **`oracle-database odb-networks odb-dns-zones update`** (595.0.0): a
+  labels-only update (`--labels` or `--update-labels` / `--remove-labels` /
+  `--clear-labels`, `--async`, `--request-id`). It reads the zone, patches
+  `labels` with update mask `labels`, and prints `Updated odbDnsZone [ID].`
+  and the zone, like the other labels-only updates (#1968).
+- **`odb-networks update`**: `--psc-interface-config-network-attachment` is
+  now a resource argument. It takes a full
+  `projects/P/regions/R/networkAttachments/N` name, or an ID with the new
+  `--region` (and the project from `--project`). An ID without `--region`
+  fails with Python's "Failed to find attribute [region]" error. The new
+  `--clear-psc-interface-config-network-attachment` clears
+  `serviceConnectivityConfig.pscInterfaceConfig.networkAttachment`.
+
+No code change needed:
+
+- **`--region` on `odb-networks create`**: gcloud-go's `create` takes the
+  OdbNetwork body from `--config-file`, so a full attachment name goes
+  there.
+- **The alpha `_partials`** (`service-integrations`, `cloud-vm-clusters` /
+  `exadb-vm-clusters update --identity-connector-disabled`,
+  `autonomous-databases refresh` help) and the
+  `projects_locations_workload_identity_pools` resource: alpha-only, help
+  text, or not used by a GA command.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
