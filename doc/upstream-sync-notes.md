@@ -2129,6 +2129,27 @@ gcloud-go still mounts a credentials file only when `--creds-file` is given.
 Python falls back to the ADC file, which gcloud-go's `install` has never
 done.
 
+## Vector Search 595.0.0 (#2381)
+
+Implemented:
+
+- **`--force` on `vector-search collections delete`** (595.0.0): sends
+  `force=true`, so the collection's indexes and data objects are deleted
+  too.
+- **`--included-fields` / `--excluded-fields` on `collections
+  export-data-objects`** (595.0.0, mutually exclusive): they set the request
+  body's `fieldFilter.includedFields.fields` or
+  `fieldFilter.excludedFields.fields` on top of the `--config-file` body.
+- The Vector Search commands now honour
+  `api_endpoint_overrides/vectorsearch`.
+
+No code change needed:
+
+- **`vector-search collections indexes update`** (beta/GA): gcloud-go has
+  not ported the `collections indexes` subgroup (nor `data-objects`, see
+  #1976), so `update` comes with it. The `_create`/`_update` partial changes
+  are help text.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
