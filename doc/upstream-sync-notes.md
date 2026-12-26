@@ -1968,6 +1968,12 @@ Breaking Changes sync (#2316, see above). Only `notebooks locations` is
 left. The `api_lib/notebooks/util.py` change drops the helpers those groups
 used.
 
+## Orchestration Pipelines 596.0.0 (#2376)
+
+No code change needed: `orchestration-pipelines trigger --params` and the
+runner / Cloud Composer Airflow version checks in `validate` and `deploy`
+are beta only. gcloud-go follows the GA track.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
