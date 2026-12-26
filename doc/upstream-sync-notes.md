@@ -1794,6 +1794,14 @@ affected groups:
 - `request_helper.py` (`QueryFormability`), `instances create` (lazy
   import) and the help-only files: no behaviour change for gcloud-go.
 
+## Device Run 595.0.0–596.0.0 (#2360)
+
+No code change needed: gcloud-go has not ported `device-run`. The changes
+are also beta or alpha only: `sessions submit xctest` (promoted to beta,
+`--xctest-timeout` up to `3h`), `sessions submit instrumentation
+--performance-metrics[-target-package]`, `devices describe` lifecycle
+details and the `devices list` `STATE` column.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
