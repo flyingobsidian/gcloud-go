@@ -114,6 +114,7 @@ func (s *sourceManagerCmds) initSourceManager() {
 		s.sourceManagerInstancesCmd, s.sourceManagerLocationsCmd,
 		s.sourceManagerOperationsCmd, s.sourceManagerReposCmd,
 	)
+	s.initSourceManagerGroups()
 
 }
 
