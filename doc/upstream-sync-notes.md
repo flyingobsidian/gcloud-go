@@ -1990,6 +1990,11 @@ No code change needed: the `workspace-add-ons chat-app-config describe`
 change (help and format examples) is to a command gcloud-go has not
 ported.
 
+## reCAPTCHA Enterprise 595.0.0–596.0.2 (#2384)
+
+No code change needed: the new `--tags` flag on `recaptcha keys create` is
+hidden, so not ported.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
