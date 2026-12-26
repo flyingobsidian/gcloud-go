@@ -1711,6 +1711,46 @@ set-draft-entity-ddl` command (`--entity-name`, `--entity-type`, `--ddl` /
 `conversion_workspaces_entities_client.py` support are hidden in
 gcloud-python, so not ported.
 
+## Cluster Director 595.0.0–596.0.0 (#2355)
+
+Implemented:
+
+- **`serviceAccount` on Slurm login nodes and node sets** (595.0.0, GA).
+  gcloud-go takes the cluster from `--config`, which rejected
+  `serviceAccount` as an unknown field because the vendored
+  hypercomputecluster v1 client lacks it. `--config` now accepts
+  `orchestrator.slurm.loginNodes.serviceAccount` and
+  `orchestrator.slurm.nodeSets[].serviceAccount` with only `email` and
+  `scopes`. Scopes default to cloud-platform, as in Python's
+  `_MakeSlurmServiceAccount`. All other fields are still checked against the
+  typed `Cluster`. `clusters create`, `update`, `describe`, `list`, `export`
+  and `import` now send and read clusters as raw JSON (`cdCall`), so the
+  field reaches the API, shows in output and survives export/import.
+  Previously an import with update mask `*` would have cleared it. Request
+  paths and query parameters are unchanged.
+- **Over-privileged service account warning** on `clusters create` and
+  `update` (596.0.0, `_service_account_check.py`). For each login node and
+  node set it resolves the service account. An unset one is the Compute
+  Engine default, `NUMBER-compute@developer.gserviceaccount.com`, and the
+  project number comes from Resource Manager when the project is an ID. It
+  then reads the project IAM policy (version 3) and prints Python's
+  `WARNING: Service account [EMAIL] (used by the COMPONENTS of this
+  cluster) has over-privileged roles on project [P]: ROLES. ...` for
+  unconditional bindings of over-scoped roles (`roles/editor`,
+  `roles/owner`, ..., `roles/*.admin|editor|owner` and their camelCase or
+  versioned forms). If the project number can't be found, or the policy
+  read returns 403 and the account is the Compute Engine default, it prints
+  Python's "may have the roles/editor role" warning instead. Other errors
+  are ignored, and each Resource Manager call has a 10-second limit.
+  `update` only checks components whose service account differs from the
+  existing cluster, as Python's `CollectChangedServiceAccountUsages` does.
+
+No code change needed:
+
+- **`additionalDisks` removed from `--update-managed-instance-groups`** and
+  the beta release notes: beta only, and gcloud-go has no granular cluster
+  flags.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
