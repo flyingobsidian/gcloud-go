@@ -1984,6 +1984,12 @@ which gcloud-go has not ported.
 No code change needed: `workload-manager` was promoted from alpha to beta
 only. gcloud-go follows the GA track.
 
+## Workspace Add Ons 595.0.0–596.0.2 (#2383)
+
+No code change needed: the `workspace-add-ons chat-app-config describe`
+change (help and format examples) is to a command gcloud-go has not
+ported.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
