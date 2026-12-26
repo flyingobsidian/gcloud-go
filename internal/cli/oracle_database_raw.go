@@ -547,8 +547,8 @@ func odbParseSQLParam(s string) (map[string]any, error) {
 
 func (s *oracleDatabaseCmds) newODBOdbNetworkUpdate() *cobra.Command {
 	f := &odbRawFlags{}
-	var psc string
-	var clearSCC, clearLabels bool
+	var psc, region string
+	var clearSCC, clearPSC, clearLabels bool
 	var labels, updateLabels map[string]string
 	var removeLabels []string
 	c := &cobra.Command{
@@ -556,8 +556,11 @@ func (s *oracleDatabaseCmds) newODBOdbNetworkUpdate() *cobra.Command {
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			changed := cmd.Flags().Changed
-			if changed("psc-interface-config-network-attachment") && clearSCC {
-				return verbatimErrorf("argument --clear-service-connectivity-config: At most one of --clear-service-connectivity-config | --psc-interface-config-network-attachment can be specified.")
+			if changed("psc-interface-config-network-attachment") && clearPSC {
+				return verbatimErrorf("argument --clear-psc-interface-config-network-attachment: At most one of --clear-psc-interface-config-network-attachment | --psc-interface-config-network-attachment can be specified.")
+			}
+			if (changed("psc-interface-config-network-attachment") || clearPSC) && clearSCC {
+				return verbatimErrorf("argument --clear-service-connectivity-config: At most one of --clear-service-connectivity-config | --clear-psc-interface-config-network-attachment --psc-interface-config-network-attachment can be specified.")
 			}
 			if err := odbLabelsMutex(changed); err != nil {
 				return err
@@ -571,7 +574,13 @@ func (s *oracleDatabaseCmds) newODBOdbNetworkUpdate() *cobra.Command {
 			var mask []string
 			switch {
 			case changed("psc-interface-config-network-attachment"):
-				body["serviceConnectivityConfig"] = map[string]any{"pscInterfaceConfig": map[string]any{"networkAttachment": psc}}
+				attachment, err := s.odbNetworkAttachment(psc, region)
+				if err != nil {
+					return err
+				}
+				body["serviceConnectivityConfig"] = map[string]any{"pscInterfaceConfig": map[string]any{"networkAttachment": attachment}}
+				mask = append(mask, "serviceConnectivityConfig.pscInterfaceConfig.networkAttachment")
+			case clearPSC:
 				mask = append(mask, "serviceConnectivityConfig.pscInterfaceConfig.networkAttachment")
 			case clearSCC:
 				mask = append(mask, "serviceConnectivityConfig")
@@ -598,10 +607,92 @@ func (s *oracleDatabaseCmds) newODBOdbNetworkUpdate() *cobra.Command {
 	f.addAsync(c)
 	f.addRequestID(c)
 	c.Flags().StringVar(&psc, "psc-interface-config-network-attachment", "",
-		"The Network Attachment used to reach the database over a PSC interface (projects/P/regions/R/networkAttachments/N)")
+		"The Network Attachment used to reach the database over a PSC interface (projects/P/regions/R/networkAttachments/N, or an ID with --region)")
+	c.Flags().StringVar(&region, "region", "",
+		"The region id of the networkAttachment resource, for a short --psc-interface-config-network-attachment ID")
+	c.Flags().BoolVar(&clearPSC, "clear-psc-interface-config-network-attachment", false,
+		"Clear the Private Service Connect interface network attachment")
 	c.Flags().BoolVar(&clearSCC, "clear-service-connectivity-config", false, "Clear the service connectivity configuration")
 	addODBLabelsUpdateFlags(c, &labels, &updateLabels, &removeLabels, &clearLabels)
 	return c
+}
+
+// odbNetworkAttachment resolves --psc-interface-config-network-attachment,
+// a resource argument since gcloud-python 595.0.0: a full
+// projects/P/regions/R/networkAttachments/N name, or an ID with --region (and
+// the project from --project or core/project).
+func (s *oracleDatabaseCmds) odbNetworkAttachment(value, region string) (string, error) {
+	if strings.HasPrefix(value, "projects/") {
+		return value, nil
+	}
+	if region == "" {
+		return "", verbatimErrorf("Error parsing [psc_interface_config_network_attachment].\n" +
+			"The [networkAttachment] resource is not properly specified.\n" +
+			"Failed to find attribute [region]. The attribute can be set in the following ways:\n" +
+			"- provide the argument `--psc-interface-config-network-attachment` on the command line with a fully specified name\n" +
+			"- provide the argument `--region` on the command line")
+	}
+	project, err := s.inv.project()
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("projects/%s/regions/%s/networkAttachments/%s", project, region, value), nil
+}
+
+// newODBDNSZoneUpdate is gcloud-python 595.0.0's labels-only
+// `odb-networks odb-dns-zones update` (read_modify_update).
+func (s *oracleDatabaseCmds) newODBDNSZoneUpdate() *cobra.Command {
+	r := s.odbDNSZonesResource()
+	f := &odbRawFlags{}
+	var clearLabels bool
+	var labels, updateLabels map[string]string
+	var removeLabels []string
+	c := &cobra.Command{
+		Use: "update ODB_DNS_ZONE", Short: "Update labels of an OdbDnsZone",
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			changed := cmd.Flags().Changed
+			if err := odbLabelsMutex(changed); err != nil {
+				return err
+			}
+			if !changed("labels") && !changed("update-labels") && !changed("remove-labels") && !clearLabels {
+				return verbatimErrorf("Must specify at least one valid parameter to update.")
+			}
+			ctx := cmd.Context()
+			name, err := r.name(f, args[0])
+			if err != nil {
+				return err
+			}
+			l, err := s.odbNewLabels(ctx, name, changed, labels, clearLabels, removeLabels, updateLabels)
+			if err != nil {
+				return err
+			}
+			op, err := s.odbRawOp(ctx, http.MethodPatch, name, f.query("updateMask", "labels"), map[string]any{"labels": l})
+			if err != nil {
+				return fmt.Errorf("updating odbDnsZone: %w", err)
+			}
+			return s.odbFinishUpdate(ctx, op, f.async, "odbDnsZone", cdLastSegment(name), name)
+		},
+	}
+	odbDNSZoneScope(c, f)
+	f.addAsync(c)
+	f.addRequestID(c)
+	addODBLabelsUpdateFlags(c, &labels, &updateLabels, &removeLabels, &clearLabels)
+	return c
+}
+
+// odbLocationsResource is gcloud-python 595.0.0's `oracle-database locations`.
+func (s *oracleDatabaseCmds) odbLocationsResource() odbRawResource {
+	return odbRawResource{
+		kind: "location", collection: "locations", listField: "locations",
+		parent: func(*odbRawFlags) (string, error) {
+			project, err := s.inv.project()
+			if err != nil {
+				return "", err
+			}
+			return "projects/" + project, nil
+		},
+	}
 }
 
 func (s *oracleDatabaseCmds) odbDNSZonesResource() odbRawResource {
@@ -772,8 +863,15 @@ func (s *oracleDatabaseCmds) initOracleDatabaseRaw() {
 		s.newODBRawDelete(zones, odbDNSZoneScope),
 		s.newODBRawDescribe(zones, odbDNSZoneScope),
 		s.newODBRawList(zones, odbDNSZoneScope),
+		s.newODBDNSZoneUpdate(),
 	)
 	s.oracleOdbNetworksCmd.AddCommand(s.newODBOdbNetworkUpdate(), dnsZones)
+
+	locs := s.odbLocationsResource()
+	noScope := func(*cobra.Command, *odbRawFlags) {}
+	locations := &cobra.Command{Use: "locations", Short: "Manage Oracle Database locations"}
+	locations.AddCommand(s.newODBRawDescribe(locs, noScope), s.newODBRawList(locs, noScope))
+	s.oracleDatabaseCmd.AddCommand(locations)
 }
 
 // splitArgDictPairs splits an ArgObject/ArgDict value on the commas between
