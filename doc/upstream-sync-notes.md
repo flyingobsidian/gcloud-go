@@ -1836,6 +1836,18 @@ create|describe|update` (AlloyDB flags `--alloydb-cluster-id` /
 plus their `api_lib/firebase` support (`apps.py`, `projects.py`, `sql.py`,
 `util.py`). gcloud-go only ports `firebase test`.
 
+## GKE Hub 595.0.0 (#2364)
+
+No code change needed:
+
+- **`container fleet|hub config-management enable` promoted to GA** (with
+  the `MembershipSpec` schema for `--fleet-default-member-config`):
+  gcloud-go only registers `config-management` as stubs.
+- **`policycontroller` deprecation** and the `mesh update` change:
+  gcloud-go has not ported those groups.
+- **`rollouts resume --skip-progression-gate`** and the `rolloutsequences`
+  `--stage-config` flag changes: alpha only.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
