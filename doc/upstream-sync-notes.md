@@ -2103,6 +2103,32 @@ No code change needed:
 - **`wasm-plugins create|update`** and `wasm_plugin_api.py`: not ported
   (see above).
 
+## Transfer 596.0.0 (#2380)
+
+Implemented, for **`transfer agents install --mount-directories`**
+(596.0.0, `surface/transfer/agents/install.py`):
+
+- **Mounts below `/transfer_root`**: each path in `--mount-directories`,
+  the logs directory and the credentials file (`--creds-file`, read-only)
+  are mounted at the same path below `/transfer_root` in the agent
+  container. Mounts are ordered parent before child, and each destination
+  appears once. `--enable-mount-directory` is now always passed. Before, the
+  logs directory was mounted at `/tmp` (so `--log-dir` didn't match, the
+  `--logs-directory` bug) and the paths at their own location.
+- **Path checks**: an empty path (including `--mount-directories=`), a path
+  with `:`, a path that resolves to `/`, or one whose symbolic links can't
+  be resolved fails with Python's `Invalid value for [FLAG]: Cannot mount
+  the path [P] to the agent container: ...`. Relative paths and `~` are
+  resolved against the working directory and home. A credentials file that
+  a writable mount exposes at another path, or through a symbolic link,
+  fails with Python's read-only errors. All commands are built before any
+  container starts, so a bad path stops the install. `/` in
+  `--mount-directories` still mounts the whole filesystem.
+
+gcloud-go still mounts a credentials file only when `--creds-file` is given.
+Python falls back to the ADC file, which gcloud-go's `install` has never
+done.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
