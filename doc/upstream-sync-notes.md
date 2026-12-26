@@ -1960,6 +1960,14 @@ No code change needed: the only change adds a `virtualModel` resource to
 `command_lib/network_services/resources.yaml`, which no GA command uses
 yet.
 
+## Notebooks 595.0.0–596.0.2 (#2374)
+
+No code change needed: the removal of `notebooks environments`,
+`instances` and `runtimes` was already done with the 595.0.0–596.0.0
+Breaking Changes sync (#2316, see above). Only `notebooks locations` is
+left. The `api_lib/notebooks/util.py` change drops the helpers those groups
+used.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
