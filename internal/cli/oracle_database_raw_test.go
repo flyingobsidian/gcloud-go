@@ -164,6 +164,47 @@ func TestOracleDatabaseRawCommands(t *testing.T) {
 			},
 		},
 		{
+			name: "odb network update psc short id with region",
+			args: []string{"odb-networks", "update", "n", "--location", "us-east4", "--async",
+				"--psc-interface-config-network-attachment", "na", "--region", "us-east4"},
+			want: []odbCall{
+				{http.MethodPatch, loc + "/odbNetworks/n", "updateMask=serviceConnectivityConfig.pscInterfaceConfig.networkAttachment", map[string]any{
+					"serviceConnectivityConfig": map[string]any{"pscInterfaceConfig": map[string]any{"networkAttachment": "projects/p/regions/us-east4/networkAttachments/na"}},
+				}},
+			},
+		},
+		{
+			name: "odb network clear psc attachment",
+			args: []string{"odb-networks", "update", "n", "--location", "us-east4", "--async", "--clear-psc-interface-config-network-attachment"},
+			want: []odbCall{
+				{http.MethodPatch, loc + "/odbNetworks/n", "updateMask=serviceConnectivityConfig.pscInterfaceConfig.networkAttachment", map[string]any{}},
+			},
+		},
+		{
+			name: "odb dns zone update labels",
+			args: []string{"odb-networks", "odb-dns-zones", "update", "z", "--location", "us-east4", "--odb-network", "n",
+				"--update-labels", "c=3", "--remove-labels", "a"},
+			want: []odbCall{
+				{http.MethodGet, loc + "/odbNetworks/n/odbDnsZones/z", "", nil},
+				{http.MethodPatch, loc + "/odbNetworks/n/odbDnsZones/z", "updateMask=labels", map[string]any{
+					"labels": map[string]any{"b": "2", "c": "3"},
+				}},
+				{http.MethodGet, loc + "/odbNetworks/n/odbDnsZones/z", "", nil},
+			},
+			wantStderr: "Request issued for: [z]\nWaiting for operation [projects/p/locations/us-east4/operations/op1] to complete...done.\nUpdated odbDnsZone [z].\n",
+		},
+		{
+			name:       "locations describe",
+			args:       []string{"locations", "describe", "us-east4"},
+			want:       []odbCall{{http.MethodGet, loc, "", nil}},
+			wantStdout: "name: projects/p/locations/us-east4",
+		},
+		{
+			name: "locations list",
+			args: []string{"locations", "list"},
+			want: []odbCall{{http.MethodGet, "/v1/projects/p/locations", "", nil}},
+		},
+		{
 			name: "odb dns zone create",
 			args: []string{"odb-networks", "odb-dns-zones", "create", "z", "--location", "us-east4",
 				"--odb-network", "n", "--domain", "example.com", "--async"},
@@ -222,9 +263,40 @@ func TestOracleDatabaseRawCommandsRegistered(t *testing.T) {
 		{"exadb-vm-clusters", "enable-identity-connector"}, {"exadb-vm-clusters", "disable-identity-connector"},
 		{"database-connections", "execute-sql"}, {"db-system-compute-performances", "list"},
 		{"flex-components", "list"}, {"odb-networks", "update"}, {"odb-networks", "odb-dns-zones", "list"},
+		{"odb-networks", "odb-dns-zones", "update"}, {"locations", "describe"}, {"locations", "list"},
 	} {
 		if c, _, err := root.Find(path); err != nil || c.Name() != path[len(path)-1] {
 			t.Errorf("oracle-database %s not registered", strings.Join(path, " "))
+		}
+	}
+}
+
+func TestOracleDatabaseRawUpdateErrors(t *testing.T) {
+	var calls []odbCall
+	newInv := newFakeAPIFactory(t, odbFakeAPI(t, &calls))
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"odb-networks", "update", "n", "--location", "us-east4", "--psc-interface-config-network-attachment", "na"},
+			"Error parsing [psc_interface_config_network_attachment].\nThe [networkAttachment] resource is not properly specified.\n" +
+				"Failed to find attribute [region]. The attribute can be set in the following ways:\n" +
+				"- provide the argument `--psc-interface-config-network-attachment` on the command line with a fully specified name\n" +
+				"- provide the argument `--region` on the command line"},
+		{[]string{"odb-networks", "update", "n", "--location", "us-east4", "--psc-interface-config-network-attachment", "na",
+			"--clear-psc-interface-config-network-attachment"},
+			"argument --clear-psc-interface-config-network-attachment: At most one of --clear-psc-interface-config-network-attachment | --psc-interface-config-network-attachment can be specified."},
+		{[]string{"odb-networks", "odb-dns-zones", "update", "z", "--location", "us-east4", "--odb-network", "n"},
+			"Must specify at least one valid parameter to update."},
+	} {
+		calls = nil
+		inv, _, _ := newInv()
+		err := runInvocation(inv, append(append([]string{"oracle-database"}, tc.args...), "--project", "p")...)
+		if err == nil || err.Error() != tc.want {
+			t.Errorf("%v: err = %v, want %q", tc.args, err, tc.want)
+		}
+		if len(calls) != 0 {
+			t.Errorf("%v: calls = %v, want none", tc.args, calls)
 		}
 	}
 }
