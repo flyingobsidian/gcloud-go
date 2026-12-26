@@ -1828,6 +1828,14 @@ No code change needed:
   The `base.py`, `message_buses.py` and `triggers.py` changes support the
   above.
 
+## Firebase 595.0.0–596.0.2 (#2363)
+
+No code change needed: the changes are to `firebase sql services
+create|describe|update` (AlloyDB flags `--alloydb-cluster-id` /
+`--alloydb-instance-id`, `--service`) and the hidden `firebase sql rest`,
+plus their `api_lib/firebase` support (`apps.py`, `projects.py`, `sql.py`,
+`util.py`). gcloud-go only ports `firebase test`.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
