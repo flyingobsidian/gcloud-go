@@ -1900,6 +1900,29 @@ No code change needed:
   parser hint, the `base.py` deprecation docs and the mTLS error-hint
   endpoint parsing. None of these exist in gcloud-go.
 
+## Kubernetes Engine 595.0.0–596.0.2 (#2366)
+
+No code change needed:
+
+- **New GA cluster settings** (`--autopilot-cluster-policies` /
+  `--remove-autopilot-cluster-policies`, `--enable-granular-nat`,
+  `--network-suite` on `container clusters create|update`) and the hidden
+  `--expendable-pods-priority-cutoff`, `--ubuntu-kernel-track` and
+  `--enable-wiz-sensor` plumbing (`flags.py`, `api_adapter.py`).
+  gcloud-go's `clusters create|update` send the `--config-file` body
+  unchanged over raw REST (#2186), so these fields can already be set there.
+- **`net.ipv6.conf.default.forwarding` in `--system-config-from-file`**:
+  gcloud-go has no `--system-config-from-file`. `linuxNodeConfig.sysctls`
+  in the `--config-file` body is passed through as given.
+- **`--target-node-version` / `--clear-target-node-version`** and the IPv6
+  `--max-pods-per-node` fix: beta only.
+- **`container binauthz policy evaluate-and-sign` CronJob support**
+  (`binauthz/util.py`): not ported.
+- **The master IP rotation prompt typo fix**: gcloud-go has no
+  `--start-ip-rotation` prompt.
+- **`kubectl` and `gke-gcloud-auth-plugin` builds**: packaged components,
+  which gcloud-go doesn't ship.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
