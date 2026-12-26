@@ -347,6 +347,13 @@ func (s *networkManagementCmds) runNMCTUpdate(cmd *cobra.Command, args []string)
 	}
 	if s.flagNMTestDestIP != "" || s.flagNMTestDestPort > 0 || s.flagNMTestDestProj != "" || s.flagNMTestDestNet != "" {
 		mask = append(mask, "destination")
+	} else {
+		switch {
+		case cmd.Flags().Changed("destination-cloud-run-revision"):
+			mask = append(mask, "destination.cloudRunRevision.uri")
+		case s.nmCTDatastream.clearRunRevision:
+			mask = append(mask, "destination.cloudRunRevision")
+		}
 	}
 	if s.flagNMFile != "" && len(mask) == 0 {
 		mask = slices.Sorted(maps.Keys(test))

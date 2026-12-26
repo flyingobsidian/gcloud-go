@@ -19,19 +19,31 @@ import (
 // nmPrivateConnectionRE is gcloud-python's _PRIVATE_CONNECTION_PATTERN.
 var nmPrivateConnectionRE = regexp.MustCompile(`^projects/(?:[a-z][a-z0-9-\.:]*[a-z0-9])/locations/[-\w]+/privateConnections/[-\w]+`)
 
-// nmDatastreamFlags holds --source-datastream-private-connection and, on
-// update, --clear-source-datastream-private-connection.
+// nmCloudRunRevisionRE is the revision pattern of gcloud-python's
+// ValidateCloudRunRevisionsURIs.
+var nmCloudRunRevisionRE = regexp.MustCompile(`^projects/(?:[a-z][a-z0-9-\.:]*[a-z0-9])/locations/[-\w]+/revisions/[-\w]+`)
+
+// nmDatastreamFlags holds --source-datastream-private-connection and
+// --destination-cloud-run-revision (596.0.0, #2371) and, on update, their
+// --clear-* flags. Both are endpoint fields the vendored client lacks.
 type nmDatastreamFlags struct {
 	conn  string
 	clear bool
+
+	runRevision      string
+	clearRunRevision bool
 }
 
 func addNMDatastreamFlags(c *cobra.Command, f *nmDatastreamFlags, withClear bool) {
 	c.Flags().StringVar(&f.conn, "source-datastream-private-connection", "",
 		"Datastream private connection URI as the source endpoint.")
+	c.Flags().StringVar(&f.runRevision, "destination-cloud-run-revision", "",
+		"Cloud Run revision URI as the destination endpoint. Only Cloud Run worker pool revisions are supported as destination endpoints.")
 	if withClear {
 		c.Flags().BoolVar(&f.clear, "clear-source-datastream-private-connection", false,
 			"Clear existing source Datastream private connection.")
+		c.Flags().BoolVar(&f.clearRunRevision, "clear-destination-cloud-run-revision", false,
+			"Clear existing destination Cloud Run revision.")
 	}
 }
 
@@ -46,6 +58,15 @@ func (f *nmDatastreamFlags) validate(cmd *cobra.Command) error {
 		return verbatimErrorf("Invalid value for flag source_datastream_private_connection: %s\n"+
 			"Expected Datastream private connection in the following format:\n"+
 			"  projects/my-project/locations/location/privateConnections/my-connection", f.conn)
+	}
+	runSet := cmd.Flags().Changed("destination-cloud-run-revision")
+	if runSet && f.clearRunRevision {
+		return verbatimErrorf("argument --clear-destination-cloud-run-revision: At most one of --clear-destination-cloud-run-revision | --destination-cloud-run-revision can be specified.")
+	}
+	if runSet && !nmCloudRunRevisionRE.MatchString(f.runRevision) {
+		return verbatimErrorf("Invalid value for flag destination_cloud_run_revision: %s\n"+
+			"Expected Cloud Run revision in the following format:\n"+
+			"  projects/my-project/locations/location/revisions/my-revision", f.runRevision)
 	}
 	return nil
 }
@@ -85,6 +106,15 @@ func (s *networkManagementCmds) nmTestBody(cmd *cobra.Command, ds *nmDatastreamF
 		nmEndpoint(body, "source", func(e map[string]any) { e["datastreamPrivateConnection"] = ds.conn })
 	case ds.clear:
 		nmEndpoint(body, "source", func(e map[string]any) { e["datastreamPrivateConnection"] = "" })
+	}
+	switch {
+	case cmd.Flags().Changed("destination-cloud-run-revision"):
+		nmEndpoint(body, "destination", func(e map[string]any) {
+			e["cloudRunRevision"] = map[string]any{"uri": ds.runRevision}
+		})
+	case ds.clearRunRevision:
+		// Python clears the message and names it in the update mask.
+		nmEndpoint(body, "destination", func(e map[string]any) { delete(e, "cloudRunRevision") })
 	}
 	return body, nil
 }

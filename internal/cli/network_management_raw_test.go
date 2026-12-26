@@ -36,6 +36,7 @@ func TestNMConnectivityTestDatastream(t *testing.T) {
 		t.Fatal(err)
 	}
 	const conn = "projects/my-project/locations/us-central1/privateConnections/c1"
+	const rev = "projects/my-project/locations/us-central1/revisions/pool-00001-abc"
 	const tests = "/v1/projects/p/locations/global/connectivityTests"
 	for _, tc := range []struct {
 		name string
@@ -59,6 +60,19 @@ func TestNMConnectivityTestDatastream(t *testing.T) {
 		{"clear", []string{"update", "t1", "--clear-source-datastream-private-connection"},
 			call{http.MethodPatch, tests + "/t1", "updateMask=source.datastreamPrivateConnection", map[string]any{
 				"source": map[string]any{"datastreamPrivateConnection": ""},
+			}}},
+		{"create cloud run destination", []string{"create", "t1", "--source-ip-address", "10.0.0.1", "--destination-cloud-run-revision", rev},
+			call{http.MethodPost, tests, "testId=t1", map[string]any{
+				"source":      map[string]any{"ipAddress": "10.0.0.1"},
+				"destination": map[string]any{"cloudRunRevision": map[string]any{"uri": rev}},
+			}}},
+		{"update cloud run destination", []string{"update", "t1", "--destination-cloud-run-revision", rev},
+			call{http.MethodPatch, tests + "/t1", "updateMask=destination.cloudRunRevision.uri", map[string]any{
+				"destination": map[string]any{"cloudRunRevision": map[string]any{"uri": rev}},
+			}}},
+		{"clear cloud run destination", []string{"update", "t1", "--clear-destination-cloud-run-revision"},
+			call{http.MethodPatch, tests + "/t1", "updateMask=destination.cloudRunRevision", map[string]any{
+				"destination": map[string]any{},
 			}}},
 		{"update from file", []string{"update", "t1", "--config-from-file", file},
 			call{http.MethodPatch, tests + "/t1", "updateMask=destination%2Csource", map[string]any{
@@ -102,6 +116,27 @@ func TestNMConnectivityTestDatastreamErrors(t *testing.T) {
 		}
 		if got := formatCLIError(c, err, "", false); !strings.HasPrefix(got, tc.want) || strings.Contains(got, "authenticated") {
 			t.Errorf("error =\n%s\nwant\n%s", got, tc.want)
+		}
+	}
+}
+
+func TestNMConnectivityTestCloudRunRevisionValidation(t *testing.T) {
+	newInv := newFakeAPIFactory(t, http.NotFoundHandler())
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"create", "t1", "--destination-cloud-run-revision", "bad"},
+			"Invalid value for flag destination_cloud_run_revision: bad\nExpected Cloud Run revision in the following format:\n" +
+				"  projects/my-project/locations/location/revisions/my-revision"},
+		{[]string{"update", "t1", "--destination-cloud-run-revision", "projects/p/locations/l/revisions/r", "--clear-destination-cloud-run-revision"},
+			"argument --clear-destination-cloud-run-revision: At most one of --clear-destination-cloud-run-revision | --destination-cloud-run-revision can be specified."},
+	} {
+		inv, _, _ := newInv()
+		args := append([]string{"network-management", "connectivity-tests"}, tc.args...)
+		err := runInvocation(inv, append(args, "--project", "p")...)
+		if err == nil || err.Error() != tc.want {
+			t.Errorf("%v: err = %v, want %q", tc.args, err, tc.want)
 		}
 	}
 }

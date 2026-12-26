@@ -1995,6 +1995,27 @@ ported.
 No code change needed: the new `--tags` flag on `recaptcha keys create` is
 hidden, so not ported.
 
+## Network Management 595.0.0–596.0.0 (#2371)
+
+Implemented:
+
+- **`--destination-cloud-run-revision` on `network-management
+  connectivity-tests create|update`, and `--clear-destination-cloud-run-revision`
+  on `update`** (596.0.0). These set `destination.cloudRunRevision.uri`,
+  with update mask `destination.cloudRunRevision.uri`, or clear
+  `destination.cloudRunRevision`. URIs are validated with Python's
+  `ValidateCloudRunRevisionsURIs` pattern and error, and the set and clear
+  flags are mutually exclusive. They go in the raw JSON body (#2192),
+  because the vendored client's `Endpoint` lacks `cloudRunRevision`.
+
+No code change needed:
+
+- **`monitoring-points download-install-script --cloud-deployment-type`**
+  and its `--hostname` validation: gcloud-go has not ported
+  `download-install-script`.
+- **Hidden `connectivity-tests execute`**: hidden, so not ported. The
+  `globalLocation` entry in `resources.yaml` supports it.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
