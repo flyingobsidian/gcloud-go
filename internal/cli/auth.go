@@ -47,7 +47,13 @@ func (s *authCmds) runAuthLogin(cmd *cobra.Command, args []string) error {
 	if s.flagCredFile != "" {
 		return s.runAuthLoginCredFile()
 	}
-	return s.runAuthLoginBrowser()
+	// The global --account flag also names the account when ACCOUNT_NAME is
+	// omitted, as in gcloud-python.
+	account := s.inv.flags.account
+	if len(args) > 0 {
+		account = args[0]
+	}
+	return s.runAuthLoginBrowser(account)
 }
 
 func (s *authCmds) runAuthLoginCredFile() error {
@@ -88,7 +94,7 @@ const (
 	gcloudClientSecret = "d-FL95Q19q7MQmFpd7hHD0Ty"
 )
 
-func (s *authCmds) runAuthLoginBrowser() error {
+func (s *authCmds) runAuthLoginBrowser(requested string) error {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return fmt.Errorf("starting local server: %w", err)
@@ -110,7 +116,7 @@ func (s *authCmds) runAuthLoginBrowser() error {
 	}
 
 	state := "gcloud-go-login"
-	authURL := oauthCfg.AuthCodeURL(state, oauth2.AccessTypeOffline, oauth2.SetAuthURLParam("prompt", "consent"))
+	authURL := authLoginURL(oauthCfg, state, requested)
 
 	fmt.Fprintln(s.inv.stdout, "Your browser has been opened to visit:")
 	fmt.Fprintln(s.inv.stdout)
@@ -174,6 +180,11 @@ func (s *authCmds) runAuthLoginBrowser() error {
 		}
 		if json.NewDecoder(resp.Body).Decode(&info) == nil && info.Email != "" {
 			account = info.Email
+		}
+	}
+	if account != "user@unknown" {
+		if err := authValidateLoginAccount(requested, account); err != nil {
+			return err
 		}
 	}
 	credJSON["account"] = account
@@ -483,8 +494,9 @@ func newAuthCmds(inv *invocation) *authCmds {
 		Short: "Manage authentication",
 	}
 	s.authLoginCmd = &cobra.Command{
-		Use:   "login",
+		Use:   "login [ACCOUNT_NAME]",
 		Short: "Authorize access for gcloud CLI",
+		Args:  cobra.MaximumNArgs(1),
 		Long: `Authorize gcloud to access Google Cloud. Without --cred-file, opens a browser
 for interactive OAuth2 login. With --cred-file, activates a service account.`,
 		RunE: s.runAuthLogin,
@@ -576,4 +588,26 @@ Examples:
 	s.initAuthDocker()
 	s.initAuthPrintIdentityToken()
 	return s
+}
+
+// authLoginURL returns the browser sign-in URL. Like gcloud-python 595.0.0 it
+// passes the requested account as the login_hint query parameter so the
+// browser pre-selects it.
+func authLoginURL(cfg *oauth2.Config, state, account string) string {
+	opts := []oauth2.AuthCodeOption{oauth2.AccessTypeOffline, oauth2.SetAuthURLParam("prompt", "consent")}
+	if account != "" {
+		opts = append(opts, oauth2.SetAuthURLParam("login_hint", account))
+	}
+	return cfg.AuthCodeURL(state, opts...)
+}
+
+// authValidateLoginAccount is gcloud-python's ExtractAndValidateAccount
+// check: credentials from the browser flow must be for the requested account.
+func authValidateLoginAccount(requested, got string) error {
+	if requested == "" || strings.EqualFold(requested, got) {
+		return nil
+	}
+	return fmt.Errorf("You attempted to log in as account [%s] but the received credentials were for account [%s].\n\n"+
+		"Please check that your browser is logged in as account [%s] and that you are using the correct browser profile.",
+		requested, got, requested)
 }
