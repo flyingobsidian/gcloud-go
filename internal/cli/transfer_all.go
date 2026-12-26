@@ -7,7 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path"
-	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -332,21 +332,25 @@ func (s *transferCmds) runXferAgentInstall(cmd *cobra.Command, args []string) er
 	}
 	credsPath := s.flagXferCredsFile
 	if credsPath != "" {
-		if abs, err := filepath.Abs(credsPath); err == nil {
-			credsPath = abs
-		}
+		credsPath = xferExpandPath(credsPath)
 		if _, err := os.Stat(credsPath); err != nil {
 			return fmt.Errorf("credentials file not found: %w", err)
 		}
 	}
-	logsDir := s.flagXferLogsDirectory
-	if abs, err := filepath.Abs(logsDir); err == nil {
-		logsDir = abs
+	logsDir := xferExpandPath(s.flagXferLogsDirectory)
+	// Build every command first, so a path that can't be mounted stops the
+	// install before any container starts.
+	var containerCmds [][]string
+	for i := 0; i < s.flagXferCount; i++ {
+		c, err := s.xferBuildAgentDockerCmd(cmd.Flags().Changed("mount-directories"), project, credsPath, logsDir, i)
+		if err != nil {
+			return err
+		}
+		containerCmds = append(containerCmds, c)
 	}
 	fmt.Fprintln(s.inv.stderr, "[1/3] Credentials found")
 	fmt.Fprintln(s.inv.stderr, "[2/3] Docker found")
-	for i := 0; i < s.flagXferCount; i++ {
-		containerCmd := s.xferBuildAgentDockerCmd(project, credsPath, logsDir, i)
+	for _, containerCmd := range containerCmds {
 		fmt.Fprintf(s.inv.stderr, "Running: %s\n", strings.Join(containerCmd, " "))
 		run := exec.Command(containerCmd[0], containerCmd[1:]...)
 		run.Stdout = s.inv.stderr
@@ -361,7 +365,9 @@ func (s *transferCmds) runXferAgentInstall(cmd *cobra.Command, args []string) er
 	return nil
 }
 
-func (s *transferCmds) xferBuildAgentDockerCmd(project, credsPath, logsDir string, idx int) []string {
+// xferBuildAgentDockerCmd returns the docker run command for agent idx.
+// mountDirsSet says whether --mount-directories was given.
+func (s *transferCmds) xferBuildAgentDockerCmd(mountDirsSet bool, project, credsPath, logsDir string, idx int) ([]string, error) {
 	c := []string{"docker", "run",
 		"--ulimit", fmt.Sprintf("memlock=%d", s.flagXferMemlockLimit),
 		"--rm", "-d",
@@ -369,16 +375,14 @@ func (s *transferCmds) xferBuildAgentDockerCmd(project, credsPath, logsDir strin
 	if s.flagXferProxy != "" {
 		c = append(c, "--env", "HTTPS_PROXY="+s.flagXferProxy)
 	}
-	if len(s.flagXferMountDirs) == 0 {
-		c = append(c, "-v=/:/transfer_root")
+	if !mountDirsSet || slices.Contains(s.flagXferMountDirs, "/") {
+		c = append(c, "-v=/:"+xferContainerMountRoot)
 	} else {
-		c = append(c, "-v="+logsDir+":/tmp")
-		if credsPath != "" {
-			c = append(c, "-v="+credsPath+":"+credsPath)
+		mounts, err := xferRestrictedMounts(s.flagXferMountDirs, s.flagXferLogsDirectory, credsPath)
+		if err != nil {
+			return nil, err
 		}
-		for _, d := range s.flagXferMountDirs {
-			c = append(c, "-v="+d+":"+d)
-		}
+		c = append(c, mounts...)
 	}
 	c = append(c, xferAgentImage,
 		"--agent-pool="+s.flagXferPool,
@@ -388,9 +392,8 @@ func (s *transferCmds) xferBuildAgentDockerCmd(project, credsPath, logsDir strin
 	if credsPath != "" {
 		c = append(c, "--creds-file="+credsPath)
 	}
-	if len(s.flagXferMountDirs) == 0 {
-		c = append(c, "--enable-mount-directory")
-	}
+	// All mounts are below /transfer_root, so the agent always needs this.
+	c = append(c, "--enable-mount-directory")
 	if s.flagXferIDPrefix != "" {
 		suffix := ""
 		if s.flagXferCount > 1 {
@@ -401,7 +404,7 @@ func (s *transferCmds) xferBuildAgentDockerCmd(project, credsPath, logsDir strin
 	if s.flagXferS3Compatible {
 		c = append(c, "--enable-s3")
 	}
-	return c
+	return c, nil
 }
 
 func (s *transferCmds) runXferAgentDelete(cmd *cobra.Command, args []string) error {
