@@ -1808,6 +1808,26 @@ No code change needed: the new `edge-cloud zones add-iam-policy-binding`
 and `remove-iam-policy-binding` commands are alpha only. gcloud-go follows
 the GA track.
 
+## Eventarc 595.0.0 (#2362)
+
+No code change needed:
+
+- **`message-buses update` no-op label updates** now print `No update to
+  perform.`. gcloud-go's `message-buses update` takes a `--config-file`
+  body and `--update-mask`, with no `--update-labels` / `--remove-labels` /
+  `--clear-labels`.
+- **`message-buses publish --avro-message`** base64 validation: gcloud-go's
+  `publish` has `--json-message` and the `--event-*` flags but not
+  `--avro-message`.
+- **`triggers create|update`** custom-event triggers (`--cel-match`,
+  `--message-bus`, `--message-bus-project`, `--crypto-key`,
+  `--destination-http-endpoint-uri` validation): gcloud-go's `triggers
+  create|update` take the Trigger body from `--config-file` and don't have
+  these flags.
+- **Hidden `eventarc default-message-bus`** group: hidden, so not ported.
+  The `base.py`, `message_buses.py` and `triggers.py` changes support the
+  above.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
