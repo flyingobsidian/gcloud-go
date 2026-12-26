@@ -2046,6 +2046,43 @@ No code change needed:
   `projects_locations_workload_identity_pools` resource: alpha-only, help
   text, or not used by a GA command.
 
+## Secure Source Manager 595.0.0 (#2377)
+
+Implemented: **`source-manager branch-rules`, `hooks`, `issues` (and
+`issues comments`) and `pull-requests` (and `pull-requests comments`)
+promoted to GA** (595.0.0), all ported in
+`internal/cli/source_manager_groups.go`:
+
+- `branch-rules create|delete|describe|list|update`, `hooks
+  create|delete|describe|list|update`, `issues
+  close|create|delete|describe|list|open|update`, `issues comments
+  create|delete|describe|list|update`, `pull-requests
+  close|create|describe|list|list-file-diffs|merge|open|update` and
+  `pull-requests comments
+  batch-create|create|delete|describe|list|resolve|unresolve|update`.
+- Resource arguments follow Python. The positional (`BRANCH_RULE`,
+  `HOOK`, `ISSUE`, `ISSUE_COMMENT`, `PULL_REQUEST`, `PULL_REQUEST_COMMENT`)
+  or anchor flag (`--repository`, `--issue`, `--pull-request` for create,
+  list and comment commands) takes an ID or a full name, combined with
+  `--region`, `--repository`, `--issue` / `--pull-request` and the project.
+  Missing attributes give Python's "Failed to find attribute" error.
+- Flags, request bodies and update masks match Python. That includes the
+  explicit `false` booleans in `branch-rules create`, hooks' `target_uri`
+  mask entry, `comment.body` for PR comments, `--[no-]` booleans on
+  `update`, `--events` choices, the batch-create file shapes and full
+  comment names for `resolve|unresolve`. So do the "One of [...] must be
+  supplied" errors.
+- Mutations follow `GetOperationResult`. With `--async` they print Python's
+  "... request issued for [...]." and the operation. Otherwise they print
+  the response of an operation that is already done, or wait with "Waiting
+  for ... to be ...done." and fetch the resource. Then they log
+  `Created|Updated|Deleted [NAME].` or "... request completed for [...]".
+  Lists use Python's default tables (hooks, issues, comments, pull requests,
+  file diffs) or YAML documents (branch rules), with `--filter`, `--limit`,
+  `--sort-by`, `--page-size` and `--uri`.
+- Resources are sent and read as JSON objects through `rawConfigCall`, as
+  `repos create|update` are (#2198).
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
