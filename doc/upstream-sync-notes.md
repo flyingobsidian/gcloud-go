@@ -1943,6 +1943,12 @@ on `floorsettings update`, map to template and floor-setting fields.
 gcloud-go's commands take those bodies from `--config-file` and send them
 as raw JSON, so the fields can already be set there.
 
+## NetApp 595.0.0–596.0.2 (#2370)
+
+No code change needed: the new `netapp volumes quota-rules report` is
+hidden, so not ported. The `util.GetClientInstance(location=...)` and
+`quota_rules/client.py` changes support it.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
