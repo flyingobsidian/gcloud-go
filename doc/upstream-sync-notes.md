@@ -1934,6 +1934,15 @@ No code change needed: the `migration vms image-imports create` and
 `machine-image-imports create` changes (including the `flags.yaml` changes
 to `--skip-os-adaptation` and `--service-account`) are help text only.
 
+## Model Armor 595.0.0–596.0.0 (#2369)
+
+No code change needed: the new `--csam-filter-settings-enforcement` /
+`--csam-filter-settings-confidence-level` flags on `model-armor templates
+create|update` and `floorsettings update`, and `--[no-]data-residency-compliant`
+on `floorsettings update`, map to template and floor-setting fields.
+gcloud-go's commands take those bodies from `--config-file` and send them
+as raw JSON, so the fields can already be set there.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
