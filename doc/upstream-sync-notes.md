@@ -1928,6 +1928,12 @@ No code change needed:
 No code change needed: the new `mldiagnostics monitored-events create`
 command is alpha only. gcloud-go follows the GA track.
 
+## Migrate to Virtual Machines 595.0.0–596.0.2 (#2368)
+
+No code change needed: the `migration vms image-imports create` and
+`machine-image-imports create` changes (including the `flags.yaml` changes
+to `--skip-os-adaptation` and `--service-account`) are help text only.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
