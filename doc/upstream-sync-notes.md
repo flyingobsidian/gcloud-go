@@ -1848,6 +1848,58 @@ No code change needed:
 - **`rollouts resume --skip-progression-gate`** and the `rolloutsequences`
   `--stage-config` flag changes: alpha only.
 
+## Google Cloud CLI 595.0.0–596.0.1 (#2365)
+
+Implemented:
+
+- **`auth login` passes the account as `login_hint`** (595.0.0).
+  gcloud-go's `auth login` used to accept and silently ignore an account
+  argument. It now takes an optional `ACCOUNT_NAME` (or the global
+  `--account`, as in Python) and adds it as the OAuth `login_hint` query
+  parameter, so the browser pre-selects that account. As in Python's
+  `ExtractAndValidateAccount`, credentials for a different account fail with
+  `You attempted to log in as account [A] but the received credentials were
+  for account [B]. ...` and are not stored. More than one positional is an
+  error.
+
+No code change needed:
+
+- **`auth application-default login` `login_hint`**: gcloud-go's ADC login
+  copies a `--cred-file` and has no browser flow.
+- **`auth revoke` / `auth application-default revoke` messages** for
+  workforce (external-account authorized-user) credentials without
+  `revoke_url`, **`auth login` external-account universe checks**, the
+  **`auth application-default print-access-token` universe-domain
+  mismatch** error, the **`api_endpoint_overrides/iamcredentials`
+  validation** and the **external-account introspection endpoint
+  hardening**: gcloud-go's auth commands don't handle external-account /
+  workforce credentials and support only the default universe.
+- **Remembered non-retryable `invalid_grant` refresh errors**: gcloud-go
+  refreshes at most once per invocation.
+- **`--log-http` redaction of STS, Cloud OAuth and Workstations
+  `:pushCredentials` requests**, and the hidden
+  `core/log_http_show_response_body`: gcloud-go's `--log-http` logs API
+  requests below the OAuth transport. Token requests are not logged, and
+  the bearer token is always replaced.
+- **New and renamed properties** (`api_endpoint_overrides/agentendpoint`,
+  `gdchardwaremanagement`, `telemetrymanagement`, boolean `proxy/rdns`,
+  `storage/enable_grpc_bidi_streaming`, `storage/enable_rcu_bidi_streaming`,
+  `storage/finalize_appendable_writes`): gcloud-go doesn't validate property
+  names and doesn't read these.
+- **Declarative export schemas** with map fields as `additionalProperties`
+  schemas: gcloud-go's export/import walker already handles them, and the
+  embedded schemas were synced to 596.0.2 (#2387).
+- **`cloud-express.yaml` tracking** (`command_lib/express/hooks.py`): not
+  mirrored. It labels and records resources for the Cloud Express
+  workflow, which gcloud-go doesn't support (see #2349, #2351).
+- **Python packaging and runtime**: the bundled Python 3.14.10,
+  `cryptography` 50.0.2, the Python 3.10 deprecation and gsutil unbundling
+  warnings, the Go-based preview, the removed parity hooks and
+  `GOCLOUD_DISABLE_TELEMETRY`, `config virtualenv`, `topic startup` help,
+  the survey and prompt-completion changes, the alternate-release-track
+  parser hint, the `base.py` deprecation docs and the mTLS error-hint
+  endpoint parsing. None of these exist in gcloud-go.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
