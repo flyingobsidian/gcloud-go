@@ -478,7 +478,6 @@ func (s *computeCmds) pushSSHKeyToProject(ctx context.Context, svc *compute.Serv
 		}
 	}
 
-	fmt.Fprintf(s.inv.stderr, "Uploading public SSH key [%s] to project metadata.\n", pubKeyPath)
 	fmt.Fprintf(s.inv.stderr, "Updating project ssh metadata...\n")
 	_, err = svc.Projects.SetCommonInstanceMetadata(project, proj.CommonInstanceMetadata).Context(ctx).Do()
 	if err != nil {

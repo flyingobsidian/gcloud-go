@@ -1751,6 +1751,49 @@ No code change needed:
   the beta release notes: beta only, and gcloud-go has no granular cluster
   flags.
 
+## Compute Engine 595.0.0–596.0.0 (#2358)
+
+Implemented:
+
+- **`compute ssh` / `scp` no longer print `Uploading public SSH key [KEY.pub]
+  to project metadata.`** Python 595.0.0 removed it from
+  `ssh_utils.BaseSSHHelper` (instance and project metadata). gcloud-go only
+  uploads to project metadata and now prints just `Updating project ssh
+  metadata...`. `Uploading public SSH key to OS Login.` (from
+  `command_lib/util/ssh/ssh.py`) is unchanged.
+
+No code change needed. gcloud-go only lists, describes or stubs most of the
+affected groups:
+
+- **Commands gcloud-go doesn't implement:** `disks snapshot --guest-flush`
+  for regional disks, `disks create --source-machine-image*` (GA), `disks
+  update --remove-licenses` warnings and `--replace-license` errors,
+  `target-https-proxies create|update --certificate-manager-certificates`
+  universe domain, `network-attachments update --connection-preference`
+  (GA), `machine-images create --include-disks|--exclude-disks` (GA),
+  `ssl-policies get|set-iam-policy` / `add|remove-iam-policy-binding` (GA),
+  `interconnects groups test-iam-permissions`, `routers
+  upload-route-policy|upload-named-set` URL-safe fingerprints,
+  `backend-services create|update|import|export` dynamic forwarding (GA),
+  and the other `instance-groups managed`, `networks`, `routers`,
+  `url-maps`, `vpn-tunnels`, `security-policies`, `reservations`,
+  `wire-groups`, `accelerator-interconnects`, `ha-controllers` and `hosts`
+  changes listed in the issue.
+- **`forwarding-rules create` discontiguous `--ports`** for global
+  `INTERNAL_MANAGED` TCP proxy rules: gcloud-go's `create` has only
+  `--port-range` and no `--load-balancing-scheme`.
+- **`addresses create --purpose=SYSTEM_MANAGED`** (beta), **`networks
+  subnets create --purpose`** values (beta/preview), the `instance-groups
+  managed list-instances` dynamic columns (promoted to beta only),
+  `diagnose restarts|ssh` (alpha) and the `preview` commands and flags: not
+  GA.
+- **IAP tunnel** (`iap_tunnel_websocket.py`, `iap_tunnel_websocket_utils.py`):
+  refactored auth-error retry classification and a Cloud Run `session_id`.
+  gcloud-go's tunnel doesn't reconnect after auth errors and has no Cloud Run
+  targets.
+- `request_helper.py` (`QueryFormability`), `instances create` (lazy
+  import) and the help-only files: no behaviour change for gcloud-go.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on

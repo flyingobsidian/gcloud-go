@@ -103,11 +103,15 @@ func TestComputeSSHKeyGenerationAndUploadMessages(t *testing.T) {
 	keyPath := rest[:strings.Index(rest, "]")]
 	for _, want := range []string{
 		"Generated SSH keys at [" + keyPath + "] and [" + keyPath + ".pub].\n",
-		"Uploading public SSH key [" + keyPath + ".pub] to project metadata.\nUpdating project ssh metadata...\n",
+		"Updating project ssh metadata...\n",
 		"Using private SSH key [",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("stderr = %q, want %q", got, want)
 		}
+	}
+	// gcloud-python 595.0.0 dropped the metadata upload message.
+	if strings.Contains(got, "to project metadata.") {
+		t.Errorf("stderr = %q, want no metadata upload message", got)
 	}
 }
