@@ -1802,6 +1802,12 @@ are also beta or alpha only: `sessions submit xctest` (promoted to beta,
 --performance-metrics[-target-package]`, `devices describe` lifecycle
 details and the `devices list` `STATE` column.
 
+## Distributed Cloud Edge 595.0.0–596.0.2 (#2361)
+
+No code change needed: the new `edge-cloud zones add-iam-policy-binding`
+and `remove-iam-policy-binding` commands are alpha only. gcloud-go follows
+the GA track.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
