@@ -1,13 +1,23 @@
 package cli
 
 import (
+	"context"
 	"fmt"
+	"maps"
+	"net/http"
+	"net/url"
+	"slices"
 
 	"github.com/spf13/cobra"
 	networkservices "google.golang.org/api/networkservices/v1"
 )
 
 // --- gcloud service-extensions wasm-plugins (#1047) ---
+//
+// describe, export, import and list use raw JSON (#2379): the vendored
+// networkservices/v1 WasmPlugin lacks kmsKeyName (GA in gcloud-python
+// 595.0.0, --kms-key-name), so its typed struct dropped it from imports and
+// output.
 
 func (s *serviceExtensionsCmds) initServiceExtensionsWasmPlugins() {
 	all := []*cobra.Command{
@@ -50,18 +60,18 @@ func (s *serviceExtensionsCmds) runSeWasmDelete(cmd *cobra.Command, args []strin
 	return emitFormattedTo(s.inv.stdout, op, s.flagSeWasmFormat)
 }
 
+// seWasmCall sends a Network Services v1 wasm plugin request as raw JSON.
+func (s *serviceExtensionsCmds) seWasmCall(ctx context.Context, method, name string, query url.Values, body, out any) error {
+	return s.inv.rawConfigCall(ctx, "https://networkservices.googleapis.com/", method, "v1/"+name, query, body, out)
+}
+
 func (s *serviceExtensionsCmds) runSeWasmDescribe(cmd *cobra.Command, args []string) error {
 	name, err := s.seWasmName(args[0])
 	if err != nil {
 		return err
 	}
-	ctx := cmd.Context()
-	svc, err := s.inv.clients().NetworkServices(ctx)
-	if err != nil {
-		return err
-	}
-	got, err := svc.Projects.Locations.WasmPlugins.Get(name).Context(ctx).Do()
-	if err != nil {
+	got := map[string]any{}
+	if err := s.seWasmCall(cmd.Context(), http.MethodGet, name, nil, nil, &got); err != nil {
 		return fmt.Errorf("describing wasm plugin: %w", err)
 	}
 	return emitFormattedTo(s.inv.stdout, got, s.flagSeWasmFormat)
@@ -72,13 +82,8 @@ func (s *serviceExtensionsCmds) runSeWasmExport(cmd *cobra.Command, args []strin
 	if err != nil {
 		return err
 	}
-	ctx := cmd.Context()
-	svc, err := s.inv.clients().NetworkServices(ctx)
-	if err != nil {
-		return err
-	}
-	got, err := svc.Projects.Locations.WasmPlugins.Get(name).Context(ctx).Do()
-	if err != nil {
+	got := map[string]any{}
+	if err := s.seWasmCall(cmd.Context(), http.MethodGet, name, nil, nil, &got); err != nil {
 		return fmt.Errorf("exporting wasm plugin: %w", err)
 	}
 	return saveAsYAML(s.flagSeWasmDestination, got)
@@ -93,26 +98,22 @@ func (s *serviceExtensionsCmds) runSeWasmImport(cmd *cobra.Command, args []strin
 	if err != nil {
 		return err
 	}
-	body := &networkservices.WasmPlugin{}
-	if err := loadYAMLOrJSONInto(s.flagSeWasmSource, body); err != nil {
+	body := map[string]any{}
+	if err := loadYAMLOrJSONInto(s.flagSeWasmSource, &body); err != nil {
 		return err
 	}
-	body.Name = name
+	body["name"] = name
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().NetworkServices(ctx)
-	if err != nil {
-		return err
-	}
-	if _, err := svc.Projects.Locations.WasmPlugins.Get(name).Context(ctx).Do(); err != nil {
-		op, err := svc.Projects.Locations.WasmPlugins.Create(parent, body).WasmPluginId(args[0]).Context(ctx).Do()
-		if err != nil {
+	op := &networkservices.Operation{}
+	if err := s.seWasmCall(ctx, http.MethodGet, name, nil, nil, nil); err != nil {
+		if err := s.seWasmCall(ctx, http.MethodPost, parent+"/wasmPlugins", url.Values{"wasmPluginId": {args[0]}}, body, op); err != nil {
 			return fmt.Errorf("creating wasm plugin: %w", err)
 		}
 		fmt.Fprintf(s.inv.stdout, "Create wasm plugin [%s] initiated (operation: %s).\n", args[0], op.Name)
 		return emitFormattedTo(s.inv.stdout, op, s.flagSeWasmFormat)
 	}
-	op, err := svc.Projects.Locations.WasmPlugins.Patch(name, body).UpdateMask(joinMask(nonEmptyJSONFields(body))).Context(ctx).Do()
-	if err != nil {
+	mask := slices.Sorted(maps.Keys(body))
+	if err := s.seWasmCall(ctx, http.MethodPatch, name, url.Values{"updateMask": {joinMask(mask)}}, body, op); err != nil {
 		return fmt.Errorf("updating wasm plugin: %w", err)
 	}
 	fmt.Fprintf(s.inv.stdout, "Update wasm plugin [%s] initiated (operation: %s).\n", args[0], op.Name)
@@ -124,30 +125,13 @@ func (s *serviceExtensionsCmds) runSeWasmList(cmd *cobra.Command, args []string)
 	if err != nil {
 		return err
 	}
-	ctx := cmd.Context()
-	svc, err := s.inv.clients().NetworkServices(ctx)
-	if err != nil {
-		return err
+	q := url.Values{}
+	if s.flagSeWasmPageSize > 0 {
+		q.Set("pageSize", fmt.Sprint(s.flagSeWasmPageSize))
 	}
-	var all []*networkservices.WasmPlugin
-	pageToken := ""
-	for {
-		call := svc.Projects.Locations.WasmPlugins.List(parent).Context(ctx)
-		if s.flagSeWasmPageSize > 0 {
-			call = call.PageSize(s.flagSeWasmPageSize)
-		}
-		if pageToken != "" {
-			call = call.PageToken(pageToken)
-		}
-		resp, err := call.Do()
-		if err != nil {
-			return fmt.Errorf("listing wasm plugins: %w", err)
-		}
-		all = append(all, resp.WasmPlugins...)
-		if resp.NextPageToken == "" {
-			break
-		}
-		pageToken = resp.NextPageToken
+	all, err := s.inv.rawList(cmd.Context(), "https://networkservices.googleapis.com/", "v1/"+parent+"/wasmPlugins", q, "wasmPlugins")
+	if err != nil {
+		return fmt.Errorf("listing wasm plugins: %w", err)
 	}
 	return emitFormattedTo(s.inv.stdout, all, s.flagSeWasmFormat)
 }

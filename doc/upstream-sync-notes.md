@@ -2083,6 +2083,26 @@ promoted to GA** (595.0.0), all ported in
 - Resources are sent and read as JSON objects through `rawConfigCall`, as
   `repos create|update` are (#2198).
 
+## Service Extensions 595.0.0 (#2379)
+
+Implemented:
+
+- **`--kms-key-name` on `service-extensions wasm-plugins create|update`
+  promoted to GA** (595.0.0, `kmsKeyName`). gcloud-go has no `wasm-plugins
+  create|update`. It manages plugins with `import` (create or patch from a
+  YAML/JSON file), `export`, `describe` and `list`. Those used the vendored
+  networkservices/v1 `WasmPlugin`, which lacks `kmsKeyName`, so the field
+  was dropped from imports and output. They now send and read plugins as
+  raw JSON. Request paths are unchanged, and the `import` update mask is
+  the file's sorted top-level fields plus `name`.
+
+No code change needed:
+
+- **`service-extensions producer-extensions`** and the
+  `extension-bindings` changes: alpha/beta only.
+- **`wasm-plugins create|update`** and `wasm_plugin_api.py`: not ported
+  (see above).
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
