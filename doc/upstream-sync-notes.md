@@ -1666,6 +1666,29 @@ No code change needed:
   daisy-chain and streaming task refactors: these commands or transports
   are not in gcloud-go.
 
+## Cloud Workstations 595.0.0 (#2354)
+
+Implemented:
+
+- **`--console-base-url` promoted to GA** on `workstations clusters
+  create|update` (`workstationCluster.consoleBaseUrl`). gcloud-go takes the
+  cluster from `--config-file`, but sent it through the vendored
+  workstations/v1 client, which has no `consoleBaseUrl` and silently dropped
+  it. Like `configs` (#2174), `clusters create`, `describe`, `list` and
+  `update` now use raw REST. `consoleBaseUrl` now reaches the API and shows
+  in the output, and request paths, update masks and messages are unchanged.
+
+No code change needed:
+
+- **`--boost-config` GA on `workstations configs create|update`** (including
+  `enableAutomaticFailover`): already supported through the `--config-file`
+  body sent over raw REST (#2174).
+- **`--boost` GA on `workstations start`** and the beta/alpha-only
+  `--push-oauth-credentials` on `start`, `ssh` and `start-tcp-tunnel`
+  (`workstations.py`, `util.py`, `flags.py`): gcloud-go has not ported
+  `workstations start`, `ssh` or `start-tcp-tunnel`. The `configs.py`
+  changes are the flag-to-message mapping behind those flags.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
