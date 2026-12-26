@@ -1979,6 +1979,11 @@ are beta only. gcloud-go follows the GA track.
 No code change needed: the regional endpoint support is for `gcloud dlp`,
 which gcloud-go has not ported.
 
+## Workload Manager 595.0.0 (#2382)
+
+No code change needed: `workload-manager` was promoted from alpha to beta
+only. gcloud-go follows the GA track.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
