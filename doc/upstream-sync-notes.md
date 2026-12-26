@@ -1689,6 +1689,14 @@ No code change needed:
   `workstations start`, `ssh` or `start-tcp-tunnel`. The `configs.py`
   changes are the flag-to-message mapping behind those flags.
 
+## Compliance Manager 595.0.0 (#2356)
+
+No code change needed: the new GA `compliance-manager frameworks update`,
+and the `_create_ga.yaml` / `_update_ga.yaml` partial changes (dropping
+`--major-revision-id` from update), are in a group gcloud-go only stubs.
+Like the other `compliance-manager` groups, `frameworks` (including
+`update`) is registered but not implemented yet.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
