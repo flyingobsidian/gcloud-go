@@ -1949,6 +1949,11 @@ No code change needed: the new `netapp volumes quota-rules report` is
 hidden, so not ported. The `util.GetClientInstance(location=...)` and
 `quota_rules/client.py` changes support it.
 
+## Network Security 595.0.0–596.0.2 (#2372)
+
+No code change needed: the `command_lib/network_security/resource_args.py`
+change is help text only.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
