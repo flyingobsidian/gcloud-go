@@ -1974,6 +1974,11 @@ No code change needed: `orchestration-pipelines trigger --params` and the
 runner / Cloud Composer Airflow version checks in `validate` and `deploy`
 are beta only. gcloud-go follows the GA track.
 
+## Sensitive Data Protection 595.0.0 (#2378)
+
+No code change needed: the regional endpoint support is for `gcloud dlp`,
+which gcloud-go has not ported.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
