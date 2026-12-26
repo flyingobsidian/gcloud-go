@@ -1615,6 +1615,57 @@ No code change needed:
 - `spanner-migration-tool` 4.0.11 is a packaged component, which gcloud-go
   doesn't ship.
 
+## Cloud Storage 595.0.0–596.0.2 (#2353)
+
+Implemented:
+
+- **`--storage-class` on `gcloud storage rsync`** (595.0.0). It sets the
+  storage class of uploaded and cloud-copied destination objects, with
+  Python's help text. With a local destination it fails, as in Python's
+  `cp_command_util.validate_storage_class`: `Cannot specify storage class for
+  a non-cloud destination: file://DEST`. `cp` now also has this check, the
+  `-s` shorthand and the new help text. `cp` and `rsync` copies between
+  buckets now honour `--storage-class` too: they send the source object's
+  metadata with the requested class.
+- **Download destination containment** (596.0.0,
+  `copy_util.should_skip_file_download_if_outside_destination`). `cp`/`mv`
+  downloads into a directory (recursive or not) and `rsync` downloads now
+  skip any object that would land outside the destination directory. That
+  means keys that are or start with `..`, or whose normalized local path is
+  not inside the directory. They print Python's `Skipping copy of source URL
+  URL because it would be copied outside the expected destination
+  directory: DEST.` (rsync shows the absolute directory). A skipped `mv`
+  keeps its source. `rsync` used to reject any key with a `..` component and
+  skipped them for cloud destinations too. Now `a/../b` downloads to
+  `DEST/b`, and cloud-to-cloud syncs no longer skip such keys, as in Python.
+
+No code change needed:
+
+- **`--preserve-symlinks` download fixes and writing through existing
+  destination symlinks** (596.0.0): gcloud-go's `cp`/`mv` have no symlink
+  flags. Downloads write to the destination path with `os.Create`, which
+  follows an existing symlink. Without `--preserve-symlinks`, Python also
+  writes through it, to the symlink's `realpath`.
+- **`rsync` names with line breaks or `#`** (596.0.0, the JSON inventory
+  lines in `rsync_command_util.py` / `get_sorted_list_file_task.py`):
+  gcloud-go compares listings in memory, not through sorted list files.
+- **Resumed uploads with a different `--storage-class`** (596.0.0,
+  `tracker_file_util.py`), **sliced download `TypeError`** and **CSEK /
+  `accept-encoding: gzip` headers leaking between requests** (595.0.0):
+  gcloud-go has no tracker files, sliced downloads or per-thread header
+  state.
+- **Windows `rsync` with
+  `storage/convert_incompatible_windows_path_characters` off**: gcloud-go
+  doesn't read that property.
+- **`gcloud-crc32c` 1.0.1 / 1.0.2 and gsutil 5.39**: packaged components.
+- **`buckets anywhere-caches`, `buckets create|delete`, `insights
+  dataset-configs`** changes (`--ingest-on-write-prefixes-file`, Express
+  tracking, the new `--sinks` / `--cloud-storage-*` flags), gRPC bidi
+  streaming and appendable writes (`storage/enable_grpc_bidi_streaming`,
+  `storage/finalize_appendable_writes`), parallel composite upload,
+  daisy-chain and streaming task refactors: these commands or transports
+  are not in gcloud-go.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
