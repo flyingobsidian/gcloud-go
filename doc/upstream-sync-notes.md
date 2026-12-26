@@ -1703,6 +1703,14 @@ No code change needed: the Cloud Bigtable emulator (`cbtemulator`)
 rebuilds, Cloud Spanner emulator 1.5.61 / 1.5.63 and Config Connector
 1.162.0 are packaged components, which gcloud-go doesn't ship.
 
+## Database Migration 595.0.0–596.0.2 (#2359)
+
+No code change needed: the new `database-migration conversion-workspaces
+set-draft-entity-ddl` command (`--entity-name`, `--entity-type`, `--ddl` /
+`--ddl-file`, `--ddl-kind`, `--based-on-ddl-kind`) and its
+`conversion_workspaces_entities_client.py` support are hidden in
+gcloud-python, so not ported.
+
 ## Breaking Changes 590.0.0–594.0.0 (#2132)
 
 - **`ACCOUNT_NAME` positional takes precedence over `--account`** on
