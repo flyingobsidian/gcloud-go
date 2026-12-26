@@ -157,7 +157,7 @@ func (s *spannerCmds) spDbReencryptionNotice(w io.Writer, name string, async boo
 	proj, inst, db := parts[1], parts[3], parts[5]
 	fmt.Fprintf(w, "%sExisting data is re-encrypted in the background, which can take several hours. "+
 		"To wait until re-encryption finishes, run:\n"+
-		"  $ gcloud alpha spanner databases wait-for-reencryption %s --instance=%s --project=%s %s\n"+
+		"  $ gcloud beta spanner databases wait-for-reencryption %s --instance=%s --project=%s %s\n"+
 		"Do not disable or destroy the previous KMS key(s) until re-encryption finishes. "+
 		"Backups are not re-encrypted; keep the key(s) they were created with until those backups are deleted or expire.\n",
 		prefix, db, inst, proj, target)
