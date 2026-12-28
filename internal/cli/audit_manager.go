@@ -82,9 +82,13 @@ type auditManagerCmds struct {
 	flagAMFormat                      string
 	flagAMLimit                       int64
 	flagAMPageSize                    int64
+	flagAMParameterOverrides          string
+	flagAMReportExportFormats         []string
+	flagAMEndpointMode                string
 	auditManagerSchedulesCreateCmd    *cobra.Command
 	auditManagerSchedulesListCmd      *cobra.Command
 	auditManagerSchedulesUpdateCmd    *cobra.Command
+	auditManagerSchedulesDescribeCmd  *cobra.Command
 	auditManagerOperationsDescribeCmd *cobra.Command
 }
 
@@ -131,6 +135,10 @@ func newAuditManagerCmds(inv *invocation) *auditManagerCmds {
 	g.auditManagerSchedulesUpdateCmd = &cobra.Command{
 		Use: "update AUDIT_SCHEDULE", Short: "Update Audit Schedule",
 		Args: cobra.ExactArgs(1), RunE: g.runAuditManagerSchedulesUpdate,
+	}
+	g.auditManagerSchedulesDescribeCmd = &cobra.Command{
+		Use: "describe AUDIT_SCHEDULE", Short: "Describe Audit Schedule",
+		Args: cobra.ExactArgs(1), RunE: g.runAuditManagerSchedulesDescribe,
 	}
 	g.auditManagerOperationsDescribeCmd = &cobra.Command{
 		Use: "describe OPERATION", Short: "Describe Audit operation",

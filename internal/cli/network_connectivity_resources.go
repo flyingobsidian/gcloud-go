@@ -15,13 +15,7 @@ func (grp *networkConnectivityCmds) registerNCInternalRanges(root *cobra.Command
 		s:     grp,
 		group: "internal-ranges", singular: "internal range", collection: "internalRanges",
 		parentFn: grp.ncProjectParent,
-		createFn: func(ctx context.Context, svc *networkconnectivity.Service, parent, id string, body *networkconnectivity.InternalRange, requestID string) (*networkconnectivity.GoogleLongrunningOperation, error) {
-			c := svc.Projects.Locations.InternalRanges.Create(parent, body).InternalRangeId(id).Context(ctx)
-			if requestID != "" {
-				c = c.RequestId(requestID)
-			}
-			return c.Do()
-		},
+		idParam:  "internalRangeId",
 		deleteFn: func(ctx context.Context, svc *networkconnectivity.Service, name, requestID string) (*networkconnectivity.GoogleLongrunningOperation, error) {
 			c := svc.Projects.Locations.InternalRanges.Delete(name).Context(ctx)
 			if requestID != "" {
@@ -46,13 +40,6 @@ func (grp *networkConnectivityCmds) registerNCInternalRanges(root *cobra.Command
 			}
 			return r.InternalRanges, r.NextPageToken, nil
 		},
-		patchFn: func(ctx context.Context, svc *networkconnectivity.Service, name string, body *networkconnectivity.InternalRange, mask, requestID string) (*networkconnectivity.GoogleLongrunningOperation, error) {
-			c := svc.Projects.Locations.InternalRanges.Patch(name, body).UpdateMask(mask).Context(ctx)
-			if requestID != "" {
-				c = c.RequestId(requestID)
-			}
-			return c.Do()
-		},
 		nameCol:         func(r *networkconnectivity.InternalRange) string { return ncBasename(r.Name) },
 		secondaryCol:    func(r *networkconnectivity.InternalRange) string { return r.IpCidrRange },
 		secondaryHeader: "IP_CIDR_RANGE",
@@ -65,15 +52,9 @@ func (grp *networkConnectivityCmds) registerNCInternalRanges(root *cobra.Command
 func (grp *networkConnectivityCmds) registerNCPolicyBasedRoutes(root *cobra.Command) {
 	crud := &ncCRUD[networkconnectivity.PolicyBasedRoute]{
 		s:     grp,
-		group: "policy-based-routes", singular: "policy based route", collection: "global/policyBasedRoutes",
+		group: "policy-based-routes", singular: "policy based route", collection: "policyBasedRoutes",
 		parentFn: grp.ncGlobalParent,
-		createFn: func(ctx context.Context, svc *networkconnectivity.Service, parent, id string, body *networkconnectivity.PolicyBasedRoute, requestID string) (*networkconnectivity.GoogleLongrunningOperation, error) {
-			c := svc.Projects.Locations.Global.PolicyBasedRoutes.Create(parent, body).PolicyBasedRouteId(id).Context(ctx)
-			if requestID != "" {
-				c = c.RequestId(requestID)
-			}
-			return c.Do()
-		},
+		idParam:  "policyBasedRouteId",
 		deleteFn: func(ctx context.Context, svc *networkconnectivity.Service, name, requestID string) (*networkconnectivity.GoogleLongrunningOperation, error) {
 			c := svc.Projects.Locations.Global.PolicyBasedRoutes.Delete(name).Context(ctx)
 			if requestID != "" {
@@ -113,13 +94,7 @@ func (grp *networkConnectivityCmds) registerNCRegionalEndpoints(root *cobra.Comm
 		s:     grp,
 		group: "regional-endpoints", singular: "regional endpoint", collection: "regionalEndpoints",
 		parentFn: grp.ncProjectParent,
-		createFn: func(ctx context.Context, svc *networkconnectivity.Service, parent, id string, body *networkconnectivity.RegionalEndpoint, requestID string) (*networkconnectivity.GoogleLongrunningOperation, error) {
-			c := svc.Projects.Locations.RegionalEndpoints.Create(parent, body).RegionalEndpointId(id).Context(ctx)
-			if requestID != "" {
-				c = c.RequestId(requestID)
-			}
-			return c.Do()
-		},
+		idParam:  "regionalEndpointId",
 		deleteFn: func(ctx context.Context, svc *networkconnectivity.Service, name, requestID string) (*networkconnectivity.GoogleLongrunningOperation, error) {
 			c := svc.Projects.Locations.RegionalEndpoints.Delete(name).Context(ctx)
 			if requestID != "" {
@@ -158,13 +133,7 @@ func (grp *networkConnectivityCmds) registerNCServiceConnectionPolicies(root *co
 		s:     grp,
 		group: "service-connection-policies", singular: "service connection policy", collection: "serviceConnectionPolicies",
 		parentFn: grp.ncProjectParent,
-		createFn: func(ctx context.Context, svc *networkconnectivity.Service, parent, id string, body *networkconnectivity.ServiceConnectionPolicy, requestID string) (*networkconnectivity.GoogleLongrunningOperation, error) {
-			c := svc.Projects.Locations.ServiceConnectionPolicies.Create(parent, body).ServiceConnectionPolicyId(id).Context(ctx)
-			if requestID != "" {
-				c = c.RequestId(requestID)
-			}
-			return c.Do()
-		},
+		idParam:  "serviceConnectionPolicyId",
 		deleteFn: func(ctx context.Context, svc *networkconnectivity.Service, name, requestID string) (*networkconnectivity.GoogleLongrunningOperation, error) {
 			c := svc.Projects.Locations.ServiceConnectionPolicies.Delete(name).Context(ctx)
 			if requestID != "" {
@@ -189,13 +158,6 @@ func (grp *networkConnectivityCmds) registerNCServiceConnectionPolicies(root *co
 			}
 			return r.ServiceConnectionPolicies, r.NextPageToken, nil
 		},
-		patchFn: func(ctx context.Context, svc *networkconnectivity.Service, name string, body *networkconnectivity.ServiceConnectionPolicy, mask, requestID string) (*networkconnectivity.GoogleLongrunningOperation, error) {
-			c := svc.Projects.Locations.ServiceConnectionPolicies.Patch(name, body).UpdateMask(mask).Context(ctx)
-			if requestID != "" {
-				c = c.RequestId(requestID)
-			}
-			return c.Do()
-		},
 		nameCol:         func(r *networkconnectivity.ServiceConnectionPolicy) string { return ncBasename(r.Name) },
 		secondaryCol:    func(r *networkconnectivity.ServiceConnectionPolicy) string { return r.ServiceClass },
 		secondaryHeader: "SERVICE_CLASS",
@@ -210,13 +172,7 @@ func (grp *networkConnectivityCmds) registerNCMulticloudDataTransferConfigs(root
 		s:     grp,
 		group: "multicloud-data-transfer-configs", singular: "multicloud data transfer config", collection: "multicloudDataTransferConfigs",
 		parentFn: grp.ncProjectParent,
-		createFn: func(ctx context.Context, svc *networkconnectivity.Service, parent, id string, body *networkconnectivity.MulticloudDataTransferConfig, requestID string) (*networkconnectivity.GoogleLongrunningOperation, error) {
-			c := svc.Projects.Locations.MulticloudDataTransferConfigs.Create(parent, body).MulticloudDataTransferConfigId(id).Context(ctx)
-			if requestID != "" {
-				c = c.RequestId(requestID)
-			}
-			return c.Do()
-		},
+		idParam:  "multicloudDataTransferConfigId",
 		deleteFn: func(ctx context.Context, svc *networkconnectivity.Service, name, requestID string) (*networkconnectivity.GoogleLongrunningOperation, error) {
 			c := svc.Projects.Locations.MulticloudDataTransferConfigs.Delete(name).Context(ctx)
 			if requestID != "" {
@@ -240,13 +196,6 @@ func (grp *networkConnectivityCmds) registerNCMulticloudDataTransferConfigs(root
 				return nil, "", err
 			}
 			return r.MulticloudDataTransferConfigs, r.NextPageToken, nil
-		},
-		patchFn: func(ctx context.Context, svc *networkconnectivity.Service, name string, body *networkconnectivity.MulticloudDataTransferConfig, mask, requestID string) (*networkconnectivity.GoogleLongrunningOperation, error) {
-			c := svc.Projects.Locations.MulticloudDataTransferConfigs.Patch(name, body).UpdateMask(mask).Context(ctx)
-			if requestID != "" {
-				c = c.RequestId(requestID)
-			}
-			return c.Do()
 		},
 		nameCol: func(r *networkconnectivity.MulticloudDataTransferConfig) string { return ncBasename(r.Name) },
 		secondaryCol: func(r *networkconnectivity.MulticloudDataTransferConfig) string {
@@ -339,13 +288,7 @@ func (grp *networkConnectivityCmds) registerNCTransports(root *cobra.Command) {
 		s:     grp,
 		group: "transports", singular: "transport", collection: "transports",
 		parentFn: grp.ncProjectParent,
-		createFn: func(ctx context.Context, svc *networkconnectivity.Service, parent, id string, body *networkconnectivity.Transport, requestID string) (*networkconnectivity.GoogleLongrunningOperation, error) {
-			c := svc.Projects.Locations.Transports.Create(parent, body).TransportId(id).Context(ctx)
-			if requestID != "" {
-				c = c.RequestId(requestID)
-			}
-			return c.Do()
-		},
+		idParam:  "transportId",
 		deleteFn: func(ctx context.Context, svc *networkconnectivity.Service, name, requestID string) (*networkconnectivity.GoogleLongrunningOperation, error) {
 			c := svc.Projects.Locations.Transports.Delete(name).Context(ctx)
 			if requestID != "" {
@@ -369,13 +312,6 @@ func (grp *networkConnectivityCmds) registerNCTransports(root *cobra.Command) {
 				return nil, "", err
 			}
 			return r.Transports, r.NextPageToken, nil
-		},
-		patchFn: func(ctx context.Context, svc *networkconnectivity.Service, name string, body *networkconnectivity.Transport, mask, requestID string) (*networkconnectivity.GoogleLongrunningOperation, error) {
-			c := svc.Projects.Locations.Transports.Patch(name, body).UpdateMask(mask).Context(ctx)
-			if requestID != "" {
-				c = c.RequestId(requestID)
-			}
-			return c.Do()
 		},
 		nameCol:         func(r *networkconnectivity.Transport) string { return ncBasename(r.Name) },
 		secondaryCol:    func(r *networkconnectivity.Transport) string { return r.State },

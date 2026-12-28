@@ -48,7 +48,7 @@ func (s *runCmds) runRevisionsDelete(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunRevisionsRegion)
+	svc, err := s.runV2(ctx, s.flagRunRevisionsRegion)
 	if err != nil {
 		return err
 	}
@@ -66,7 +66,7 @@ func (s *runCmds) runRevisionsDescribe(cmd *cobra.Command, args []string) error 
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunRevisionsRegion)
+	svc, err := s.runV2(ctx, s.flagRunRevisionsRegion)
 	if err != nil {
 		return err
 	}
@@ -83,7 +83,7 @@ func (s *runCmds) runRevisionsList(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunRevisionsRegion)
+	svc, err := s.runV2(ctx, s.flagRunRevisionsRegion)
 	if err != nil {
 		return err
 	}

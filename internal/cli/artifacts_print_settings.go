@@ -1,9 +1,11 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -98,9 +100,15 @@ func (s *artifactsCmds) getServiceAccountCreds(jsonKey string) (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("reading JSON key file %s: %w", jsonKey, err)
 		}
-		var probe map[string]any
-		if err := json.Unmarshal(content, &probe); err != nil {
+		var parsed any
+		if err := json.Unmarshal(content, &parsed); err != nil {
 			return "", fmt.Errorf("could not read JSON file %s: %w", jsonKey, err)
+		}
+		if key, ok := parsed.(map[string]any); ok {
+			if u, _ := key["universe_domain"].(string); u != "" && u != artDefaultUniverseDomain {
+				return "", errors.New("Service account key files from non-default universe domains are not" +
+					" supported for default-universe Artifact Registry endpoints.")
+			}
 		}
 		return base64.StdEncoding.EncodeToString(content), nil
 	}
@@ -130,8 +138,62 @@ func (s *artifactsCmds) getServiceAccountCreds(jsonKey string) (string, error) {
 	if probe["type"] != "service_account" {
 		return "", nil
 	}
-	return base64.StdEncoding.EncodeToString(data), nil
+	if u, _ := probe["universe_domain"].(string); u != "" && u != artDefaultUniverseDomain {
+		return "", errors.New("Service account credentials from non-default universe domains are" +
+			" not supported for default-universe Artifact Registry endpoints.")
+	}
+	tokenHost, _ := s.inv.env.Property("auth", "token_host")
+	adc, err := artServiceAccountADC(probe, tokenHost)
+	if err != nil {
+		return "", err
+	}
+	return base64.StdEncoding.EncodeToString(adc), nil
 }
+
+// artDefaultTokenURI is the default of gcloud's auth/token_host.
+const artDefaultTokenURI = "https://oauth2.googleapis.com/token"
+
+// artServiceAccountADC serializes the stored service account key as
+// gcloud-python's creds.ADC(cred).adc does (since 596.0.0, print-settings no
+// longer reads legacy_credentials/ACCOUNT/adc.json): only the seven ADC
+// fields, the effective token URI (an explicit auth/token_host, else the
+// key's own token_uri, else the default) and universe_domain defaulting to
+// googleapis.com, as JSON with sorted keys and a two-space indent.
+func artServiceAccountADC(key map[string]any, tokenHost string) ([]byte, error) {
+	tokenURI := tokenHost
+	if tokenURI == "" {
+		tokenURI, _ = key["token_uri"].(string)
+	}
+	if tokenURI == "" {
+		tokenURI = artDefaultTokenURI
+	}
+	universe, _ := key["universe_domain"].(string)
+	if universe == "" {
+		universe = artDefaultUniverseDomain
+	}
+	adc := map[string]any{
+		"type":            "service_account",
+		"client_email":    key["client_email"],
+		"private_key_id":  key["private_key_id"],
+		"private_key":     key["private_key"],
+		"client_id":       key["client_id"],
+		"token_uri":       tokenURI,
+		"universe_domain": universe,
+	}
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(adc); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSuffix(b.Bytes(), []byte("\n")), nil
+}
+
+// artDefaultUniverseDomain is the default of gcloud's core/universe_domain.
+// Since 592.0.0 gcloud-python's print-settings rejects service account
+// credentials from any other universe (#2141).
+const artDefaultUniverseDomain = "googleapis.com"
 
 // --- gradle ---
 

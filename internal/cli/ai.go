@@ -175,6 +175,7 @@ type aiCmds struct {
 	flagAISGPPolicyID             string
 	flagAISGPPageSize             int64
 	flagAISGPDenialMessage        string
+	flagAISGPIgnoreConflicts      bool
 	aiSGPCreateCmd                *cobra.Command
 	aiSGPDeleteCmd                *cobra.Command
 	aiSGPDescribeCmd              *cobra.Command

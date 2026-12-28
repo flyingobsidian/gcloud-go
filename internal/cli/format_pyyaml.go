@@ -197,3 +197,15 @@ func emitPyYAMLDocuments(w io.Writer, records []map[string]any) error {
 	}
 	return e.err
 }
+
+// emitPyYAML prints m as a single YAML document without a "---" line, as
+// gcloud-python's yaml.dump does.
+func emitPyYAML(w io.Writer, m map[string]any) error {
+	e := &pyYAMLEncoder{w: w, implicit: pyYAMLImplicit()}
+	if len(m) == 0 {
+		e.printf("{}\n")
+		return e.err
+	}
+	e.mapping(m, 0, false)
+	return e.err
+}

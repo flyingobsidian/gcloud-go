@@ -3,17 +3,19 @@ package cli
 import (
 	"fmt"
 	"path"
+	"slices"
 
 	"github.com/spf13/cobra"
 	firestore "google.golang.org/api/firestore/v1"
 )
 
 func (g *firestoreCmds) initFirestoreDatabases() {
-	for _, c := range []*cobra.Command{g.fsDBCreateCmd, g.fsDBUpdateCmd} {
-		c.Flags().StringVar(&g.flagFSDBConfigFile, "config-file", "",
-			"Path to a JSON/YAML file with the Database message body (required)")
-		_ = c.MarkFlagRequired("config-file")
-	}
+	g.fsDBCreateCmd.Flags().StringVar(&g.flagFSDBConfigFile, "config-file", "",
+		"Path to a JSON/YAML file with the Database message body (required)")
+	_ = g.fsDBCreateCmd.MarkFlagRequired("config-file")
+	g.fsDBUpdateCmd.Flags().StringVar(&g.flagFSDBConfigFile, "config-file", "",
+		"Path to a JSON/YAML file with the Database message body")
+	g.addFSDBDataAccessFlags()
 	g.fsDBUpdateCmd.Flags().StringVar(&g.flagFSDBUpdateMask, "update-mask", "",
 		"Comma-separated list of fields to update (defaults to every populated field)")
 	for _, c := range []*cobra.Command{g.fsDBCreateCmd, g.fsDBDeleteCmd, g.fsDBUpdateCmd, g.fsDBRestoreCmd, g.fsDBCloneCmd} {
@@ -148,12 +150,25 @@ func (g *firestoreCmds) runFSDBUpdate(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	db := &firestore.GoogleFirestoreAdminV1Database{}
-	if err := loadYAMLOrJSONInto(g.flagFSDBConfigFile, db); err != nil {
-		return err
+	if g.flagFSDBConfigFile != "" {
+		if err := loadYAMLOrJSONInto(g.flagFSDBConfigFile, db); err != nil {
+			return err
+		}
+	}
+	var fields []string
+	if g.flagFSDBUpdateMask == "" {
+		fields = nonEmptyJSONFields(db)
+	}
+	for _, p := range applyFSDBDataAccessFlags(cmd, db) {
+		if !slices.Contains(fields, p) {
+			fields = append(fields, p)
+		}
 	}
 	mask := g.flagFSDBUpdateMask
 	if mask == "" {
-		mask = joinMask(nonEmptyJSONFields(db))
+		mask = joinMask(fields)
+	} else if len(fields) > 0 {
+		mask += "," + joinMask(fields)
 	}
 	ctx := cmd.Context()
 	svc, err := g.inv.clients().Firestore(ctx)

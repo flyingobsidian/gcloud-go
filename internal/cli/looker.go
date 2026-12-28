@@ -32,7 +32,7 @@ func lkWaitOp(ctx context.Context, svc *looker.Service, op *looker.Operation) (*
 		op = got
 	}
 	if op.Error != nil {
-		return op, fmt.Errorf("operation %s failed: %s", op.Name, op.Error.Message)
+		return op, newOperationError(op.Error)
 	}
 	return op, nil
 }

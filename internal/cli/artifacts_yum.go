@@ -174,7 +174,7 @@ func waitForArtifactRegistryOperation(ctx context.Context, svc *artifactregistry
 		op = got
 	}
 	if op.Error != nil {
-		return nil, fmt.Errorf("operation %s failed: %s", op.Name, op.Error.Message)
+		return nil, newOperationError(op.Error)
 	}
 	return op, nil
 }

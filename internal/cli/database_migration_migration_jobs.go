@@ -44,6 +44,8 @@ func (s *databaseMigrationCmds) initDatabaseMigrationMigrationJobs() {
 	}
 	s.dmMJRestartCmd.Flags().BoolVar(&s.flagDMMJRestartFailed, "restart-failed-objects", false,
 		"Only restart failed objects")
+	s.dmMJPromoteCmd.Flags().BoolVar(&s.flagDMMJFailback, "failback", false,
+		"If set, promotes the migration job from destination back to source during the FAILBACK phase")
 
 	s.dmMJVerifyCmd.Flags().BoolVar(&s.flagDMMJDryRun, "dry-run", false,
 		"Verify only; do not persist changes")
@@ -240,7 +242,10 @@ func (s *databaseMigrationCmds) runDMMJRestart(cmd *cobra.Command, args []string
 
 func (s *databaseMigrationCmds) runDMMJPromote(cmd *cobra.Command, args []string) error {
 	return s.dmMJInvokeAction(args[0], "Promote", s.flagDMMJAsync, func(ctx context.Context, svc *datamigration.Service, name string) (*datamigration.Operation, error) {
-		return svc.Projects.Locations.MigrationJobs.Promote(name, &datamigration.PromoteMigrationJobRequest{}).Context(ctx).Do()
+		// gcloud-python 590.0.0: --failback promotes from destination back
+		// to source during the FAILBACK phase.
+		req := &datamigration.PromoteMigrationJobRequest{Failback: s.flagDMMJFailback}
+		return svc.Projects.Locations.MigrationJobs.Promote(name, req).Context(ctx).Do()
 	})
 }
 
@@ -296,7 +301,7 @@ func (s *databaseMigrationCmds) runDMMJFetchSourceObjects(cmd *cobra.Command, ar
 		fmt.Fprintf(s.inv.stderr, "Fetch in progress (operation: %s).\n", op.Name)
 		return emitFormattedTo(s.inv.stdout, op, "")
 	}
-	op, err = waitForDMOperation(ctx, svc, op)
+	op, err = waitForDMOperationNoResource(ctx, svc, op)
 	if err != nil {
 		return err
 	}
@@ -326,11 +331,17 @@ func (s *databaseMigrationCmds) dmMJInvokeAction(name, verb string, async bool, 
 // dmFinishOp either prints the operation name (when async) or blocks until it
 // completes, then prints a short success message on stderr.
 func (s *databaseMigrationCmds) dmFinishOp(ctx context.Context, svc *datamigration.Service, op *datamigration.Operation, verb, name string, async bool) error {
+	return s.dmFinishOpWith(ctx, svc, op, verb, name, async, waitForDMOperation)
+}
+
+// dmFinishOpWith is dmFinishOp waiting for the operation with wait.
+func (s *databaseMigrationCmds) dmFinishOpWith(ctx context.Context, svc *datamigration.Service, op *datamigration.Operation, verb, name string, async bool,
+	wait func(context.Context, *datamigration.Service, *datamigration.Operation) (*datamigration.Operation, error)) error {
 	if async {
 		fmt.Fprintf(s.inv.stderr, "%s in progress (operation: %s).\n", verb, op.Name)
 		return emitFormattedTo(s.inv.stdout, op, "")
 	}
-	op, err := waitForDMOperation(ctx, svc, op)
+	op, err := wait(ctx, svc, op)
 	if err != nil {
 		return err
 	}

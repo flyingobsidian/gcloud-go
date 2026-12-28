@@ -3,35 +3,84 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 
 	"github.com/spf13/cobra"
 	"google.golang.org/api/googleapi"
 )
 
-// formatCLIError is FormatCLIError with the trailing authentication sentence
-// (see authContextMessage) given as authContext; "" omits it.
-func formatCLIError(cmd *cobra.Command, err error, authContext string) string {
-	var status, message string
+// verbatimError is an error whose message gcloud-python prints exactly as
+// is: formatCLIError adds no trailing period and no authentication sentence.
+type verbatimError struct {
+	msg string
+}
 
+func (e *verbatimError) Error() string { return e.msg }
+
+// verbatimErrorf returns a verbatimError with the message
+// fmt.Sprintf(format, args...).
+func verbatimErrorf(format string, args ...any) error {
+	return &verbatimError{msg: fmt.Sprintf(format, args...)}
+}
+
+// logResourceFailure writes gcloud-python's log message for a failed
+// operation (such as "delete") on resource of kind (log._PrintResourceChange
+// with failed): "ERROR: Failed to OPERATION KIND [RESOURCE]: FAILED", ending
+// with a period.
+func logResourceFailure(w io.Writer, operation, kind, resource, failed string) {
+	msg := "Failed to " + operation + " " + kind + " [" + resource + "]: " + failed
+	if !strings.HasSuffix(msg, ".") {
+		msg += "."
+	}
+	fmt.Fprintln(w, "ERROR: "+msg)
+}
+
+// formatCLIError is FormatCLIError with the trailing authentication sentence
+// (see authContextMessage) given as authContext; "" omits it. The error's
+// details (see error_details.go) follow, parsed as core/parse_error_details
+// does when parseDetails is set.
+func formatCLIError(cmd *cobra.Command, err error, authContext string, parseDetails bool) string {
+	prefix := "ERROR: (" + commandDottedPath(cmd) + ") "
+
+	// A failed operation prints its message as is, then its details on
+	// the next lines, as calliope's _LogKnownError does for an
+	// OperationError with an error_status. A declarative command's
+	// OperationError is the error Status as JSON instead.
+	var opErr *operationError
+	if errors.As(err, &opErr) {
+		if isDeclarativeAsyncCommand(cmd) && opErr.status != nil {
+			return prefix + pySerializeError(opErr.status)
+		}
+		msg := prefix + err.Error()
+		if details := formatStatusDetails(opErr.status, parseDetails); details != "" {
+			msg += "\n" + details
+		}
+		return msg
+	}
+
+	// gcloud-python prints most errors' messages as is; only gcloud-go's
+	// own messages get the trailing period below.
+	var vErr *verbatimError
+	if errors.As(err, &vErr) {
+		return prefix + err.Error()
+	}
+
+	var status, message, details string
 	var apiErr *googleapi.Error
 	if errors.As(err, &apiErr) {
 		status = httpStatusName(apiErr.Code)
 		message = strings.TrimSuffix(apiErr.Message, ".")
+		details = httpErrorDetails(apiErr.Body, parseDetails)
 	} else {
 		message = strings.TrimSuffix(err.Error(), ".")
 	}
 
 	var b strings.Builder
-	b.WriteString("ERROR: (")
-	b.WriteString(commandDottedPath(cmd))
-	b.WriteByte(')')
 	if status != "" {
-		b.WriteByte(' ')
 		b.WriteString(status)
-		b.WriteByte(':')
+		b.WriteString(": ")
 	}
-	b.WriteByte(' ')
 	b.WriteString(message)
 	b.WriteByte('.')
 
@@ -39,7 +88,12 @@ func formatCLIError(cmd *cobra.Command, err error, authContext string) string {
 		b.WriteByte(' ')
 		b.WriteString(authContext)
 	}
-	return b.String()
+	if apiErr == nil {
+		return prefix + b.String()
+	}
+	// HttpException expands its whole formatted message (see pyExpand).
+	b.WriteString(details)
+	return prefix + pyExpand(b.String())
 }
 
 // commandDottedPath converts a cobra command chain like "gcloud secrets delete"
@@ -117,5 +171,5 @@ func (inv *invocation) formatError(cmd *cobra.Command, err error) string {
 			account = props.Core.Account
 		}
 	}
-	return formatCLIError(cmd, err, authContext(inv.env.Getenv("GOOGLE_APPLICATION_CREDENTIALS"), account))
+	return formatCLIError(cmd, err, authContext(inv.env.Getenv("GOOGLE_APPLICATION_CREDENTIALS"), account), inv.parseErrorDetails())
 }

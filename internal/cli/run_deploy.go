@@ -61,7 +61,7 @@ func (s *runCmds) runDeployRun(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunDeployRegion)
+	svc, err := s.runV2(ctx, s.flagRunDeployRegion)
 	if err != nil {
 		return err
 	}

@@ -30,7 +30,7 @@ func adbWaitOp(ctx context.Context, svc *alloydb.Service, op *alloydb.Operation)
 		op = got
 	}
 	if op.Error != nil {
-		return op, fmt.Errorf("operation %s failed: %s", op.Name, op.Error.Message)
+		return op, newOperationError(op.Error)
 	}
 	return op, nil
 }

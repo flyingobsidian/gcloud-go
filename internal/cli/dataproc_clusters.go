@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/spf13/cobra"
 	dataproc "google.golang.org/api/dataproc/v1"
@@ -168,6 +169,7 @@ func (s *dataprocCmds) runDPClusterExport(cmd *cobra.Command, args []string) err
 	if err != nil {
 		return fmt.Errorf("exporting cluster: %w", err)
 	}
+	dpPrepareClusterExport(got)
 	format := s.flagDPClusterFormat
 	if format == "" {
 		format = "yaml"
@@ -371,4 +373,78 @@ func (s *dataprocCmds) runDPClusterSetIam(cmd *cobra.Command, args []string) err
 	}
 	s.dpUpdatedIam(fmt.Sprintf("cluster [%s]", args[0]))
 	return emitFormattedTo(s.inv.stdout, updated, s.flagDPClusterFormat)
+}
+
+// dpPrepareClusterExport mirrors gcloud-python's `clusters export`: it drops
+// Dataproc-generated labels and properties (DeleteGeneratedLabels,
+// DeleteGeneratedProperties) and output-only or resource-identifying fields
+// (RemoveNonImportableFields), so the YAML can be re-imported. Since 591.0.0
+// a cluster with flexible configs also drops its per-group configs, zone and
+// per-group software properties (#2157).
+func dpPrepareClusterExport(c *dataproc.Cluster) {
+	for k := range c.Labels {
+		if strings.HasPrefix(k, "goog-dataproc-") {
+			delete(c.Labels, k)
+		}
+	}
+	if len(c.Labels) == 0 {
+		c.Labels = nil
+	}
+	if v := c.VirtualClusterConfig; v != nil && v.KubernetesClusterConfig != nil && v.KubernetesClusterConfig.KubernetesSoftwareConfig != nil {
+		ksc := v.KubernetesClusterConfig.KubernetesSoftwareConfig
+		ksc.Properties = dpDeletePropertyPrefixes(ksc.Properties, "dpgke:dpgke.unstable.outputOnly.")
+	}
+
+	c.ProjectId, c.ClusterName, c.ClusterUuid = "", "", ""
+	c.Status, c.StatusHistory, c.Metrics = nil, nil, nil
+	cfg := c.Config
+	if cfg == nil {
+		return
+	}
+	if cfg.SoftwareConfig != nil {
+		cfg.SoftwareConfig.Properties = dpDeletePropertyPrefixes(cfg.SoftwareConfig.Properties,
+			"hdfs:dfs.namenode.lifeline.rpc-address", "hdfs:dfs.namenode.servicerpc-address")
+	}
+	if cfg.LifecycleConfig != nil {
+		cfg.LifecycleConfig.IdleStartTime = ""
+		cfg.LifecycleConfig.AutoDeleteTime = ""
+	}
+	if cfg.MasterFlexibleConfig != nil || cfg.WorkerFlexibleConfig != nil || cfg.SecondaryWorkerFlexibleConfig != nil {
+		cfg.MasterConfig, cfg.WorkerConfig, cfg.SecondaryWorkerConfig = nil, nil, nil
+		if cfg.GceClusterConfig != nil {
+			cfg.GceClusterConfig.ZoneUri = ""
+		}
+		if cfg.SoftwareConfig != nil {
+			cfg.SoftwareConfig.Properties = dpDeletePropertyPrefixes(cfg.SoftwareConfig.Properties,
+				"master:", "primary_worker:", "secondary_worker:")
+		}
+	}
+	groups := []*dataproc.InstanceGroupConfig{cfg.MasterConfig, cfg.WorkerConfig, cfg.SecondaryWorkerConfig}
+	for _, aux := range cfg.AuxiliaryNodeGroups {
+		if aux != nil && aux.NodeGroup != nil {
+			groups = append(groups, aux.NodeGroup.NodeGroupConfig)
+		}
+	}
+	for _, g := range groups {
+		if g != nil {
+			g.InstanceNames, g.IsPreemptible, g.ManagedGroupConfig = nil, false, nil
+		}
+	}
+}
+
+// dpDeletePropertyPrefixes deletes the keys of props starting with any of
+// prefixes, returning nil when none remain.
+func dpDeletePropertyPrefixes(props map[string]string, prefixes ...string) map[string]string {
+	for k := range props {
+		for _, p := range prefixes {
+			if strings.HasPrefix(k, p) {
+				delete(props, k)
+				break
+			}
+		}
+	}
+	if len(props) == 0 {
+		return nil
+	}
+	return props
 }

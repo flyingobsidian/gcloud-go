@@ -26,7 +26,7 @@ func redisWaitOp(ctx context.Context, svc *redis.Service, op *redis.Operation) (
 		op = got
 	}
 	if op.Error != nil {
-		return op, fmt.Errorf("operation %s failed: %s", op.Name, op.Error.Message)
+		return op, newOperationError(op.Error)
 	}
 	return op, nil
 }
@@ -236,6 +236,7 @@ func (s *redisCmds) initRedisAll2() {
 
 	s.redisClustersCmd.AddCommand(all...)
 	s.registerRedisBackupCollections(s.redisClustersCmd)
+	s.registerRedisTokenAuth(s.redisClustersCmd)
 	s.registerRedisClusterBackups(s.redisClustersCmd)
 	s.redisCmd.AddCommand(s.redisClustersCmd)
 }

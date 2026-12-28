@@ -115,6 +115,11 @@ type bigtableCmds struct {
 	bigtableClustersCmd                  *cobra.Command
 	flagBtClInstance                     string
 	flagBtClFormat                       string
+	flagBtMLInstance                     string
+	flagBtMLCluster                      string
+	flagBtMLEnable                       bool
+	flagBtMLDisable                      bool
+	flagBtMLAsync                        bool
 	flagBtClConfigFile                   string
 	bigtableClCreateCmd                  *cobra.Command
 	bigtableClDeleteCmd                  *cobra.Command
@@ -229,6 +234,8 @@ type bigtableCmds struct {
 	flagBTTblRestoreDeletionProtection   bool
 	flagBTTblRestoreNoDeletionProtection bool
 	flagBTTblRestoreEnableAutoBackup     bool
+	flagBTTblRestoreNoEnableAutoBackup   bool
+	flagBTTblRestoreAutoBackupKeepHot    string
 	flagBTTblRestoreAutoBackupRetention  string
 	flagBTTblRestoreAutoBackupLocations  []string
 }
@@ -510,6 +517,7 @@ func newBigtableCmds(inv *invocation) *bigtableCmds {
 	s.initBigtableAuthorizedViews()
 	s.initBigtableBackups()
 	s.initBigtableClusters()
+	s.initBigtableMemoryLayers()
 	s.initBigtableHotTablets()
 	s.initBigtableInstances()
 	s.initBigtableLogicalViews()

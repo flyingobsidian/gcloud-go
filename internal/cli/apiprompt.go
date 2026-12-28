@@ -27,10 +27,8 @@ import (
 // project settings as a side effect.
 //
 // The prompt is suppressed when stdin is not a terminal or when --quiet is
-// set, matching Python's behaviour. Failures during the enable request or
-// operation-wait fall through to the original error so the caller isn't
-// surprised by an interactive prompt turning a "PERMISSION_DENIED" into an
-// enable-API RPC failure.
+// set, matching Python's behaviour. A failure during the enable request or
+// operation wait replaces the original error, as in gcloud-python.
 
 // apiNotEnabledFromMessage extracts the API service name from the classic
 // Service Usage message:
@@ -113,11 +111,12 @@ func confirm(r io.Reader, w io.Writer, ask bool, text string, dflt bool) bool {
 	return line == "y" || line == "yes"
 }
 
-// enableAPIAndWait enables service on project using Service Usage, then
-// polls the returned operation until it completes or the context is
-// cancelled. The initial 45s deadline reflects the Python client's
-// behaviour of blocking until the enable propagates.
-func enableAPIAndWait(ctx context.Context, clients *gcp.Clients, project, service string) error {
+// enableAPIAndWait enables service on project using Service Usage, as
+// gcloud-python's enable_api.EnableService does: it reports progress on w,
+// then polls the operation (services_util.WaitOperation, which first polls
+// after interval) and fails as services_util.PrintOperation does.
+func enableAPIAndWait(ctx context.Context, w io.Writer, clients *gcp.Clients, project, service string, interval time.Duration) error {
+	fmt.Fprintf(w, "Enabling service [%s] on project [%s]...\n", service, project)
 	svc, err := clients.ServiceUsage(ctx)
 	if err != nil {
 		return fmt.Errorf("service usage client: %w", err)
@@ -127,56 +126,68 @@ func enableAPIAndWait(ctx context.Context, clients *gcp.Clients, project, servic
 	if err != nil {
 		return fmt.Errorf("enabling %s: %w", service, err)
 	}
-	deadline := time.Now().Add(45 * time.Second)
-	backoff := time.Second
-	for !op.Done {
-		if time.Now().After(deadline) {
-			return fmt.Errorf("timed out waiting for enable operation %s", op.Name)
+	if op.Done {
+		return nil
+	}
+	op, err = waitServiceUsageOperation(ctx, svc, op.Name, interval)
+	if err != nil {
+		return err
+	}
+	if op.Error != nil {
+		return verbatimErrorf("The operation \"%s\" resulted in a failure \"%s\".\nDetails: \"%s\".",
+			op.Name, op.Error.Message, apitoolsDetailsRepr(op.Error.Details))
+	}
+	fmt.Fprintf(w, "Operation \"%s\" finished successfully.\n", op.Name)
+	return nil
+}
+
+// waitServiceUsageOperation is services_util.WaitOperation: it polls the
+// operation name at once, then after interval, growing 1.1 times each poll up
+// to 10s, for at most 30 minutes.
+func waitServiceUsageOperation(ctx context.Context, svc *su.Service, name string, interval time.Duration) (*su.Operation, error) {
+	deadline := time.Now().Add(30 * time.Minute)
+	for {
+		op, err := svc.Operations.Get(name).Context(ctx).Do()
+		if err != nil {
+			return nil, fmt.Errorf("polling enable operation: %w", err)
+		}
+		if op.Done {
+			return op, nil
+		}
+		if time.Now().Add(interval).After(deadline) {
+			return nil, verbatimErrorf("Timed out while waiting for operation %s. Note that the operation is still pending.", name)
 		}
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(backoff):
+			return nil, ctx.Err()
+		case <-time.After(interval):
 		}
-		if backoff < 5*time.Second {
-			backoff += time.Second
-		}
-		op, err = svc.Operations.Get(op.Name).Context(ctx).Do()
-		if err != nil {
-			return fmt.Errorf("polling enable operation: %w", err)
-		}
+		interval = min(time.Duration(float64(interval)*1.1), 10*time.Second)
 	}
-	if op.Error != nil {
-		return fmt.Errorf("enable operation %s failed: %s", op.Name, op.Error.Message)
-	}
-	return nil
 }
 
 // offerEnableAPI inspects err for a Service Usage "API not enabled" signal,
 // asks the user (respecting --quiet and interactive tty) and enables the API
 // on the current project. It returns true when the caller should run the
-// failing command again; on false the caller reports err as usual (the
-// "no", non-interactive and enable-failed paths).
-func (inv *invocation) offerEnableAPI(ctx context.Context, err error) bool {
+// failing command again; on false with a nil error the caller reports err as
+// usual (the "no" and non-interactive paths). A failure to enable the API is
+// returned as the command's error, as gcloud-python raises it.
+func (inv *invocation) offerEnableAPI(ctx context.Context, err error) (bool, error) {
 	service := apiNotEnabledService(err)
 	if service == "" {
-		return false
+		return false, nil
 	}
 	project, perr := inv.projectOrEmpty()
 	if perr != nil || project == "" {
-		return false
+		return false, nil
 	}
 	msg := fmt.Sprintf("API [%s] not enabled on project [%s]. Would you like to enable and retry (this will take a few minutes)?",
 		service, project)
 	if !inv.confirm(msg, false) {
-		return false
+		return false, nil
 	}
-	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
-	defer cancel()
-	if enErr := enableAPIAndWait(ctx, inv.clients(), project, service); enErr != nil {
-		fmt.Fprintf(inv.stderr, "Enable failed: %v\n", enErr)
-		return false
+	if enErr := enableAPIAndWait(ctx, inv.stderr, inv.clients(), project, service, 2*time.Second); enErr != nil {
+		return false, enErr
 	}
-	fmt.Fprintf(inv.stderr, "Enabled [%s] on project [%s]; retrying command.\n", service, project)
-	return true
+	return true, nil
 }

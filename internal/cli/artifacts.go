@@ -224,7 +224,7 @@ func (s *artifactsCmds) runArtifactsScan(cmd *cobra.Command, args []string) erro
 	}
 
 	if op.Error != nil {
-		return fmt.Errorf("scan failed: %s", op.Error.Message)
+		return newOperationError(op.Error)
 	}
 
 	if s.flagArtifactsScanFormat == "json" {
@@ -858,6 +858,7 @@ type artifactsCmds struct {
 	flagArtRepoFormat                       string
 	flagArtRepoFilter                       string
 	flagArtRepoPageSize                     int64
+	flagArtRepoLimit                        int64
 	flagArtRepoConfigFile                   string
 	flagArtRepoMask                         string
 	flagArtRepoAsync                        bool
@@ -948,8 +949,13 @@ type artifactsCmds struct {
 	artifactsVulnerabilitiesCmd                   *cobra.Command
 	flagArtVulnLocation                           string
 	flagArtVulnRepository                         string
-	flagArtVulnImage                              string
 	flagArtVulnFormat                             string
+	flagArtVulnListLocation                       string
+	flagArtVulnOccurrenceFilter                   string
+	flagArtVulnLimit                              int
+	flagArtVulnPageSize                           int
+	flagArtVulnSortBy                             []string
+	flagArtVulnURI                                bool
 	flagArtVulnConfigFile                         string
 	artifactsVulnerabilitiesListCmd               *cobra.Command
 	artifactsVulnerabilitiesLoadVexCmd            *cobra.Command
@@ -1511,10 +1517,14 @@ native tools to interact with Artifact Registry repositories.`,
 		Short: "Manage Artifact Registry vulnerability reports",
 	}
 	s.artifactsVulnerabilitiesListCmd = &cobra.Command{
-		Use:   "list",
-		Short: "List vulnerabilities for a Docker image",
-		Args:  cobra.NoArgs,
-		RunE:  s.runArtifactsVulnerabilitiesList,
+		Use:   "list ARTIFACT_URI",
+		Short: "Command for listing vulnerabilities",
+		Long:  "Command for listing vulnerabilities. To see all fields, use --format=json.",
+		Example: `To list vulnerabilities for an artifact, run:
+
+  $ gcloud artifacts vulnerabilities list us-east1-docker.pkg.dev/project123/repository123/someimage@sha256:49765698074d6d7baa82f`,
+		Args: artVulnListArgs,
+		RunE: s.runArtifactsVulnerabilitiesList,
 	}
 	s.artifactsVulnerabilitiesLoadVexCmd = &cobra.Command{
 		Use:   "load-vex",

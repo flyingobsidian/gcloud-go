@@ -93,6 +93,13 @@ func (s *accessContextManagerCmds) runACMCBList(cmd *cobra.Command, args []strin
 		if s.flagACMCBPageSize > 0 {
 			call = call.PageSize(s.flagACMCBPageSize)
 		}
+		// Like gcloud-python's ProcessFilter hook, --filter goes to the
+		// server, which accepts only principal:groupKey (the default),
+		// principal:serviceAccount OR principal:serviceAccountProjectNumber,
+		// and principal:federatedPrincipal (#2149).
+		if s.inv.flags.filter != "" {
+			call = call.Filter(s.inv.flags.filter)
+		}
 		if pageToken != "" {
 			call = call.PageToken(pageToken)
 		}

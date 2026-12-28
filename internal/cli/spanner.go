@@ -240,6 +240,10 @@ type spannerCmds struct {
 	flagSpDbFormat               string
 	flagSpDbConfigFile           string
 	flagSpDbUpdateMask           string
+	flagSpDbDropProtection       bool
+	flagSpDbKmsKeys              []string
+	flagSpDbClearKmsKeys         bool
+	flagSpDbAsync                bool
 	flagSpDbExtraStatements      []string
 	flagSpDbFilter               string
 	flagSpDbPageSize             int64

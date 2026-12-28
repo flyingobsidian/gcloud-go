@@ -194,6 +194,21 @@ func (s *privatecaCmds) pcaCARunDescribe(cmd *cobra.Command, args []string) erro
 	return emitFormattedTo(s.inv.stdout, ca, s.flagPCAFormat)
 }
 
+// pcaCAListFilter returns the server-side filter gcloud-python sends for
+// `roots list` ("FILTER AND type:SELF_SIGNED") and, since 590.0.0,
+// `subordinates list` ("(FILTER) AND type:SUBORDINATE"), where FILTER is
+// --filter (#2147).
+func pcaCAListFilter(caType, filter string) string {
+	switch {
+	case filter == "":
+		return "type:" + caType
+	case caType == pcaCATypeSubordinate:
+		return "(" + filter + ") AND type:" + caType
+	default:
+		return filter + " AND type:" + caType
+	}
+}
+
 func (s *privatecaCmds) pcaCARunList(caType string) func(*cobra.Command, []string) error {
 	return func(cmd *cobra.Command, args []string) error {
 		project, err := s.inv.project()
@@ -205,15 +220,19 @@ func (s *privatecaCmds) pcaCARunList(caType string) func(*cobra.Command, []strin
 		if err != nil {
 			return err
 		}
-		resp, err := svc.Projects.Locations.CaPools.CertificateAuthorities.List(pcaCAParent(project, s.flagPCACALocation, s.flagPCACAPool)).Context(ctx).Do()
+		var filtered []*privateca.CertificateAuthority
+		err = svc.Projects.Locations.CaPools.CertificateAuthorities.List(pcaCAParent(project, s.flagPCACALocation, s.flagPCACAPool)).
+			Filter(pcaCAListFilter(caType, s.inv.flags.filter)).Context(ctx).
+			Pages(ctx, func(resp *privateca.ListCertificateAuthoritiesResponse) error {
+				for _, ca := range resp.CertificateAuthorities {
+					if ca.Type == caType {
+						filtered = append(filtered, ca)
+					}
+				}
+				return nil
+			})
 		if err != nil {
 			return fmt.Errorf("listing certificate authorities: %w", err)
-		}
-		var filtered []*privateca.CertificateAuthority
-		for _, ca := range resp.CertificateAuthorities {
-			if ca.Type == caType {
-				filtered = append(filtered, ca)
-			}
 		}
 		if s.flagPCAFormat != "" {
 			return emitFormattedTo(s.inv.stdout, filtered, s.flagPCAFormat)

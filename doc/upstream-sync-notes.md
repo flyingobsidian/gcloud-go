@@ -1062,6 +1062,2642 @@ gcloud-go follows the GA track (its `firebase` group carries the GA
   (`internal/cli/telco_automation*.go`), so `gcloud telco-automation` is
   an unknown command, as in gcloud-python.
 
+## Breaking Changes 595.0.0–596.0.0 (#2316)
+
+- **`gcloud data-catalog` entries, entry-groups, tag-templates, tags and
+  search removed** (596.0.0) — Python keeps them in the tree under
+  `@base.Deprecate(is_removed=True)`: hidden, help prefixed `(REMOVED)`,
+  and failing once their arguments parse with `This command has been
+  removed. Please use \`gcloud dataplex ...\` instead.` gcloud-go does the
+  same with `markRemoved` (`internal/cli/removed_commands.go`), printing the
+  message as is (no trailing period or auth sentence), and drops the API
+  code behind those commands. Only `data-catalog taxonomies` (and its
+  policy-tags) is still visible and working. gcloud-go's own required-flag
+  errors still come first, but its wording differs from Python's
+  `argument (...): Must be specified.` as it already did.
+- **`gcloud notebooks runtimes`, `instances` and `environments` removed**
+  (595.0.0) — the groups are gone from Python's tree, so gcloud-go deletes
+  them (`internal/cli/notebooks_{runtimes,instances,environments}.go`);
+  only `notebooks locations list` is left.
+- **`gcloud cluster-director clusters export|import` check fields inside map
+  entries** (595.0.0–596.0.0) — the hypercomputecluster v1 export schemas
+  now describe `computeResources`, `networkResources`, `storageResources`
+  and `labels` with `additionalProperties`, so export drops output-only
+  fields inside them (such as `storageResources.*.bucket`) and import
+  rejects them and fields `create`/`update` don't support (such as
+  `terminalStorageClass`, or `bootDisk.storagePools` on Slurm login nodes
+  and node sets). gcloud-go's embedded schemas
+  (`internal/cli/schemas/hypercomputecluster/v1/`) are refreshed from
+  596.0.2; `export_schema.go` already walked `additionalProperties`
+  schemas. The export output was checked against Python's
+  `export_util.Export`.
+- **`gcloud compute disks update --replace-license` fails when the license
+  is absent** (595.0.0) — gcloud-go has no `compute disks update`.
+- **`bq mk|update --connection` drops `--s3_service_directory_service`;
+  `--udf_resource`/`--view_udf_resource` read a local file only when the
+  whole value is a path** (596.0.0) — the `bq` CLI is not part of gcloud-go
+  (its `gcloud bq` group covers only migration workflows).
+- **Python 3.10 deprecated, 32-bit platforms and `CLOUDSDK_PYTHON` support
+  ending** (596.0.0) and **`skaffold`/`minikube` dropped from the Snap
+  package** (595.0.0) — packaging only; gcloud-go is a static Go binary.
+
+## AI Platform 596.0.0 (#2317)
+
+- **`--ignore-conflicts` on `gcloud ai semantic-governance-policies
+  create|update`** (596.0.0) — sent as the `ignoreConflicts` query parameter
+  (`googleapi.QueryParameter`, since the vendored aiplatform v1 client does
+  not have it yet). Python adds the flag on GA only; gcloud-go has one track.
+- **Conflicting policies listed when the conflict check blocks a save**
+  (596.0.0) — the server returns the create/patch operation already done;
+  when it failed with ErrorInfo reason
+  `SEMANTIC_GOVERNANCE_POLICY_CONFLICTS_FOUND`, gcloud-go fails with
+  Python's `PolicyConflictsError` text (`Policy [ID] wasn't saved: ...`,
+  one block per finding, ending `To save it anyway, run the command again
+  with --ignore-conflicts.`), printed as is. Non-blocking findings and a
+  `FAILED` check are logged as Python's two warnings
+  (`aiSGPReportPolicyAnalysis` in `internal/cli/ai_semantic_governance.go`).
+  Other operation errors are left alone, as before.
+
+## Agent Identity 595.0.0–596.0.0 (#2319)
+
+- **Regional endpoints (REP) for `gcloud agent-identity`** (595.0.0) —
+  every command is now `regional_endpoint_compatibility: SUPPORTED`, so
+  `--endpoint-mode` is on all `auth-providers` and `access-summaries`
+  commands as well as the `authorizations` ones. They share
+  `regionalEndpoint` with the `regional/endpoint_mode` property fallback
+  (`internal/cli/agent_identity_endpoint.go`); the `authorizations`
+  commands, which ignored the property, now honour it too. The 596.0.2 API
+  map lists agentidentity endpoints for `us`, `eu`, `us-central1`,
+  `us-east1`, `us-east4`, `us-east7`, `us-west1` and `us-west8`, so
+  `regional-preferred` now picks `agentidentity.LOCATION.rep.googleapis.com`
+  there (it was always global before).
+- **`auth-providers resolve-authorization` promoted to GA** (596.0.0) —
+  ported: `resolve-authorization AUTH_PROVIDER --client-user-id=ID
+  --location=L` POSTs `v1/NAME:resolveAuthorization` with `clientUserId`
+  through `inv.rawConfigCall`, since the vendored agentidentity v1 client
+  has no `ResolveAuthorization`, and prints the response (`authorization:
+  NAME`).
+- The GA `auth-providers query`, `query-workloads` and
+  `revoke-authorization` commands (GA since before 594.0.1) were not part of
+  this sync; #2390 added them.
+
+## API Gateway 595.0.0–596.0.2 (#2318)
+
+No code change needed: the only change is to the help of `--enable-streaming`
+on `gcloud api-gateway gateways create`. It gains a paragraph on gateways
+recreated within 34 days of deleting a non-streaming gateway with the same
+ID, which keep non-streaming mode and their hostname unless the flag is
+given. That is server behaviour. gcloud-go's flag help is the one-line
+summary of Python's first paragraph, and the flag still sets
+`streamingMode: STREAMING_MODE_ENABLED` (see the 585.0.0 note below).
+
+## AlloyDB 595.0.0 (#2320)
+
+No code change needed:
+
+- **AlloyDB Auth Proxy install instructions in `gcloud alloydb connect`
+  download the latest release** (595.0.0) — the URLs in `connect.py` move
+  from `.../alloydb-auth-proxy/v1.17.2` to `.../alloydb-auth-proxy/latest`.
+  gcloud-go has not ported `alloydb connect` (see the 592.0.0 note under
+  AlloyDB 590.0.0–594.0.0).
+- **`instance_helper.py` Agent Pool update logic** (`_UpdateAgentPoolConfig`,
+  595.0.0) — `--agent-pool-min-size`/`--agent-pool-max-size` exist only in
+  alpha and beta, and `_IsAgentPool` is always false on GA because the v1
+  API has no `AGENT_POOL` instance type. So on GA the only effect is an
+  extra instance GET when `--psc-auto-connections` or
+  `--clear-psc-auto-connections` is given, which changes nothing.
+  gcloud-go follows GA, and its `alloydb instances update` takes the body
+  from `--config-file` rather than those flags.
+
+## Anthos 595.0.0–596.0.2 (#2321)
+
+No code change needed: both items are rebuilds of separately shipped Go
+binaries, not changes to the `gcloud anthos` command surface:
+
+- **`anthoscli` 0.2.63, built with Go 1.26.11** (595.0.0) — gcloud-go does
+  not bundle `anthoscli` (see Anthos 588.0.0 below).
+- **`nomos` 1.26.1-rc.1, built with Go 1.26.12** (596.0.2) — the `nomos`
+  component (Config Sync CLI) is not bundled with gcloud-go either.
+
+## Apigee 595.0.0 (#2322)
+
+No code change needed:
+
+- **`--from-template` help on `gcloud apigee apis import`** (595.0.0) —
+  feature file paths in a template now resolve relative to the template's
+  directory, so they can be in a subdirectory such as `features/`. The
+  matching `command_lib/apigee/aft` changes (a `<ProxyOperationMode>`
+  element with an optional `defaultLlmProvider` attribute, validated against
+  `LLM`/`MCP` and `GEMINI`/`OPENAI`/`VERTEX_GOOGLE`) are part of the Apigee
+  Feature Template compiler. gcloud-go does not implement template
+  compilation: `apis import --from-template` fails and asks for
+  `--from-bundle` (`internal/cli/apigee_apis.go`), so there is nothing to
+  mirror until the compiler is ported.
+- **`--service-account` on `gcloud apigee apis deploy` promoted to GA**
+  (595.0.0) — gcloud-go has not ported `apigee apis deploy`.
+
+## App Engine 595.0.0 (#2323)
+
+No code change needed:
+
+- **Java SDK 5.2.1, Jetty 12.1.15, the dev server classpath fix and
+  RemoteRpc deserialization allowlist** (595.0.0) — these are changes to the
+  separately installed `app-engine-java` component and local development
+  server, which gcloud-go does not ship.
+- **`command_lib/app/exceptions.py` and `api_lib/app/appengine_api_client.py`**
+  — Python deletes the Gen1-to-Gen2 migration helpers
+  (`UnsupportedRuntimeError`, `InvalidOutputDirectoryError`,
+  `MissingGen1ApplicationError`, `CheckGen1AppId`, `MigrateConfigYaml`,
+  `MigrateCodeFile`) along with `command_lib/app/migration_util.py`. No
+  command in the 594.0.1 surface used them, and gcloud-go has no equivalent.
+
+## App Lifecycle Manager 595.0.0–596.0.2 (#2324)
+
+No code change needed: the changes to `gcloud app-lifecycle-manager flags
+create`, `flags list`, `flags releases list|update` and `flags revisions
+create` are help examples only (`--location=global` instead of
+`us-central1`, plus a `--with-default-evaluation` example on `flags
+create`). gcloud-go has not ported `app-lifecycle-manager flags`.
+
+## Artifact Registry 595.0.0 (#2325)
+
+- **`gcloud artifacts repositories list` applies `--limit` while paging**
+  (595.0.0) — gcloud-go's `repositories list` had no `--limit`. It now has
+  one and pages as apitools' `YieldFromList` does: each request asks for at
+  most the remaining limit when `--page-size` is set, and no further pages
+  are fetched once the limit is reached (`listArtRepos`). gcloud-go lists
+  one location with a server-side `--filter` and has no `--sort-by`, so
+  Python's fallbacks that drop the server limit (client-side filtering,
+  multi-key sort) don't arise.
+- **`print-settings` serializes the active service account's credentials**
+  (`print_settings/credentials.py`) — instead of reading
+  `legacy_credentials/ACCOUNT/adc.json`, Python base64-encodes
+  `creds.ADC(cred).adc` as `json.dumps(sort_keys=True, indent=2)`. gcloud-go
+  used to encode the stored key file as is. It now builds the same
+  seven-field ADC (`type`, `client_email`, `private_key_id`, `private_key`,
+  `client_id`, the effective `token_uri`, and `universe_domain`, which
+  defaults to `googleapis.com`) with the same layout
+  (`artServiceAccountADC`). `--json-key` files are still encoded as is, as
+  in Python.
+- **Universe-aware Docker URI parsing** (`docker_util.py`,
+  `vulnerabilities/list.py` now `UniverseCompatible`, `endpoint_util.py`)
+  — the regexes and `repo_index` logic are unchanged in the default
+  universe. gcloud-go's artifacts commands support only the default
+  universe, so nothing changes.
+- **Ruby versions in the vulnerability scan of `versions describe`**
+  (`version_util.py`) — gcloud-go's `versions describe` does not show the
+  package vulnerability scan.
+- `util.py` lazily imports `upgrade_util`; `vpcsc-config` and
+  `requests.py` changes are help text only.
+
+## Assured Workloads 595.0.0–596.0.0 (#2326)
+
+- **`--kaj-enrollment-type` on `gcloud assured workloads create|update`**
+  (596.0.0) — ported for `--version=v2`. Choices are
+  `key-access-transparency-enabled|disabled`, sent as the Workload's
+  `kajEnrollmentType`; on update it adds `kaj_enrollment_type` to the
+  update mask. With `--version=v1` the flag is rejected with Python's
+  message. Python's new validation is mirrored: on create, the flag needs
+  `--cloud-control-config` or `--cloud-control-configs-from-file`. A V2
+  update now needs at least one of the controls flags or
+  `--kaj-enrollment-type`, and `--framework-major-revision` still needs
+  controls. A KAJ-only update no longer sends `cloudControlConfigs`.
+- **`--workload-id` metavar** (595.0.0) — help text only.
+
+## Audit Manager 595.0.0–596.0.0 (#2327)
+
+- **Regional endpoints (REP)** (596.0.0) — `audit-schedules create`,
+  `list` and `update` and `operations describe` are now
+  `@base.RegionalEndpointsSupported`, so they take `--endpoint-mode`
+  (with the `regional/endpoint_mode` property fallback) and build their
+  client for the schedule's or operation's location (`auditManagerEndpoint`).
+  `global` counts as no location. In `regional` mode with no location (and
+  no `api_endpoint_overrides/auditmanager`) they fail with Python's
+  `A regional location must be provided ...` error. The 596.0.2 API map
+  lists `asia-south1`, `europe-west1`, `me-central2` and `us-central1`
+  for `regional-preferred`. `audit-schedules describe` is not annotated in
+  Python, so it stays global and rejects `regional/endpoint_mode=regional`
+  with the "does not support regional endpoints" error.
+- **`--report-export-formats` on `audit-schedules create`** (595.0.0) —
+  ported: `pdf` (case-insensitive, `ArgList` error `X must be one of
+  [pdf]`) is sent as `reportExportFormats: [REPORT_EXPORT_FORMAT_PDF]`.
+  The vendored auditmanager v1 client lacks the field, so such creates go
+  over REST, as `--parameter-overrides` already did
+  (`auditManagerCreateREST`).
+- **`AUDIT_SCHEDULE` is a resource argument on `audit-schedules describe`
+  and `update`** (596.0.0) — a full resource name still works, and a short
+  ID now combines with `--location` and `--project`, `--folder` or
+  `--organization` (`auditManagerResourceName`, shared with `operations
+  describe`). gcloud-go's parse errors are shorter than Python's multitype
+  resource errors.
+- `audit-reports generate` (`--report-export-formats`), `audit-scopes
+  generate` and `enrollments add` (location in the suggested enroll
+  command) are not ported (they are stubs in gcloud-go).
+
+## BigLake 596.0.0 (#2328)
+
+No code change needed: `--update-from-file`, `--update-representations` and
+`--remove-representations` were added to `gcloud beta biglake iceberg
+views update` (with the matching `command_lib/biglake/arguments.py`
+helpers). `biglake iceberg views` is alpha/beta only, and gcloud-go follows
+the GA track and has not ported it.
+
+## BigQuery 595.0.0–596.0.0 (#2329)
+
+No code change needed:
+
+- **`bq` CLI changes** (595.0.0–596.0.0): Google Auth by default for
+  impersonated and Compute Engine service accounts, `bq update --edition
+  --reservations --capacity_commitments`, `--secret_manager_managed_params`,
+  resource ID/URL and `--location` validation, `bq truncate` and `bq ls
+  --format=csv` fixes, credential redaction in debug output, reading
+  `--connection_credential`/`--connector_configuration`/`--params` from a
+  file, the resumable-upload URL check, the universe-domain warning, and
+  the bundled `requests`/`urllib3`/`httplib2` updates. The standalone `bq`
+  tool is not part of gcloud-go: its `gcloud bq` group only wraps the
+  BigQuery Migration API (`bq migration-workflows`).
+- **`bqms` component 0.2.46** (596.0.0) — packaging only.
+- **New alpha group `gcloud alpha bq migration lineage`** (`describe`,
+  `trace`) and the `bq migration` extractor/translation changes
+  (`--prompt-for-password`, `--password-secret-version`,
+  `--bucket-owner-project`, `--skip-bucket-verification`, and
+  `command_lib`/`api_lib` `bq/migration` updates) — alpha only, and
+  gcloud-go has not ported `bq migration` (see BigQuery 590.0.1–593.0.0).
+
+## Cloud Bigtable 595.0.0–596.0.2 (#2332)
+
+- **`gcloud bigtable memory-layers describe|list|update` promoted to GA**
+  (595.0.0) — ported (`internal/cli/bigtable_memory_layers.go`):
+  `describe CLUSTER --instance`, `list --instance [--cluster]` (parent
+  `.../clusters/-` without `--cluster`, default table
+  `CLUSTER`/`STATE` sorted by cluster) and `update CLUSTER --instance
+  --enable|--disable [--async]`. Update patches `memoryLayer` with update
+  mask `memory_config` (`--enable` sends an empty `memoryConfig`), waits
+  with `Updating memory layer for cluster [C]...done.` and prints the
+  operation's resulting memory layer; with `--async` it logs `Update in
+  progress for memory layer [NAME].`
+- **`--deletion-protection`, `--enable-automated-backup`,
+  `--automated-backup-retention-period` and `--automated-backup-locations`
+  on `bigtable instances tables restore` in GA** (596.0.0) — gcloud-go's
+  `tables restore` already had them. The GA group also brings
+  `--automated-backup-keep-hot-duration` (sets `keepHotDuration`), now
+  added, and `--no-enable-automated-backup`, which sends a disabled policy
+  (`{disabled: true}`) and is hidden, as Python does not document it.
+- **`--use-memory-layer` on `app-profiles create|update` in GA and the
+  `USE_MEMORY_LAYER` column in `app-profiles list`** (595.0.0) — gcloud-go's
+  app-profile commands take the body from `--config-file` (set
+  `standardIsolation.memoryConfig: {}` there) and print the full resources,
+  so there is no flag or column to add.
+- **`cbt` 1.25.10–1.25.14** (595.0.0–596.0.2) — the `cbt` component is not
+  bundled with gcloud-go.
+
+## Cloud Build 596.0.0 (#2333)
+
+- **`--worker-ranked-machine-series` on `gcloud builds worker-pools
+  create|update` and `--clear-worker-ranked-machine-series` on update**
+  (596.0.0) — ported. Values `e`, `n` and `c` (case-insensitive, with
+  Python's `ArgList` error `X must be one of [e, n, c]`) become
+  `MACHINE_SERIES_E|N|C` in
+  `privatePoolV1Config.workerConfig.rankedMachineSeries`. Clearing sends an
+  empty list. On update, the path is added to the update mask unless
+  `privatePoolV1Config` already covers it. The vendored cloudbuild v1
+  client has no such field, so those requests are sent as raw REST
+  (`internal/cli/builds_ranked_machine_series.go`); the two flags are
+  mutually exclusive.
+- **`worker-pools update --kms-key/--clear-kms-key` and the KMS key region
+  check** — gcloud-go's worker-pool commands take the body from
+  `--config-file` (`privatePoolV1Config.kmsKeyName`), so there are no such
+  flags. The server checks the key's region.
+- **Non-default universes for `gcloud builds`** (596.0.0), `worker-pools
+  create|update` becoming `DefaultUniverseOnly`, and universe-specific help
+  for `submit --tag/--pack/--no-cache` — gcloud-go's builds commands
+  support only the default universe.
+- `builds pipelines run --file` and `pipeline-runs list` changes are alpha
+  only and not ported.
+
+## Certificate Manager 595.0.0–596.0.2 (#2330)
+
+No code change needed: the `gcloud certificate-manager` group is now marked
+`@base.Autogenerated` and drops its help category (help output only),
+`command_lib/certificate_manager/resource_args.py` changes only help text,
+and `certificate-manager observed-certificates` is not ported to gcloud-go.
+
+## Cloud Backup DR 596.0.0 (#2331)
+
+No code change needed: the `backup-labels` key in `--backup-rule`,
+`--add-backup-rule` and `--backup-rules-from-file` on `gcloud backup-dr
+backup-plans create|update`, the help changes to `backup-plans create`,
+`backup-plan-associations fetch-for-resource-type` and the
+`restore-verification-plan-associations` commands, the
+`restore-templates update` change and the hidden `backups
+generate-insights` all concern commands that are still
+not-yet-implemented stubs in gcloud-go (see the other Cloud Backup DR
+notes).
+
+## Cloud Composer 595.0.0 (#2334)
+
+No code change needed:
+
+- **API error message in permission-denied (HTTP 403) errors from
+  `gcloud composer environments create|update`** (595.0.0) — Python adds
+  the status message to its custom "operation failed because of lack of
+  proper permissions" text. gcloud-go never had that custom text; it
+  already prints the API's own error message for any failed create or
+  update.
+- **`--airflow-rbac-*` create flags in GA** — gcloud-go's `environments
+  create` takes the Environment body from `--config-file`, where
+  `config.airflowRbacConfig` can be set, so there are no such flags. The
+  related `airflow_rbac_util.py` changes (GA messages, a confirmation
+  prompt before removing the last binding) are part of those flags.
+- **`environments list-workloads --show-running-tasks`** (`flags.py`,
+  `dags_util.py`) — alpha/beta only; gcloud-go follows GA.
+- `environments_util.py` — help text only otherwise.
+
+## Cloud Data Catalog 595.0.0–596.0.2 (#2335)
+
+Already handled under Breaking Changes 595.0.0–596.0.0 (#2316): the
+`data-catalog entries`, `entry-groups`, `search`, `tag-templates` and
+`tags` commands are hidden and fail with Python's "This command has been
+removed" message (`markRemoved`). The remaining
+`entries create|delete|describe|list|lookup|update` YAML changes only set
+`is_removed: true` on help/deprecation metadata.
+
+## Cloud Dataflow 595.0.0–596.0.0 (#2336)
+
+No code change needed:
+
+- **`--cloud-build-worker-pool` on `gcloud dataflow flex-template build`**
+  (beta in 595.0.0, GA in 596.0.0) — the flag is in Python's image-building
+  group (with the legacy-release warning and regional build submission in
+  `api_lib/dataflow/apis.py`), so it only applies when gcloud builds the
+  template image. gcloud-go's `flex-template build` only writes the spec
+  for a prebuilt `--image`, so there is no image build to route to a worker
+  pool.
+- **`--enable`/`--disable` on `gcloud dataflow config-store-settings
+  create`** (595.0.0) and the `config-store-settings` help changes —
+  gcloud-go has not ported `config-store-settings`.
+
+## Cloud Dataplex 595.0.0–596.0.2 (#2337)
+
+No code change needed: the new `gcloud alpha dataplex entry-groups
+batch-change-metadata` command, `entry-groups create --type` (split into an
+alpha-only `CreateAlpha` class, with the matching `resources.yaml` and
+`api_lib/dataplex/entry_group.py` changes) and the hidden `dataplex
+change-events describe|list` group are all alpha only. gcloud-go follows
+the GA track.
+
+## Cloud Dataproc 595.0.0–596.0.2 (#2338)
+
+No code change needed: the changes are to `gcloud dataproc environments`
+(`create`, `delete`, `export`, `import`, `list`, `update`, `revisions`,
+with new `--network-tags`, `--service-account`, `--subnetwork`, `--etag`
+and `--clear-*` flags in `command_lib/dataproc/environments/util.py`),
+which gcloud-go has not ported, and help text of `dataproc clusters
+repair`. `command_lib/dataproc/flags.py` adds a
+`--serverless-runtime-profile` resource argument helper that no 596.0.2
+command uses yet.
+
+## Cloud Datastream 595.0.0–596.0.2 (#2339)
+
+No code change needed: `api_lib/datastream/util.py` is refactored (the
+MySQL, Oracle and PostgreSQL column/table/schema parsers now share
+`_SetOptionalFields` and list comprehensions) with no change in the
+messages they build.
+
+## Cloud Firestore 595.0.0 (#2342)
+
+- **`--enable-firestore-data-access`, `--enable-mongodb-compatible-data-access`
+  and `--enable-realtime-updates` on `gcloud firestore databases update`
+  in GA** (595.0.0) — ported, with their `--no-` forms. They set
+  `firestoreDataAccessMode`/`mongodbCompatibleDataAccessMode`
+  (`DATA_ACCESS_MODE_ENABLED|DISABLED`) and `realtimeUpdatesMode`
+  (`REALTIME_UPDATES_MODE_ENABLED|DISABLED`) and add those fields to the
+  update mask. gcloud-go's `databases update` still takes the rest of the
+  body from `--config-file`, which is now optional when one of these flags
+  is given (`internal/cli/firestore_databases_data_access.go`).
+
+## Cloud IAM 595.0.0 (#2344)
+
+- **`revoke_url` in `gcloud iam workforce-pools create-login-config`**
+  (595.0.0) — the generated file now includes
+  `revoke_url: https://cloudoauth.UNIVERSE/v1/common/revoke`
+  (`cloudoauth.mtls.UNIVERSE` with `--enable-mtls`), as Python's
+  `cred_config.CloudOauthEndpoints` builds it.
+- **New `gcloud iam workforce-pools installed-apps` group** (595.0.0) —
+  ported (`internal/cli/iam_workforce_pools_installed_apps.go`):
+  `create INSTALLED_APP --client-id --all-scopes-granted [--display-name]
+  [--description]`, `delete`, `describe`, `list [--show-deleted]
+  [--page-size]`, `undelete` and `update [--display-name] [--description]
+  [--all-scopes-granted]`, each with `--location` and `--workforce-pool`
+  (or a full `locations/L/workforcePools/P/installedApps/A` name). The
+  vendored iam v1 client has no installedApps service, so they are raw REST.
+  Output follows the declarative commands: `create` logs `Created workforce
+  pool installed app [ID].` and prints the app; `delete` and `update` log
+  `Deleted`/`Updated ...` and print nothing unless `--format` is given;
+  `describe`, `list` and `undelete` print the response.
+- **`--clear-workload-identity-federation-config` (`flags.yaml`) and
+  `workload-identity-pools update`** — gcloud-go has not ported
+  `workload-identity-pools update`. The `cred_config.py` change is the
+  `CloudOauthEndpoints` helper above.
+
+## Cloud Deploy 595.0.0–596.0.2 (#2340)
+
+No code change needed: `command_lib/deploy/release_util.py` changes only
+help text.
+
+## Cloud Filestore 596.0.0 (#2341)
+
+No code change needed: the new `gcloud beta filestore volume-pools` group
+(`create`, `delete`, `describe`, `list` and the `volumes` subgroup) and its
+`resources.yaml` entries are beta only. gcloud-go follows the GA track.
+
+## Cloud Functions 595.0.0–596.0.2 (#2343)
+
+No code change needed: `functions deploy` (2nd gen) now pins the uploaded
+source object's generation from the upload response's `x-goog-generation`
+header (`source_util.UploadToGeneratedUrl`, `v2/deploy/command.py`).
+gcloud-go has not ported `functions deploy`.
+
+## Cloud Infrastructure Manager 595.0.0 (#2345)
+
+No code change needed: Python's `infra-manager deployments apply` now builds
+an `updateMask` from the flags given (`deploy_util._BuildDeploymentUpdateMask`).
+That lets `--labels=""`, `--annotations=""` and `--input-values=""` clear
+entries, and Python now backfills partial Git source fields from the existing
+deployment. gcloud-go's `deployments apply` takes the Deployment body from
+`--config-file` rather than per-field flags. On update it already sends an
+`updateMask`, either `--update-mask` or the body's populated top-level
+fields. To clear a field, list it in `--update-mask` and leave it empty in
+the body.
+
+## Cloud Logging 595.0.0–596.0.2 (#2346)
+
+No code change needed: the `logging sinks create` and `logging sinks update`
+changes are help text only.
+
+## Cloud Monitoring 595.0.0–596.0.2 (#2347)
+
+No code change needed: the new hidden `gcloud alpha monitoring slo-configs`
+group (`create`, `delete`, `describe`, `list`, `update`), its `location` and
+`slo_config` entries in `resources.yaml`, and the `SetSloConfigUpdateMask`
+hook in `hooks.py` are alpha only. gcloud-go follows the GA track.
+
+## Cloud Resource Manager 595.0.0–596.0.2 (#2348)
+
+No code change needed: the new `gcloud alpha resource-manager semantic-tags
+bindings describe` command and its `semantic_tags.GetSemanticTagBinding`
+helper are alpha only. gcloud-go follows the GA track and has not ported
+`resource-manager semantic-tags`.
+
+## Cloud Run 595.0.0–596.0.0 (#2349)
+
+No code change needed. The changes touch features gcloud-go's `run` commands
+don't have:
+
+- **Universe-aware console links** for `run jobs` and `run worker-pools`
+  (596.0.0, `messages_util._GetCloudWebDomain`). These only differ outside
+  the default universe, and gcloud-go supports only the default universe.
+- **`run worker-pools update --gpu=0`** fix (595.0.0) and in-place
+  manual-to-automatic scaling in `beta run worker-pools update` (595.0.0).
+  gcloud-go has no `--gpu` or scaling flags, and its `worker-pools update`
+  patches a `--config-file` body.
+- **`cloud-express.yaml` tracking** in `run deploy` and `run services
+  delete`, the source-upload archive/MIME type changes
+  (`sourcedeploys/sources.py`), unified build `--base-image` /
+  `--clear-base-image` / `--automatic-updates`, and the poller and
+  `serverless_operations.py` refactors. gcloud-go's `run deploy` is
+  image-only and has no source deploys.
+- **SSH and dev commands** (`run jobs ssh`, `run services ssh`, hidden
+  `run worker-pools ssh`, `--execution`/`--task`/`--session`/`--message`,
+  `run services|instances dev sync`, `run start-iap-tunnel`,
+  `api_lib/run/ssh.py`, `iap_tunnel.py`, `ssh_command.py`) are hidden and
+  alpha/beta only, and not ported.
+- `api_lib/run/constants.py` is help text only.
+
+## Cloud SQL 595.0.0–596.0.2 (#2350)
+
+No code change needed:
+
+- **`cloud-sql-proxy` component 2.28.2 / 2.28.4** — gcloud-go doesn't ship
+  packaged components.
+- **Hidden `--auto-reencrypt-resources` / `--clear-auto-reencrypt-resources`
+  on `sql instances patch`** (`diskEncryptionConfiguration.autoReencryptConfig`,
+  `flags.AddAutoReencryptResources`, `instances._ParseAutoReencryptConfig`).
+  The flags are hidden, and gcloud-go doesn't port Cloud SQL's other hidden
+  `patch` flags either (`--enforce-cmek-log-encryption-at-source`,
+  `--msdtc-host-mappings`, `--semi-managed-sql-server`).
+- **Hidden `sql instances start` / `stop`** are alpha only.
+
+## Cloud Services 595.0.0–596.0.2 (#2351)
+
+No code change needed:
+
+- `services api-keys create|delete|get-key-string|update` gain an
+  `@express_hooks.TrackCommand` decorator for `cloud-express.yaml` tracking,
+  which gcloud-go has not ported (see Cloud Run, #2349).
+- The new `common_flags.py` flags (`--key`, `--key-string-id`,
+  `--create-key-string`, `--description`, `--expire-time`, `--clear-expiry`,
+  `--reason`, `--etag`, ...) and the `apikeys.py` v3 helpers are for the
+  API Keys v3 / alpha commands. The GA `add_key_create_args` /
+  `add_key_update_args` / `add_key_undelete_args` defaults keep the v2
+  behaviour, so the GA commands are unchanged.
+- `services identity create` is help text only, and not in gcloud-go.
+
+## Cloud Spanner 595.0.0–596.0.2 (#2352)
+
+- **`wait-for-reencryption` promoted to beta** (595.0.0). The re-encryption
+  notice printed by `spanner databases update` after a KMS key change now
+  suggests `gcloud beta spanner databases wait-for-reencryption` (was
+  `gcloud alpha`). gcloud-go prints the same text. gcloud-go follows GA, so
+  it doesn't port `wait-for-reencryption` itself.
+- **Hidden `--auto-match-partitions` on `spanner backups copy`** and the
+  matching `backups.py` change are alpha only.
+- `spanner-migration-tool` 4.0.11 is a packaged component, which gcloud-go
+  doesn't ship.
+
+## Cloud Storage 595.0.0–596.0.2 (#2353)
+
+Implemented:
+
+- **`--storage-class` on `gcloud storage rsync`** (595.0.0). It sets the
+  storage class of uploaded and cloud-copied destination objects, with
+  Python's help text. With a local destination it fails, as in Python's
+  `cp_command_util.validate_storage_class`: `Cannot specify storage class for
+  a non-cloud destination: file://DEST`. `cp` now also has this check, the
+  `-s` shorthand and the new help text. `cp` and `rsync` copies between
+  buckets now honour `--storage-class` too: they send the source object's
+  metadata with the requested class.
+- **Download destination containment** (596.0.0,
+  `copy_util.should_skip_file_download_if_outside_destination`). `cp`/`mv`
+  downloads into a directory (recursive or not) and `rsync` downloads now
+  skip any object that would land outside the destination directory. That
+  means keys that are or start with `..`, or whose normalized local path is
+  not inside the directory. They print Python's `Skipping copy of source URL
+  URL because it would be copied outside the expected destination
+  directory: DEST.` (rsync shows the absolute directory). A skipped `mv`
+  keeps its source. `rsync` used to reject any key with a `..` component and
+  skipped them for cloud destinations too. Now `a/../b` downloads to
+  `DEST/b`, and cloud-to-cloud syncs no longer skip such keys, as in Python.
+
+No code change needed:
+
+- **`--preserve-symlinks` download fixes and writing through existing
+  destination symlinks** (596.0.0): gcloud-go's `cp`/`mv` have no symlink
+  flags. Downloads write to the destination path with `os.Create`, which
+  follows an existing symlink. Without `--preserve-symlinks`, Python also
+  writes through it, to the symlink's `realpath`.
+- **`rsync` names with line breaks or `#`** (596.0.0, the JSON inventory
+  lines in `rsync_command_util.py` / `get_sorted_list_file_task.py`):
+  gcloud-go compares listings in memory, not through sorted list files.
+- **Resumed uploads with a different `--storage-class`** (596.0.0,
+  `tracker_file_util.py`), **sliced download `TypeError`** and **CSEK /
+  `accept-encoding: gzip` headers leaking between requests** (595.0.0):
+  gcloud-go has no tracker files, sliced downloads or per-thread header
+  state.
+- **Windows `rsync` with
+  `storage/convert_incompatible_windows_path_characters` off**: gcloud-go
+  doesn't read that property.
+- **`gcloud-crc32c` 1.0.1 / 1.0.2 and gsutil 5.39**: packaged components.
+- **`buckets anywhere-caches`, `buckets create|delete`, `insights
+  dataset-configs`** changes (`--ingest-on-write-prefixes-file`, Express
+  tracking, the new `--sinks` / `--cloud-storage-*` flags), gRPC bidi
+  streaming and appendable writes (`storage/enable_grpc_bidi_streaming`,
+  `storage/finalize_appendable_writes`), parallel composite upload,
+  daisy-chain and streaming task refactors: these commands or transports
+  are not in gcloud-go.
+
+## Cloud Workstations 595.0.0 (#2354)
+
+Implemented:
+
+- **`--console-base-url` promoted to GA** on `workstations clusters
+  create|update` (`workstationCluster.consoleBaseUrl`). gcloud-go takes the
+  cluster from `--config-file`, but sent it through the vendored
+  workstations/v1 client, which has no `consoleBaseUrl` and silently dropped
+  it. Like `configs` (#2174), `clusters create`, `describe`, `list` and
+  `update` now use raw REST. `consoleBaseUrl` now reaches the API and shows
+  in the output, and request paths, update masks and messages are unchanged.
+
+No code change needed:
+
+- **`--boost-config` GA on `workstations configs create|update`** (including
+  `enableAutomaticFailover`): already supported through the `--config-file`
+  body sent over raw REST (#2174).
+- **`--boost` GA on `workstations start`** and the beta/alpha-only
+  `--push-oauth-credentials` on `start`, `ssh` and `start-tcp-tunnel`
+  (`workstations.py`, `util.py`, `flags.py`): gcloud-go has not ported
+  `workstations start`, `ssh` or `start-tcp-tunnel`. The `configs.py`
+  changes are the flag-to-message mapping behind those flags.
+
+## Compliance Manager 595.0.0 (#2356)
+
+No code change needed: the new GA `compliance-manager frameworks update`,
+and the `_create_ga.yaml` / `_update_ga.yaml` partial changes (dropping
+`--major-revision-id` from update), are in a group gcloud-go only stubs.
+Like the other `compliance-manager` groups, `frameworks` (including
+`update`) is registered but not implemented yet.
+
+## Components and Packaging 595.0.0–596.0.2 (#2357)
+
+No code change needed: the Cloud Bigtable emulator (`cbtemulator`)
+rebuilds, Cloud Spanner emulator 1.5.61 / 1.5.63 and Config Connector
+1.162.0 are packaged components, which gcloud-go doesn't ship.
+
+## Database Migration 595.0.0–596.0.2 (#2359)
+
+No code change needed: the new `database-migration conversion-workspaces
+set-draft-entity-ddl` command (`--entity-name`, `--entity-type`, `--ddl` /
+`--ddl-file`, `--ddl-kind`, `--based-on-ddl-kind`) and its
+`conversion_workspaces_entities_client.py` support are hidden in
+gcloud-python, so not ported.
+
+## Cluster Director 595.0.0–596.0.0 (#2355)
+
+Implemented:
+
+- **`serviceAccount` on Slurm login nodes and node sets** (595.0.0, GA).
+  gcloud-go takes the cluster from `--config`, which rejected
+  `serviceAccount` as an unknown field because the vendored
+  hypercomputecluster v1 client lacks it. `--config` now accepts
+  `orchestrator.slurm.loginNodes.serviceAccount` and
+  `orchestrator.slurm.nodeSets[].serviceAccount` with only `email` and
+  `scopes`. Scopes default to cloud-platform, as in Python's
+  `_MakeSlurmServiceAccount`. All other fields are still checked against the
+  typed `Cluster`. `clusters create`, `update`, `describe`, `list`, `export`
+  and `import` now send and read clusters as raw JSON (`cdCall`), so the
+  field reaches the API, shows in output and survives export/import.
+  Previously an import with update mask `*` would have cleared it. Request
+  paths and query parameters are unchanged.
+- **Over-privileged service account warning** on `clusters create` and
+  `update` (596.0.0, `_service_account_check.py`). For each login node and
+  node set it resolves the service account. An unset one is the Compute
+  Engine default, `NUMBER-compute@developer.gserviceaccount.com`, and the
+  project number comes from Resource Manager when the project is an ID. It
+  then reads the project IAM policy (version 3) and prints Python's
+  `WARNING: Service account [EMAIL] (used by the COMPONENTS of this
+  cluster) has over-privileged roles on project [P]: ROLES. ...` for
+  unconditional bindings of over-scoped roles (`roles/editor`,
+  `roles/owner`, ..., `roles/*.admin|editor|owner` and their camelCase or
+  versioned forms). If the project number can't be found, or the policy
+  read returns 403 and the account is the Compute Engine default, it prints
+  Python's "may have the roles/editor role" warning instead. Other errors
+  are ignored, and each Resource Manager call has a 10-second limit.
+  `update` only checks components whose service account differs from the
+  existing cluster, as Python's `CollectChangedServiceAccountUsages` does.
+
+No code change needed:
+
+- **`additionalDisks` removed from `--update-managed-instance-groups`** and
+  the beta release notes: beta only, and gcloud-go has no granular cluster
+  flags.
+
+## Compute Engine 595.0.0–596.0.0 (#2358)
+
+Implemented:
+
+- **`compute ssh` / `scp` no longer print `Uploading public SSH key [KEY.pub]
+  to project metadata.`** Python 595.0.0 removed it from
+  `ssh_utils.BaseSSHHelper` (instance and project metadata). gcloud-go only
+  uploads to project metadata and now prints just `Updating project ssh
+  metadata...`. `Uploading public SSH key to OS Login.` (from
+  `command_lib/util/ssh/ssh.py`) is unchanged.
+
+No code change needed. gcloud-go only lists, describes or stubs most of the
+affected groups:
+
+- **Commands gcloud-go doesn't implement:** `disks snapshot --guest-flush`
+  for regional disks, `disks create --source-machine-image*` (GA), `disks
+  update --remove-licenses` warnings and `--replace-license` errors,
+  `target-https-proxies create|update --certificate-manager-certificates`
+  universe domain, `network-attachments update --connection-preference`
+  (GA), `machine-images create --include-disks|--exclude-disks` (GA),
+  `ssl-policies get|set-iam-policy` / `add|remove-iam-policy-binding` (GA),
+  `interconnects groups test-iam-permissions`, `routers
+  upload-route-policy|upload-named-set` URL-safe fingerprints,
+  `backend-services create|update|import|export` dynamic forwarding (GA),
+  and the other `instance-groups managed`, `networks`, `routers`,
+  `url-maps`, `vpn-tunnels`, `security-policies`, `reservations`,
+  `wire-groups`, `accelerator-interconnects`, `ha-controllers` and `hosts`
+  changes listed in the issue.
+- **`forwarding-rules create` discontiguous `--ports`** for global
+  `INTERNAL_MANAGED` TCP proxy rules: gcloud-go's `create` has only
+  `--port-range` and no `--load-balancing-scheme`.
+- **`addresses create --purpose=SYSTEM_MANAGED`** (beta), **`networks
+  subnets create --purpose`** values (beta/preview), the `instance-groups
+  managed list-instances` dynamic columns (promoted to beta only),
+  `diagnose restarts|ssh` (alpha) and the `preview` commands and flags: not
+  GA.
+- **IAP tunnel** (`iap_tunnel_websocket.py`, `iap_tunnel_websocket_utils.py`):
+  refactored auth-error retry classification and a Cloud Run `session_id`.
+  gcloud-go's tunnel doesn't reconnect after auth errors and has no Cloud Run
+  targets.
+- `request_helper.py` (`QueryFormability`), `instances create` (lazy
+  import) and the help-only files: no behaviour change for gcloud-go.
+
+## Device Run 595.0.0–596.0.0 (#2360)
+
+No code change needed: gcloud-go has not ported `device-run`. The changes
+are also beta or alpha only: `sessions submit xctest` (promoted to beta,
+`--xctest-timeout` up to `3h`), `sessions submit instrumentation
+--performance-metrics[-target-package]`, `devices describe` lifecycle
+details and the `devices list` `STATE` column.
+
+## Distributed Cloud Edge 595.0.0–596.0.2 (#2361)
+
+No code change needed: the new `edge-cloud zones add-iam-policy-binding`
+and `remove-iam-policy-binding` commands are alpha only. gcloud-go follows
+the GA track.
+
+## Eventarc 595.0.0 (#2362)
+
+No code change needed:
+
+- **`message-buses update` no-op label updates** now print `No update to
+  perform.`. gcloud-go's `message-buses update` takes a `--config-file`
+  body and `--update-mask`, with no `--update-labels` / `--remove-labels` /
+  `--clear-labels`.
+- **`message-buses publish --avro-message`** base64 validation: gcloud-go's
+  `publish` has `--json-message` and the `--event-*` flags but not
+  `--avro-message`.
+- **`triggers create|update`** custom-event triggers (`--cel-match`,
+  `--message-bus`, `--message-bus-project`, `--crypto-key`,
+  `--destination-http-endpoint-uri` validation): gcloud-go's `triggers
+  create|update` take the Trigger body from `--config-file` and don't have
+  these flags.
+- **Hidden `eventarc default-message-bus`** group: hidden, so not ported.
+  The `base.py`, `message_buses.py` and `triggers.py` changes support the
+  above.
+
+## Firebase 595.0.0–596.0.2 (#2363)
+
+No code change needed: the changes are to `firebase sql services
+create|describe|update` (AlloyDB flags `--alloydb-cluster-id` /
+`--alloydb-instance-id`, `--service`) and the hidden `firebase sql rest`,
+plus their `api_lib/firebase` support (`apps.py`, `projects.py`, `sql.py`,
+`util.py`). gcloud-go only ports `firebase test`.
+
+## GKE Hub 595.0.0 (#2364)
+
+No code change needed:
+
+- **`container fleet|hub config-management enable` promoted to GA** (with
+  the `MembershipSpec` schema for `--fleet-default-member-config`):
+  gcloud-go only registers `config-management` as stubs.
+- **`policycontroller` deprecation** and the `mesh update` change:
+  gcloud-go has not ported those groups.
+- **`rollouts resume --skip-progression-gate`** and the `rolloutsequences`
+  `--stage-config` flag changes: alpha only.
+
+## Google Cloud CLI 595.0.0–596.0.1 (#2365)
+
+Implemented:
+
+- **`auth login` passes the account as `login_hint`** (595.0.0).
+  gcloud-go's `auth login` used to accept and silently ignore an account
+  argument. It now takes an optional `ACCOUNT_NAME` (or the global
+  `--account`, as in Python) and adds it as the OAuth `login_hint` query
+  parameter, so the browser pre-selects that account. As in Python's
+  `ExtractAndValidateAccount`, credentials for a different account fail with
+  `You attempted to log in as account [A] but the received credentials were
+  for account [B]. ...` and are not stored. More than one positional is an
+  error.
+
+No code change needed:
+
+- **`auth application-default login` `login_hint`**: gcloud-go's ADC login
+  copies a `--cred-file` and has no browser flow.
+- **`auth revoke` / `auth application-default revoke` messages** for
+  workforce (external-account authorized-user) credentials without
+  `revoke_url`, **`auth login` external-account universe checks**, the
+  **`auth application-default print-access-token` universe-domain
+  mismatch** error, the **`api_endpoint_overrides/iamcredentials`
+  validation** and the **external-account introspection endpoint
+  hardening**: gcloud-go's auth commands don't handle external-account /
+  workforce credentials and support only the default universe.
+- **Remembered non-retryable `invalid_grant` refresh errors**: gcloud-go
+  refreshes at most once per invocation.
+- **`--log-http` redaction of STS, Cloud OAuth and Workstations
+  `:pushCredentials` requests**, and the hidden
+  `core/log_http_show_response_body`: gcloud-go's `--log-http` logs API
+  requests below the OAuth transport. Token requests are not logged, and
+  the bearer token is always replaced.
+- **New and renamed properties** (`api_endpoint_overrides/agentendpoint`,
+  `gdchardwaremanagement`, `telemetrymanagement`, boolean `proxy/rdns`,
+  `storage/enable_grpc_bidi_streaming`, `storage/enable_rcu_bidi_streaming`,
+  `storage/finalize_appendable_writes`): gcloud-go doesn't validate property
+  names and doesn't read these.
+- **Declarative export schemas** with map fields as `additionalProperties`
+  schemas: gcloud-go's export/import walker already handles them, and the
+  embedded schemas were synced to 596.0.2 (#2387).
+- **`cloud-express.yaml` tracking** (`command_lib/express/hooks.py`): not
+  mirrored. It labels and records resources for the Cloud Express
+  workflow, which gcloud-go doesn't support (see #2349, #2351).
+- **Python packaging and runtime**: the bundled Python 3.14.10,
+  `cryptography` 50.0.2, the Python 3.10 deprecation and gsutil unbundling
+  warnings, the Go-based preview, the removed parity hooks and
+  `GOCLOUD_DISABLE_TELEMETRY`, `config virtualenv`, `topic startup` help,
+  the survey and prompt-completion changes, the alternate-release-track
+  parser hint, the `base.py` deprecation docs and the mTLS error-hint
+  endpoint parsing. None of these exist in gcloud-go.
+
+## Kubernetes Engine 595.0.0–596.0.2 (#2366)
+
+No code change needed:
+
+- **New GA cluster settings** (`--autopilot-cluster-policies` /
+  `--remove-autopilot-cluster-policies`, `--enable-granular-nat`,
+  `--network-suite` on `container clusters create|update`) and the hidden
+  `--expendable-pods-priority-cutoff`, `--ubuntu-kernel-track` and
+  `--enable-wiz-sensor` plumbing (`flags.py`, `api_adapter.py`).
+  gcloud-go's `clusters create|update` send the `--config-file` body
+  unchanged over raw REST (#2186), so these fields can already be set there.
+- **`net.ipv6.conf.default.forwarding` in `--system-config-from-file`**:
+  gcloud-go has no `--system-config-from-file`. `linuxNodeConfig.sysctls`
+  in the `--config-file` body is passed through as given.
+- **`--target-node-version` / `--clear-target-node-version`** and the IPv6
+  `--max-pods-per-node` fix: beta only.
+- **`container binauthz policy evaluate-and-sign` CronJob support**
+  (`binauthz/util.py`): not ported.
+- **The master IP rotation prompt typo fix**: gcloud-go has no
+  `--start-ip-rotation` prompt.
+- **`kubectl` and `gke-gcloud-auth-plugin` builds**: packaged components,
+  which gcloud-go doesn't ship.
+
+## ML Diagnostics 595.0.0–596.0.2 (#2367)
+
+No code change needed: the new `mldiagnostics monitored-events create`
+command is alpha only. gcloud-go follows the GA track.
+
+## Migrate to Virtual Machines 595.0.0–596.0.2 (#2368)
+
+No code change needed: the `migration vms image-imports create` and
+`machine-image-imports create` changes (including the `flags.yaml` changes
+to `--skip-os-adaptation` and `--service-account`) are help text only.
+
+## Model Armor 595.0.0–596.0.0 (#2369)
+
+No code change needed: the new `--csam-filter-settings-enforcement` /
+`--csam-filter-settings-confidence-level` flags on `model-armor templates
+create|update` and `floorsettings update`, and `--[no-]data-residency-compliant`
+on `floorsettings update`, map to template and floor-setting fields.
+gcloud-go's commands take those bodies from `--config-file` and send them
+as raw JSON, so the fields can already be set there.
+
+## NetApp 595.0.0–596.0.2 (#2370)
+
+No code change needed: the new `netapp volumes quota-rules report` is
+hidden, so not ported. The `util.GetClientInstance(location=...)` and
+`quota_rules/client.py` changes support it.
+
+## Network Security 595.0.0–596.0.2 (#2372)
+
+No code change needed: the `command_lib/network_security/resource_args.py`
+change is help text only.
+
+## Network Services 595.0.0–596.0.2 (#2373)
+
+No code change needed: the only change adds a `virtualModel` resource to
+`command_lib/network_services/resources.yaml`, which no GA command uses
+yet.
+
+## Notebooks 595.0.0–596.0.2 (#2374)
+
+No code change needed: the removal of `notebooks environments`,
+`instances` and `runtimes` was already done with the 595.0.0–596.0.0
+Breaking Changes sync (#2316, see above). Only `notebooks locations` is
+left. The `api_lib/notebooks/util.py` change drops the helpers those groups
+used.
+
+## Orchestration Pipelines 596.0.0 (#2376)
+
+No code change needed: `orchestration-pipelines trigger --params` and the
+runner / Cloud Composer Airflow version checks in `validate` and `deploy`
+are beta only. gcloud-go follows the GA track.
+
+## Sensitive Data Protection 595.0.0 (#2378)
+
+No code change needed: the regional endpoint support is for `gcloud dlp`,
+which gcloud-go has not ported.
+
+## Workload Manager 595.0.0 (#2382)
+
+No code change needed: `workload-manager` was promoted from alpha to beta
+only. gcloud-go follows the GA track.
+
+## Workspace Add Ons 595.0.0–596.0.2 (#2383)
+
+No code change needed: the `workspace-add-ons chat-app-config describe`
+change (help and format examples) is to a command gcloud-go has not
+ported.
+
+## reCAPTCHA Enterprise 595.0.0–596.0.2 (#2384)
+
+No code change needed: the new `--tags` flag on `recaptcha keys create` is
+hidden, so not ported.
+
+## Network Management 595.0.0–596.0.0 (#2371)
+
+Implemented:
+
+- **`--destination-cloud-run-revision` on `network-management
+  connectivity-tests create|update`, and `--clear-destination-cloud-run-revision`
+  on `update`** (596.0.0). These set `destination.cloudRunRevision.uri`,
+  with update mask `destination.cloudRunRevision.uri`, or clear
+  `destination.cloudRunRevision`. URIs are validated with Python's
+  `ValidateCloudRunRevisionsURIs` pattern and error, and the set and clear
+  flags are mutually exclusive. They go in the raw JSON body (#2192),
+  because the vendored client's `Endpoint` lacks `cloudRunRevision`.
+
+No code change needed:
+
+- **`monitoring-points download-install-script --cloud-deployment-type`**
+  and its `--hostname` validation: gcloud-go has not ported
+  `download-install-script`.
+- **Hidden `connectivity-tests execute`**: hidden, so not ported. The
+  `globalLocation` entry in `resources.yaml` supports it.
+
+## Oracle Database 595.0.0 (#2375)
+
+Implemented:
+
+- **`oracle-database locations list|describe`** (595.0.0, GA): raw JSON
+  `projects/P/locations[/L]`.
+- **`oracle-database odb-networks odb-dns-zones update`** (595.0.0): a
+  labels-only update (`--labels` or `--update-labels` / `--remove-labels` /
+  `--clear-labels`, `--async`, `--request-id`). It reads the zone, patches
+  `labels` with update mask `labels`, and prints `Updated odbDnsZone [ID].`
+  and the zone, like the other labels-only updates (#1968).
+- **`odb-networks update`**: `--psc-interface-config-network-attachment` is
+  now a resource argument. It takes a full
+  `projects/P/regions/R/networkAttachments/N` name, or an ID with the new
+  `--region` (and the project from `--project`). An ID without `--region`
+  fails with Python's "Failed to find attribute [region]" error. The new
+  `--clear-psc-interface-config-network-attachment` clears
+  `serviceConnectivityConfig.pscInterfaceConfig.networkAttachment`.
+
+No code change needed:
+
+- **`--region` on `odb-networks create`**: gcloud-go's `create` takes the
+  OdbNetwork body from `--config-file`, so a full attachment name goes
+  there.
+- **The alpha `_partials`** (`service-integrations`, `cloud-vm-clusters` /
+  `exadb-vm-clusters update --identity-connector-disabled`,
+  `autonomous-databases refresh` help) and the
+  `projects_locations_workload_identity_pools` resource: alpha-only, help
+  text, or not used by a GA command.
+
+## Secure Source Manager 595.0.0 (#2377)
+
+Implemented: **`source-manager branch-rules`, `hooks`, `issues` (and
+`issues comments`) and `pull-requests` (and `pull-requests comments`)
+promoted to GA** (595.0.0), all ported in
+`internal/cli/source_manager_groups.go`:
+
+- `branch-rules create|delete|describe|list|update`, `hooks
+  create|delete|describe|list|update`, `issues
+  close|create|delete|describe|list|open|update`, `issues comments
+  create|delete|describe|list|update`, `pull-requests
+  close|create|describe|list|list-file-diffs|merge|open|update` and
+  `pull-requests comments
+  batch-create|create|delete|describe|list|resolve|unresolve|update`.
+- Resource arguments follow Python. The positional (`BRANCH_RULE`,
+  `HOOK`, `ISSUE`, `ISSUE_COMMENT`, `PULL_REQUEST`, `PULL_REQUEST_COMMENT`)
+  or anchor flag (`--repository`, `--issue`, `--pull-request` for create,
+  list and comment commands) takes an ID or a full name, combined with
+  `--region`, `--repository`, `--issue` / `--pull-request` and the project.
+  Missing attributes give Python's "Failed to find attribute" error.
+- Flags, request bodies and update masks match Python. That includes the
+  explicit `false` booleans in `branch-rules create`, hooks' `target_uri`
+  mask entry, `comment.body` for PR comments, `--[no-]` booleans on
+  `update`, `--events` choices, the batch-create file shapes and full
+  comment names for `resolve|unresolve`. So do the "One of [...] must be
+  supplied" errors.
+- Mutations follow `GetOperationResult`. With `--async` they print Python's
+  "... request issued for [...]." and the operation. Otherwise they print
+  the response of an operation that is already done, or wait with "Waiting
+  for ... to be ...done." and fetch the resource. Then they log
+  `Created|Updated|Deleted [NAME].` or "... request completed for [...]".
+  Lists use Python's default tables (hooks, issues, comments, pull requests,
+  file diffs) or YAML documents (branch rules), with `--filter`, `--limit`,
+  `--sort-by`, `--page-size` and `--uri`.
+- Resources are sent and read as JSON objects through `rawConfigCall`, as
+  `repos create|update` are (#2198).
+
+## Service Extensions 595.0.0 (#2379)
+
+Implemented:
+
+- **`--kms-key-name` on `service-extensions wasm-plugins create|update`
+  promoted to GA** (595.0.0, `kmsKeyName`). gcloud-go has no `wasm-plugins
+  create|update`. It manages plugins with `import` (create or patch from a
+  YAML/JSON file), `export`, `describe` and `list`. Those used the vendored
+  networkservices/v1 `WasmPlugin`, which lacks `kmsKeyName`, so the field
+  was dropped from imports and output. They now send and read plugins as
+  raw JSON. Request paths are unchanged, and the `import` update mask is
+  the file's sorted top-level fields plus `name`.
+
+No code change needed:
+
+- **`service-extensions producer-extensions`** and the
+  `extension-bindings` changes: alpha/beta only.
+- **`wasm-plugins create|update`** and `wasm_plugin_api.py`: not ported
+  (see above).
+
+## Transfer 596.0.0 (#2380)
+
+Implemented, for **`transfer agents install --mount-directories`**
+(596.0.0, `surface/transfer/agents/install.py`):
+
+- **Mounts below `/transfer_root`**: each path in `--mount-directories`,
+  the logs directory and the credentials file (`--creds-file`, read-only)
+  are mounted at the same path below `/transfer_root` in the agent
+  container. Mounts are ordered parent before child, and each destination
+  appears once. `--enable-mount-directory` is now always passed. Before, the
+  logs directory was mounted at `/tmp` (so `--log-dir` didn't match, the
+  `--logs-directory` bug) and the paths at their own location.
+- **Path checks**: an empty path (including `--mount-directories=`), a path
+  with `:`, a path that resolves to `/`, or one whose symbolic links can't
+  be resolved fails with Python's `Invalid value for [FLAG]: Cannot mount
+  the path [P] to the agent container: ...`. Relative paths and `~` are
+  resolved against the working directory and home. A credentials file that
+  a writable mount exposes at another path, or through a symbolic link,
+  fails with Python's read-only errors. All commands are built before any
+  container starts, so a bad path stops the install. `/` in
+  `--mount-directories` still mounts the whole filesystem.
+
+gcloud-go still mounts a credentials file only when `--creds-file` is given.
+Python falls back to the ADC file, which gcloud-go's `install` has never
+done.
+
+## Vector Search 595.0.0 (#2381)
+
+Implemented:
+
+- **`--force` on `vector-search collections delete`** (595.0.0): sends
+  `force=true`, so the collection's indexes and data objects are deleted
+  too.
+- **`--included-fields` / `--excluded-fields` on `collections
+  export-data-objects`** (595.0.0, mutually exclusive): they set the request
+  body's `fieldFilter.includedFields.fields` or
+  `fieldFilter.excludedFields.fields` on top of the `--config-file` body.
+- The Vector Search commands now honour
+  `api_endpoint_overrides/vectorsearch`.
+
+No code change needed:
+
+- **`vector-search collections indexes update`** (beta/GA): gcloud-go has
+  not ported the `collections indexes` subgroup (nor `data-objects`, see
+  #1976), so `update` comes with it. The `_create`/`_update` partial changes
+  are help text.
+
+## Breaking Changes 590.0.0–594.0.0 (#2132)
+
+- **`ACCOUNT_NAME` positional takes precedence over `--account`** on
+  `gcloud auth print-access-token`, `print-identity-token`, `login`,
+  `application-default login` and `activate-service-account` (594.0.0) —
+  gcloud-go's `auth print-access-token` already preferred the positional
+  (now covered by `TestAuthPrintAccessTokenPositionalWins`); its usage line
+  and `activate-service-account`'s now say `ACCOUNT_NAME`. gcloud-go's
+  `print-identity-token`, `login` (with `--cred-file`) and
+  `application-default login` take no account positional.
+- **`ACCOUNT_ID` positional of `gcloud billing accounts
+  get-iam-policy|set-iam-policy|add-iam-policy-binding|remove-iam-policy-binding`
+  always required and preferred over `--account`** (594.0.0) — gcloud-go
+  already requires `ACCOUNT_ID` (`cobra.ExactArgs`) and never fell back to
+  `--account`; no change.
+- **`PROJECT_ID` positional of `gcloud compute shared-vpc` commands always
+  required** (594.0.0) — gcloud-go's `compute shared-vpc` commands are
+  not-yet-implemented stubs; the rule applies when they are ported.
+- **`--evaluation-spec` of `gcloud beta app-lifecycle-manager flags
+  create|update` uses `defaultVariant`/`defaultAllocation`/`variantId`/
+  `allocationId`** (593.0.0) — gcloud-go has not ported
+  `app-lifecycle-manager flags`.
+- **Datastore and Firestore emulators require Java 25** (592.0.0) —
+  `gcloud emulators datastore start` now checks for a Java 25+ JRE on PATH
+  before starting the emulator, with gcloud-python's
+  `java.RequireJavaInstalled` error messages (`internal/cli/emulators_java.go`).
+  `emulators firestore start` is still a stub in gcloud-go.
+- **Docker images drop the system Python and C compiler; `CLOUDSDK_PYTHON`
+  must be unset** (592.0.0) — packaging of Google's Docker images only;
+  gcloud-go is a single static binary and does not use Python.
+- **`gcloud components update` stuck on macOS for 590.0.x** (591.0.0) and
+  **removed `gcloud-man-pages`, `app-engine-grpc` and `cloud-build-local`
+  components** (590.0.0) — gcloud-go has no component manager (only
+  `components repositories`), so nothing to change.
+
+## AI 590.0.0–594.0.0 (#2133)
+
+- **`--system-labels` of `gcloud ai model-garden models deploy` no longer
+  ignored for Model Garden and Hugging Face models** (594.0.0) — gcloud-go
+  has not ported `ai model-garden models deploy` (only `describe` and
+  `list`).
+- **`gcloud beta ai endpoints deploy-model` requests automatic resources
+  for Gemini on GDC connected endpoints** (590.0.0) — beta-only client-side
+  defaulting driven by `--machine-type`/`--accelerator`/replica flags.
+  gcloud-go's `ai endpoints deploy-model` sends the `DeployModelRequest`
+  from `--config-file` as written, so callers choose `automaticResources`
+  or `dedicatedResources` themselves.
+- **Agent runtimes (`--to-revisions`, `--always-latest`,
+  `--clear-dns-peering-configs`, hidden `update-traffic` and `revisions`
+  commands), `ai task-stores`, `endpoints mutate-deployed-model` and the
+  `--runtime` flag** — alpha/beta or hidden surfaces gcloud-go has not
+  ported.
+
+## Agent Registry 591.0.0–594.0.0 (#2135)
+
+- **`gcloud agent-registry skills` (incl. IAM commands), `skills revisions`,
+  `publishers`, `findings` (591.0.0) and `skill-encryption-spec`,
+  `skills revisions download` (594.0.0) promoted to GA** — ported in
+  `internal/cli/agent_registry_ga.go` against the agentregistry **v1** API.
+  The vendored `google.golang.org/api/agentregistry/v1` client only carries
+  the skills IAM methods, so these commands call the v1 REST API directly;
+  they honour `api_endpoint_overrides/agentregistry` and `--endpoint-mode`
+  (gcloud-python's API map lists no agentregistry regional endpoints, so
+  `regional-preferred` uses the global endpoint). `revisions download` GETs
+  `download/v1/{name}?alt=media` in one request (Python's ranged/parallel
+  download is an optimisation), then, like Python, extracts a ZIP payload
+  next to it and removes the archive.
+- **`--scanning-state` removed from `skills create|update`** (592.0.0) —
+  never added in gcloud-go; `--scanning-policy` sets
+  `scanningConfig.policy` (update mask `scanningConfig`).
+- **`skills create --payload` uploads the ZIP as the initial revision**
+  (594.0.0) — gcloud-go sends it as
+  `initialRevision.archiveUploadSource.archiveContent`.
+
+## Agent Identity 590.0.0–593.0.0 (#2134)
+
+- **`gcloud agent-identity auth-providers authorizations
+  get-iam-policy|set-iam-policy|add-iam-policy-binding|remove-iam-policy-binding|test-iam-permissions`
+  promoted to GA** (593.0.0) — the GA track calls the agentidentity **v1**
+  API (alpha/beta still use v1alpha). gcloud-go follows GA, so these
+  commands now use the v1 client (`gcp.Clients.AgentIdentityAt`, which
+  replaces `AgentIdentityAlpha`); `--endpoint-mode` is unchanged
+  (`regional_endpoint_compatibility: SUPPORTED`). v1 `getIamPolicy` is a GET.
+- **Cross-App Access (`--xaa-auth-provider-*`) and Connector Reference
+  (`--connector-reference-auth-provider*`) flags on `gcloud agent-identity
+  auth-providers create|update`** (593.0.0) — gcloud-go builds the
+  `AuthProvider` body from `--config-file`, where these map to
+  `authProviderTypeParams.xaaAuthProvider` and
+  `authProviderTypeParams.connectorReferenceAuthProvider`. The vendored
+  `google.golang.org/api` v0.307.0 `agentidentity/v1` client has no such
+  fields, so they are dropped from the request until the module is bumped
+  (v0.317.0 has them, but that bump also removes APIs gcloud-go uses, e.g.
+  the Data Catalog v1 entry groups and Bigtable `RestoreTableRequest.Table`).
+- **`gcloud beta agent-identity auth-providers resolve-authorization`**
+  (590.0.0) — alpha/beta only; not ported.
+- **auth-provider IAM command YAMLs split per track** — GA uses the v1 API,
+  which gcloud-go's auth-provider IAM commands already call.
+
+## AlloyDB 590.0.0–594.0.0 (#2136)
+
+gcloud-go's `alloydb instances create|create-secondary|update` take the
+`Instance` body from `--config-file` and call
+`google.golang.org/api/alloydb/v1` (v0.307.0), so the new flags map to body
+fields rather than gcloud-go flags:
+
+- **`--[no-]enable-psc-auto-dns` and `--[no-]enable-psc-auto-connection-policy`**
+  (593.0.0, GA) — set `pscInstanceConfig.pscAutoDnsState`
+  (`PSC_AUTO_DNS_STATE_ENABLED|…_DISABLED`) and
+  `pscInstanceConfig.pscAutoConnectionPolicyState` (`ENABLED|DISABLED`) in
+  the config file; both fields exist in the vendored v1 client.
+- **`--autoscaler-target-connections-count`** (592.0.0, GA) — maps to
+  `autoScalingConfig.policy.connectionsCount.targetCount`. The vendored v1
+  client has no `connectionsCount`, so the field is dropped until
+  `google.golang.org/api` is bumped.
+- **Autoscaler flags promoted to GA** (592.0.0) — `autoScalingConfig` is
+  already settable via `--config-file`; gcloud-go has no track split.
+- **`z4d-highmem-16-standardlssd` machine type** (594.0.0) —
+  `machineConfig.machineType` is a free-form string in the config file.
+- **`--connection-pooling-authproxy-pooler-scaling-type`** (592.0.0) and
+  **`--enable-public-dns`** (590.0.0) — beta-only; `--enable-lakehouse-integration`
+  on `clusters update` is alpha-only.
+- **AlloyDB Auth Proxy v1.17.2 in `gcloud alloydb connect`** (592.0.0) —
+  gcloud-go has not ported `alloydb connect`.
+
+## Apigee 590.0.0 (#2137)
+
+No code change needed:
+
+- **mTLS `UnauthorizedRequestError` fix** (590.0.0) — Python's
+  `command_lib/apigee/request.py` now builds the organization's host from
+  parts: it inserts `mtls` when `context_aware/always_use_mtls_endpoint` or
+  `context_aware/use_client_certificate` is set (e.g.
+  `apigee.us.rep.mtls.googleapis.com`), and ends the host with
+  `core/universe_domain` rather than a hard-coded `googleapis.com`. gcloud-go
+  does not implement mTLS client certificates (see #1806). Its API clients
+  also do not honour `core/universe_domain`. So `gcp.ApigeeHostForLocation`
+  keeps returning the non-mTLS `googleapis.com` hosts, which match Python's
+  default configuration.
+
+## App Engine 590.0.0–592.0.0 (#2138)
+
+No code change needed:
+
+- **`vpc_access` in `app.yaml` for `gcloud app deploy`** (592.0.0, Direct VPC
+  egress for the standard environment) — gcloud-go's `app deploy` is still a
+  stub (#299). The setting applies once `app deploy` is ported.
+- **`gcloud beta app migrate-to-run` changes** (590.0.0 region defaulting to
+  the App Engine application's region; 591.0.0 masked environment variable
+  values in the printed `service.yaml`; 592.0.0 `--from-image`,
+  `--destination-repository` and the export-failure reason) — the command is
+  beta-only and gcloud-go has not ported it (see the 589.0.0 note below).
+- **Java SDK 5.2.0** (592.0.0) and **`app-engine-python` 1.9.119** (590.0.1)
+  — bundled SDK components that gcloud-go does not ship.
+
+## App Hub 592.0.0 (#2139)
+
+No code change needed:
+
+- **`MULTI_REGIONAL` choice for `--scope-type` on `apphub applications
+  create`** (592.0.0) — gcloud-go's `applications create` takes the
+  `Application` body from `--config-file` and has no `--scope-type` flag.
+  `scope.type` is a free-form string in the vendored `apphub/v1` client, so
+  `scope: {type: MULTI_REGIONAL}` already reaches the API.
+
+## App Lifecycle Manager 593.0.0–594.0.0 (#2140)
+
+Implemented (#2218):
+
+- **`gcloud app-lifecycle-manager` promoted to GA** (593.0.0). gcloud-go now
+  has the eight GA subgroups: `releases`, `rollout-kinds`, `rollouts`,
+  `saas`, `tenants`, `unit-kinds`, `unit-operations` and `units`, each with
+  `create`, `delete`, `describe`, `list` and `update` (40 commands) over
+  `saasservicemgmt/v1` (`internal/cli/app_lifecycle_manager.go`). As noted
+  for 589.0.0, the deprecated `saas-runtime` alias is not added.
+- **`unit-kinds create|update --application-template-component`,
+  `--application-template-component-revision`,
+  `--composite-ref-application-template`, `--composite-ref-revision`** and
+  **`unit-kinds update --clear-application-template-component`** (593.0.0).
+
+Not applicable (GA track only):
+
+- **`flags create --with-default-evaluation`** (594.0.0). The release note
+  is for `gcloud beta app-lifecycle-manager flags create`. The `flags`
+  subgroup (`flags`, `flags attributes|releases|revisions`, `flags
+  pull|push`) is ALPHA/BETA only in 594.0.1, so it is not ported. Arguments
+  marked `release_tracks: [ALPHA, BETA]` inside GA commands
+  (`rollouts create --flag-release`, `units create|update --flag-revisions`,
+  `unit-operations create|update --flag-update`) are left out as well.
+
+## Artifact Registry 592.0.0–594.0.0 (#2141)
+
+Implemented:
+
+- **`artifacts attachments download` validates attachment file names**
+  (592.0.0). gcloud-go now names each downloaded file the way Python does:
+  the file's `artifactregistry.googleapis.com/file_name` annotation (fetched
+  with `files.get`), else the unescaped part of the file ID after its last
+  `:`. It previously used the file resource's base name. It then rejects
+  names that are empty or blank, `.` or `..`, contain `/`, `\` or NUL, start
+  with a Windows drive, or resolve through a symlink to outside
+  `--destination`. The error is `Invalid attachment file name: NAME`.
+- **`artifacts print-settings` rejects non-default-universe service account
+  credentials** (`command_lib/artifacts/print_settings/credentials.py`). A
+  `--json-key` file, or a stored service account credential, whose
+  `universe_domain` is not `googleapis.com` now fails with Python's
+  messages.
+
+No code change needed:
+
+- **`URI` positional of `artifacts vulnerabilities list` renamed to
+  `ARTIFACT_URI` in help text** (594.0.0) — help text only. gcloud-go's
+  `vulnerabilities list` takes the image via `--image` rather than a
+  positional.
+- **Help-text example updates** for `artifacts docker images list`
+  (regional `*-docker.pkg.dev` hosts) and `artifacts repositories
+  add-iam-policy-binding` (adds `--location`) — gcloud-go does not carry
+  these examples.
+
+## Assured Workloads 594.0.0 (#2142)
+
+Implemented:
+
+- **`WORKLOAD_ID` positional of `assured workloads create` renamed to
+  `WORKLOAD`** (594.0.0). gcloud-go's usage line and its two positional
+  errors now use the new name, matching gcloud-python 595.0.0:
+  `argument [WORKLOAD]: At most one of [[WORKLOAD] --external-identifier |
+  --workload-id] can be specified.` and `Invalid value for [WORKLOAD]: Flag
+  cannot be used with --version=v1. …`.
+
+No code change needed:
+
+- **Hidden alpha-only commands** `assured compliance-reports aggregate|describe`,
+  `assured compliance-reports control-summaries list`,
+  `assured compliance-summaries list` and `assured finding-summaries list`,
+  with their `--compliance-report`, `--location`, `--start-time`,
+  `--end-time` and `--view` flags (`command_lib/assured/flags.py`) — hidden
+  and on the alpha track only; gcloud-go follows GA.
+- **Hidden `--view` flag on the violations commands** — gcloud-go has not
+  ported `assured workloads violations`.
+
+## Audit Manager 591.0.0–593.0.0 (#2143)
+
+Implemented:
+
+- **`gcloud audit-manager audit-schedules describe AUDIT_SCHEDULE`**
+  (591.0.0) — gets the schedule by its full resource name
+  (`projects|folders|organizations/…/locations/…/auditSchedules/…`).
+- **`--parameter-overrides` on `audit-manager audit-schedules create`**
+  (593.0.0) — inline JSON/YAML or a `.json`/`.yaml` file holding a
+  non-empty map from cloud control resource name to `{parameters: [...]}`.
+  Keys are validated against gcloud-python's schema (`name`,
+  `parameterValue` with `stringValue`, `boolValue`, `numberValue`,
+  `stringListValue.values`, and `oneofValue` up to three levels deep).
+  The vendored `google.golang.org/api` v0.307.0 `auditmanager/v1` client has
+  no `parameterOverrides` field, so when the flag is given the schedule is
+  created over REST. ArgObject's `KEY=VALUE` shorthand is not supported.
+
+No code change needed:
+
+- **`--parameter-overrides` on `audit-reports generate` and `audit-scopes
+  generate`** (593.0.0) — gcloud-go has not ported those commands (its
+  `audit-reports` and `audit-scopes` commands are stubs).
+- **`--endpoint-mode` on `audit-schedules describe`** (regional endpoints)
+  — gcloud-go's other `audit-schedules` commands do not offer it either;
+  requests go to the global endpoint.
+- **`audit-schedules create` help-text examples** — gcloud-go does not carry
+  them.
+
+## Beyondcorp 591.0.0–592.0.0 (#2144)
+
+No code change needed:
+
+- **`--dispatch-info-output-type` on `beyondcorp security-gateways
+  create|update`, and upstream `dispatchInfo` on `security-gateways
+  applications create|update`** (591.0.0, repeated in 592.0.0) — gcloud-go's
+  gateway and application `create`/`update` take the resource body from
+  `--config-file`. Set `proxyProtocolConfig.contextualHeaders.dispatchInfo.outputType`
+  on the gateway, or `contextualHeaders.dispatchInfo.outputType` on an
+  application upstream. The vendored `beyondcorp/v1` client already has
+  `ContextualHeaders.DispatchInfo`.
+- **`gcloud beta beyondcorp app` and `client-connector` groups removed**
+  (592.0.0) — beta-only groups that gcloud-go never implemented (see the
+  589.0.0 note below).
+
+## BigLake 590.0.0–594.0.0 (#2145)
+
+gcloud-go implements only `gcloud biglake iceberg catalogs`, whose `create`
+and `update` take the catalog body from `--config-file` (see the
+584.0.0–589.0.0 note below), so no item needs a code change:
+
+- **`federated` value for `--catalog-type`** (590.0.0), and the GA promotion of
+  **`--federated-catalog-identity-mode`** and
+  **`--metadata-service-directory-name`** on `iceberg catalogs create|update`
+  (590.0.0) — set `catalog-type` and the `federated-catalog-options` object
+  (`identity-mode`, `metadata-service-directory-name`) in the
+  `--config-file` payload. The same applies to the other
+  federated-catalog options Python's `create`/`update` gained (generic
+  Iceberg `--catalog-url`, `--auth-type`, `--oauth2-server-url`,
+  `--oidc-audience`, `--warehouse`, `--custom-headers`, `--trust-config`,
+  and the Glue/Snowflake/Unity role and principal flags).
+- **`--clear-kms-key` on `iceberg catalogs update`** — Python sends an empty
+  `encryption-config.kms-key-name` with update-mask path
+  `encryption_config.kms_key_name`. In gcloud-go, pass
+  `--update-mask=encryption_config.kms_key_name` with a config file that
+  omits the key.
+- **`--snowflake-user-identity-federation-role`** (593.0.0) and
+  **`--workday-api-client-client-id`** (592.0.0) on `iceberg catalogs
+  create|update` — beta/alpha-only; gcloud-go follows GA (they are also
+  settable as `federated-catalog-options` keys).
+- **`gcloud biglake iceberg views`** promoted to beta (594.0.0) — still
+  alpha/beta-only, so not ported.
+- **`--kms-key` / `--clear-kms-key` on `hive catalogs create|update`**
+  (592.0.0, beta) and **`data-product-sharing unpublish` promoted to GA**
+  (594.0.0) — gcloud-go has not ported the `hive` or `data-product-sharing`
+  subgroups; these land when those subgroups are added.
+
+## BigQuery 590.0.1–593.0.0 (#2146)
+
+No item needs a gcloud-go code change:
+
+- **`bq` CLI changes** (593.0.0: the Python UDF build-status message in
+  `bq query` and build-status columns in `bq show --routine`, the
+  regional-endpoint `--api` discovery fix, `--condition_expression`,
+  `--condition_title` and `--condition_description` on `bq mk|update
+  --reservation_assignment`, and removal of `--multi_region_auxiliary` and
+  the `multiRegionAuxiliary` column) — these target the standalone Python
+  `bq` binary in `platform/bq/`, as in the earlier BigQuery notes. gcloud-go's
+  `bq` group only wraps the BigQuery Migration API (`bq migration-workflows`).
+- **Bundled `PyYAML` and `certifi` / `httplib2` CA updates** (590.0.1,
+  591.0.0, 593.0.0) — Python dependencies that gcloud-go does not ship. Go
+  uses the system trust store.
+- **New alpha group `gcloud alpha bq migration`** (`metadata extract`,
+  `query-logs extract`, `translate`, `translate-batch`, `translate-metadata`,
+  `translation describe|generate-source-ddl`, `validation configure|run`,
+  and hidden `lineage describe`) — alpha-only; gcloud-go follows GA.
+
+## Certificate Authority Service 590.0.0 (#2147)
+
+Implemented:
+
+- **`--filter` on `privateca subordinates list`** (590.0.0) — gcloud-go now
+  sends `(FILTER) AND type:SUBORDINATE` as the server-side filter, as
+  Python does (plain `type:SUBORDINATE` without `--filter`). `roots list`
+  likewise sends Python's `FILTER AND type:SELF_SIGNED`. Both commands now
+  page through every result; before, they fetched only the first page,
+  filtered by type on the client, and ignored `--filter`.
+
+## Certificate Manager 590.0.0–594.0.1 (#2148)
+
+No code change needed:
+
+- **`certificate-manager certificates create` rewritten from a declarative
+  YAML command to Python** (`surface/certificate_manager/certificates/create.py`,
+  with `--certificate-file`, `--private-key-file`, `--domains`,
+  `--dns-authorizations`, `--issuance-config` and `--scope` moved into
+  `command_lib/certificate_manager/flags.py`). The flags and request are
+  unchanged: short DNS authorization and issuance config IDs still expand
+  under the certificate's location. gcloud-go's `certificates create` takes
+  the `Certificate` body from `--config-file`, so it is unaffected.
+- **Hidden alpha-only `certificate-manager observed-certificates
+  describe|list`** — gcloud-go follows GA.
+
+## Access Context Manager 590.0.0–594.0.1 (#2149)
+
+Implemented:
+
+- **Server-side `--filter` on `access-context-manager cloud-bindings list`**
+  — Python's `ProcessFilter` hook now sends `--filter` unchanged as the
+  request's `filter` (it previously converted camelCase to snake_case), and
+  the help documents the values the server accepts (`principal:groupKey`, the
+  default; `principal:serviceAccount OR
+  principal:serviceAccountProjectNumber`; `principal:federatedPrincipal`;
+  snake_case also accepted). gcloud-go previously ignored `--filter` here; it
+  now sends it as the request `filter`.
+
+No code change needed:
+
+- **`restrictedClientApplication` scopes in `scopedAccessSettings` for
+  federated principals** (`cloud_bindings/create.yaml`, `update.yaml` help
+  text) — gcloud-go's `cloud-bindings create|update` send the
+  `GcpUserAccessBinding` from `--config-file` without client-side
+  validation, so these scopes already reach the server.
+- **Removed one-day cap on `--session-length`** (`command_lib/accesscontextmanager/cloud_bindings.py`)
+  — gcloud-go has no `--session-length` flag. Session settings are set in
+  the `--config-file` body.
+
+## Cloud Backup DR 592.0.0–594.0.0 (#2150)
+
+Not yet implemented. Every gcloud-go `backup-dr` command is still a "not
+yet implemented" placeholder (see the 584.0.0–585.0.0 note below), so none
+of these changes can be applied until the group is ported:
+
+- **Groups promoted to GA**: `applied-auto-protection-policies`,
+  `auto-protection-bindings`, `auto-protection-policies`,
+  `binding-matching-resources` (592.0.0), and `restore-templates`,
+  `restore-template-executions`, `restore-verification-plans`,
+  `restore-verification-plan-associations` (593.0.0). These are now on the
+  GA track gcloud-go follows, so a port should include them (and not only
+  the original twelve groups).
+- **`applied-auto-protection-policies list`**: `--location` is now required
+  with no `-` default (592.0.0), and `--location=-` is rejected because
+  listing across all locations is not supported (594.0.0).
+- **`backup-plans update --backup-rules-from-file` fixes** (592.0.0): an
+  empty `backup-rules` list no longer fails with `update mask is required`,
+  and `--compute-instance-properties` / `--disk-properties` given in the
+  same command are no longer cleared.
+- **`backup-plans create`**: the `netapp.<UNIVERSE_DOMAIN>/Volume` resource
+  type is documented, and the backup-rule flag is now track-aware.
+- **Hidden additions** `backup-insight-plans link-dataset|unlink-dataset`
+  and `backups purge-insights` — hidden; port alongside the group if they
+  reach GA.
+
+## Cloud Bigtable 590.0.0–593.0.0 (#2151)
+
+gcloud-go's `bigtable tables create|update` and `schema-bundles
+create|update` take the resource body from `--config-file`, and the
+vendored `bigtableadmin/v2` client has every new field, so no item needs a
+code change:
+
+- **`--timestamp-granularity=millis|micros` on `tables create`** (591.0.0)
+  — set `granularity: MILLIS|MICROS` on the `Table` body.
+- **`--automated-backup-keep-hot-duration` on `tables create|update`** and
+  **`--clear-automated-backup-keep-hot-duration` on `tables update`**
+  (592.0.0) — set `automatedBackupPolicy.keepHotDuration` in the body. To
+  clear it, pass `--update-mask=automatedBackupPolicy.keepHotDuration` with
+  the field omitted. The alpha-only flag on `tables restore` is not ported.
+- **`--avro-schema-path` on `schema-bundles create|update`** (592.0.0) —
+  set `avroSchema.jsonSchemas` in the `SchemaBundle` body.
+- **`clusters update`** — the GA class is unchanged apart from
+  `DefaultUniverseOnly`. `--node-scaling-factor` is alpha-only.
+- **Hidden `instances apply-ddl`** (`--ddl`, `--ddl-file`) — hidden and
+  alpha/beta-only.
+- **Go rebuilds of the bundled `cbt` component** for CVE-2026-39820,
+  CVE-2026-94439 (Go 1.26.4 / 1.26.9) and CVE-2026-81870
+  (`go.opentelemetry.io/otel/sdk` 1.45.0) — these apply to Python's
+  bundled `cbt` binary. gcloud-go already depends on otel/sdk 1.45.0. Its
+  `go.mod` still declares `go 1.26.0`, which CI and release builds use, so
+  raising that is tracked separately.
+
+## Cloud Build 590.0.0–594.0.1 (#2152)
+
+No code change needed:
+
+- **Alpha-only `--network-attachment`, `--route-all-traffic` and
+  `--disable-public-ip-address` removed from `builds worker-pools create`**
+  (`surface/builds/worker_pools/create.py`) — gcloud-go never had these
+  alpha flags.
+- **Hidden alpha-only `builds pipelines triggers apply|delete|describe|list`**
+  — gcloud-go follows GA.
+
+## Cloud Composer 594.0.0 (#2153)
+
+Implemented:
+
+- **`--rollback-image-version` on `composer environments update`**
+  (594.0.0). gcloud-go gets the environment and requires a Composer 3+
+  image version (`Cannot specify rollback-image-version. Composer version 3
+  or greater is required.`) and at least one
+  `config.softwareConfig.imageVersionRollbackTargets` entry (`No rollback
+  targets available for this environment.`). It then confirms with Python's
+  prompt (`Rollback aborted by user.` on no) and patches
+  `config.softwareConfig.imageVersion` to the first target with update mask
+  `config.software_config.image_version`. The flag replaces `--config-file`
+  (now required only without it) and cannot be combined with
+  `--update-mask`. Python's prompt fails when stdin is not interactive
+  unless `--quiet` is given; gcloud-go's shared prompt proceeds instead.
+
+No code change needed:
+
+- **Airflow RBAC flags (`--airflow-rbac-*`) and
+  `--operation-settings-strategy` on `environments create|update`** —
+  track-gated to alpha/beta; gcloud-go follows GA.
+
+## Cloud DNS 591.0.0 (#2154)
+
+Implemented:
+
+- **`--endpoint-ip` optional on `gcloud beta dns outbound-endpoints create`**
+  (591.0.0). The command is alpha/beta-only in Python, but gcloud-go already
+  ships it (see the 589.0.0 note), so it follows suit. Without it, gcloud-go
+  omits `endpointIp` and the server allocates an IPv4 address from
+  `--subnetwork`. The help text is Python's.
+
+No code change needed:
+
+- **`dns managed-zones update` labels handling** — Python now computes the
+  labels diff with `labels_util.Diff.FromUpdateArgs`, fetches the zone only
+  when labels may change, and skips the labels update when nothing changes.
+  gcloud-go's `managed-zones update` patches the zone from `--config-file`
+  and has no label flags.
+
+## Cloud Dataflow 590.0.0–594.0.0 (#2155)
+
+Not yet implemented:
+
+- **`gcloud dataflow config-store-settings` promoted to GA** (590.0.0) —
+  the group (`create`, `delete`, `describe`, `list`, `resolve`) is now on
+  the GA track gcloud-go follows, but gcloud-go has not ported it. When it
+  is ported, include the 594.0.0 change: project-level settings accept a
+  project ID as well as a project number.
+
+## Cloud Dataplex 590.0.0–592.0.0 (#2156)
+
+Implemented (on gcloud-go's `dataplex datascans create SCAN
+--type=data-documentation`, its equivalent of Python's `datascans create
+data-documentation`):
+
+- **`--sql-dialect=GOOGLE_SQL|SPARK_SQL`** (592.0.0) — sets
+  `dataDocumentationSpec.sqlDialect`. Other values fail with Python's
+  argparse-style invalid-choice error.
+- **`--custom-instructions`** (592.0.0) — sets
+  `dataDocumentationSpec.customInstructions`. The vendored
+  `google.golang.org/api` v0.307.0 `dataplex/v1` client lacks the field, so
+  when the flag is given the scan is created over REST.
+
+Both flags are rejected with other `--type` values.
+
+No code change needed:
+
+- **`--custom-instructions`, `--clear-custom-instructions` and
+  `--sql-dialect` on `datascans update data-documentation`** — gcloud-go
+  has not ported `datascans update`.
+- **`dataplex dbt metadata-jobs create` fixes** (590.0.0: dotted dbt
+  resource names, and colliding Dataplex entry IDs now warn instead of
+  failing) — gcloud-go has not ported `dataplex dbt` (`metadata-jobs` is
+  still a placeholder).
+
+## Cloud Dataproc 591.0.0–592.0.0 (#2157)
+
+Implemented:
+
+- **`dataproc clusters export` drops non-importable fields** — gcloud-go
+  previously printed the cluster exactly as returned by the API. It now
+  applies Python's export filtering: Dataproc-generated `goog-dataproc-*`
+  labels and the cluster-specific `hdfs:dfs.namenode.*-address` /
+  `dpgke:dpgke.unstable.outputOnly.*` properties are dropped; so are
+  `projectId`, `clusterName`, `clusterUuid`, `status`, `statusHistory`,
+  `metrics`, `lifecycleConfig.idleStartTime` / `autoDeleteTime`, and each
+  instance group's `instanceNames`, `isPreemptible` and
+  `managedGroupConfig`. Since 591.0.0, when any `*FlexibleConfig` is set,
+  `masterConfig`, `workerConfig`, `secondaryWorkerConfig`,
+  `gceClusterConfig.zoneUri` and `master:` / `primary_worker:` /
+  `secondary_worker:` software properties are dropped too.
+
+No code change needed:
+
+- **`--master-flexible-config`, `--worker-flexible-config` and
+  `--secondary-worker-flexible-config` promoted to GA** on `clusters
+  create|update` and `workflow-templates set-managed-cluster` (591.0.0) —
+  gcloud-go takes the cluster body from `--config-file`, where the
+  `*FlexibleConfig` fields (present in the vendored `dataproc/v1` client)
+  can be set.
+- **Hidden `dataproc environments` and `environments revisions`** groups
+  (with `--python-packages-repository`) — hidden; not ported.
+
+Not yet possible:
+
+- **`--scheduling-timeout` and `--requested-run-duration` on `clusters
+  create`** (592.0.0, Dynamic Workload Scheduler) — Python sets
+  `config.schedulingConfig.schedulingTimeout` / `requestedRunDuration`
+  (and extends the operation wait by the scheduling timeout). The vendored
+  `google.golang.org/api` v0.307.0 `dataproc/v1` client has no
+  `ClusterConfig.SchedulingConfig`, so the field is dropped from
+  `--config-file` until the client is bumped.
+
+## Cloud Datastream 592.0.0 (#2158)
+
+No code change needed:
+
+- **`datastream private-connections create` dropped `--labels`** (592.0.0
+  fix) — gcloud-go's `private-connections create` takes the
+  `PrivateConnection` body, including `labels`, from `--config-file` and
+  sends it unchanged, so it never had this bug.
+- **`streams update` docstring fix** — no behaviour change.
+
+## Cloud Filestore 590.0.0–594.0.1 (#2159)
+
+No code change needed:
+
+- **Hidden beta-only `filestore instances networks add|update`** with
+  their `--name`, `--connect-mode`, `--address-mode`,
+  `--psc-endpoint-creation-mode`, `--ip-address` and `--psc-connection-id`
+  flags (`command_lib/filestore/instances/flags.py`) — hidden and
+  beta-only; gcloud-go follows GA.
+
+## Cloud IAM 590.0.0–594.0.0 (#2160)
+
+Implemented (`iam workload-identity-pools create-cred-config`):
+
+- **`--actor-token-field-name` and `--actor-token-type`** (593.0.0) — the
+  actor token field is added to `credential_source.format` and
+  `actor_token_type` (default `urn:ietf:params:oauth:token-type:jwt`) to
+  the config, with Python's validation errors (`--actor-token-type`
+  requires `--actor-token-field-name`; the field name needs
+  `--credential-source-file`, a JSON source and
+  `--credential-source-field-name`, and must differ from it). A file
+  source now defaults `format.type` to `json` when a field name is given,
+  and rejects types other than `json`/`text`.
+- **`--credential-source-file` combined with `--credential-cert-path`**
+  (593.0.0) for certificate-bound token exchanges — the file source gains a
+  `certificate` block; the subject token type stays JWT; mTLS STS
+  endpoints are used.
+- **X.509 output matches Python** — gcloud-go previously wrote the
+  certificate, key and trust chain paths inline in
+  `credential_source.certificate`. It now writes Python's block
+  (`use_default_certificate_config: true` or
+  `certificate_config_location`, plus `trust_chain_path`), requires
+  `--credential-cert-private-key-path`, and writes the workload certificate
+  config (`{"cert_configs": {"workload": {"cert_path", "key_path"}}}`) to
+  `--credential-cert-configuration-output-file` or
+  `certificate_config.json` in the gcloud config directory.
+
+No code change needed / not yet ported:
+
+- **`--vendor-type` on `workforce-pools providers create-oidc|create-saml|
+  update-oidc|update-saml`** (590.0.0) — gcloud-go's `workforce-pools
+  providers create|update` take the provider from `--config-file`, and the
+  vendored client has `vendorType`.
+- **`--attribute-sync-interval` / `--clear-attribute-sync-interval`**
+  (594.0.0) — `workforcePoolProvider.attributeSyncInterval` is missing from
+  the vendored `google.golang.org/api` v0.307.0 `iam/v1` client, so it is
+  dropped from `--config-file` until the client is bumped.
+- **`--discovery-uri` and `--actor-providers` on `workload-identity-pools
+  providers create-oidc|update-oidc`** (591.0.0) — gcloud-go has only a
+  generic `providers create` (`--type`, `--issuer-uri`, ...) and has not
+  ported `create-oidc`/`update-oidc`.
+- **`--organization` on `workload-identity-pools describe|list`** —
+  alpha-only.
+- **New flags in `command_lib/iam/flags.yaml`** (custom user/group
+  attributes, `--user-type`, allowed custom claims, workload identity
+  federation client/issuer) — for commands gcloud-go has not ported or
+  that take `--config-file`.
+
+## Cloud Infrastructure Manager 592.0.0 (#2161)
+
+Implemented:
+
+- **Paid Terraform version warning on `infra-manager deployments apply`**
+  (592.0.0). gcloud-go now does what Python does. It takes the version
+  pinned by the `--config-file` deployment's `tfVersionConstraint` (or else
+  the existing deployment's); only an exact `X.Y.Z` / `=X.Y.Z` constraint
+  counts. If `terraformVersions/X.Y.Z` exists in the location, it warns
+  `Terraform version X.Y.Z is a paid version and will incur charges for
+  deployments. ...` for 1.6.0 and later. The pre-existing Python warning
+  `Terraform version X.Y.Z is DEPRECATED|OBSOLETE.` is added at the same
+  time. Lookup failures are ignored, as in Python.
+
+## Cloud Key Management Service 592.0.0–593.0.0 (#2162)
+
+Implemented:
+
+- **`kms locations list` default table with `HSM_SINGLE_TENANT_AVAILABLE`**
+  (593.0.0). gcloud-go previously printed YAML without `--format`. It now
+  prints Python's `table(locationId, metadata.hsmAvailable,
+  metadata.ekmAvailable, metadata.hsmSingleTenantAvailable)`, with
+  booleans as `True`/`False` and `Listed 0 items.` when empty.
+- **`kem-ecdh-p256` / `kem-ecdh-p384` for `--default-algorithm`** (592.0.0).
+  gcloud-go now maps Python's kebab-case choices to the API enum (for
+  example `kem-ecdh-p256` to `KEM_ECDH_P256`) on `kms keys create
+  --default-algorithm` and `kms keys versions create --algorithm`. Before,
+  it sent the value unchanged, so only enum names worked. The vendored
+  client already lists the new algorithms. `kms keys update` takes
+  `versionTemplate.algorithm` from `--config-file`.
+
+## Cloud Logging 590.0.0–594.0.1 (#2163)
+
+No code change needed:
+
+- **`logging operations list`** (`surface/logging/operations/list.py`) —
+  the help now lists the supported request types (`CopyLogEntries`,
+  `CreateBucket`, `UpdateBucket`, `MoveBucket`, `CreateLink`,
+  `DeleteLink`, `SelectiveRedaction`). The rest of the change is code
+  formatting; there is no behaviour change.
+
+## Cloud Managed Kafka 590.0.0–594.0.1 (#2164)
+
+No code change needed:
+
+- **Hidden alpha-only `--binary-version` / `--kafka-version` on
+  `managed-kafka clusters update`** (`clusters/update.yaml`,
+  `command_lib/managed_kafka/flags.yaml`; the two-step Kafka version
+  upgrade) — hidden and alpha-only; gcloud-go follows GA. gcloud-go's
+  `clusters update` takes the `Cluster` body from `--config-file`.
+
+## Cloud Memorystore 591.0.0–593.0.0 (#2165)
+
+Implemented:
+
+- **`gcloud redis clusters` basic auth commands promoted to GA** (591.0.0).
+  gcloud-go now has Python's `redis clusters create-token-auth-user CLUSTER
+  --token-auth-user`. It also has `token-auth-users list|describe|delete`
+  (`--cluster`; delete sends `force=true` after Python's confirmation
+  prompt), `token-auth-users create-auth-token USER`, and `token-auth-users
+  auth-tokens list|describe|delete` (`--cluster --token-auth-user`), all
+  with `--region`. The list tables are Python's (`TOKEN_AUTH_USER_NAME,
+  STATE`; `AUTH_TOKEN_NAME, TOKEN, CREATE_TIME, STATE`, sorted by
+  `createTime`). gcloud-go's earlier `add-token-auth-user --user` is kept.
+  `--auth-mode` on `clusters update` (also GA now) is set through
+  `authorizationMode` in `--config-file`.
+
+No code change needed:
+
+- **`ipVersion` key in `memorystore instances create --endpoints`**
+  (593.0.0) — alpha/beta-only (`_create_alpha.yaml`, `_create_beta.yaml`).
+- **Hidden alpha-only `--zonal-failure-emulation-spec` /
+  `--clear-zonal-failure-emulation-spec` on `redis clusters create|update`**.
+
+## Cloud Resource Manager 590.0.0 (#2166)
+
+Not yet implemented:
+
+- **`resource-manager boundaries`** (`create`, `delete`, `describe`,
+  `list`, `update`), **`boundary-configs`** (`describe`, `update`) and
+  **`capability-configs`** (`create`, `delete`, `describe`, `list`,
+  `update`) promoted to GA (590.0.0) — these groups are now on the GA
+  track gcloud-go follows, but gcloud-go has not ported them. They use
+  `cloudresourcemanager/v3`, scoped by `--organization` / `--folder` (and
+  `--project` for capability-configs, per the updated
+  `command_lib/resource_manager/capability_configs` flags). The vendored
+  `google.golang.org/api` v0.307.0 client has the `CapabilityConfigs`
+  services but no `Boundaries` / `BoundaryConfig`, so boundaries need a
+  client bump or raw REST.
+
+No code change needed:
+
+- **`resource-manager semantic-tags`** — alpha-only.
+
+## Cloud Run 590.0.0–594.0.0 (#2167)
+
+Implemented:
+
+- **Regional endpoints GA** (594.0.0). `run deploy` and every `jobs`
+  (incl. `executions`), `revisions`, `services` and `worker-pools` (incl.
+  `revisions`) command except `logs` now take `--endpoint-mode`
+  (`@base.RegionalEndpointsSupported`). With `regional`, or with
+  `regional-preferred` for a region in the API map, they use
+  `https://run.REGION.rep.googleapis.com/` (v1 and v2). `regional-preferred`
+  for an unlisted region uses the global endpoint. Otherwise they use
+  `https://REGION-run.googleapis.com/` as before (`RegionalConnectionContext`,
+  `run_util.GetGapicClientInstance`). `services list` and `jobs list`
+  without `--region` fail in `regional` mode with Python's "You must specify
+  a region using the `--region` flag when regional endpoints are enabled."
+  `domain-mappings`, `multi-region-services` and `regions list` are not
+  annotated and are unchanged.
+- **`--clear-vpc-connector` on `run worker-pools deploy`** (GA in the CLI
+  tree, along with `--vpc-connector`, which gcloud-go already had). It
+  rejects being combined with `--vpc-connector`, as Python does, and resets
+  the egress setting when no Direct VPC interface is left
+  (`VpcAccessChanges`). gcloud-go's `worker-pools update` takes the body
+  from `--config-file`, so these flags are not added there.
+
+No code change needed:
+
+- **`--domain` on `run deploy` with `regional-preferred`** (594.0.0),
+  **`--[no-]ambient-networking` / `--ambient-scope`** (593.0.0),
+  **`--public`** (592.0.0) and **`domain-mappings create --dry-run`**
+  (590.0.0) are beta/alpha-only. gcloud-go follows GA.
+- **`--min`, `--max`, `--scaling`, `--scaling-cpu-target`,
+  `--clear-scaling-cpu-target` on `worker-pools deploy|update`** were
+  promoted to beta (594.0.0), not GA.
+- **`--add-iap-users` / `--remove-iap-users` / `--no-iap`**, the
+  worker-pools Pub/Sub scaling flags, `--base-image`, `--clear-base-image`
+  and `--no-build` are alpha-only, as is the source-deploy unified build
+  refactor in `deploy.py`.
+
+## Cloud SQL 590.0.0–594.0.0 (#2168)
+
+Implemented:
+
+- **`sql blue-green-deployments create|delete|describe|list|switchover`**
+  promoted to GA (594.0.0). They use the sqladmin/v1 client's
+  `BlueGreenDeployments` service. `--region` falls back to `compute/region`,
+  with Python's missing-region error when neither is set. Python's prompts
+  and `<progress>...done.` lines are kept, and `describe --show-config-diff`
+  sends `view=DETAILED` (else `BASIC`). `delete --delete-old-source` is
+  supported. `list` sends `--filter` / `--sort-by` to the API (`filter`,
+  `orderBy`) and prints Python's `NAME, PROJECT_ID, SOURCE_INSTANCE,
+  TARGET_INSTANCE, CREATE_TIME` table, with `createTime.iso()`.
+- **`sql instances reconcile-networking INSTANCE --psc-dns [--force]
+  [--networks]`** (592.0.0) and **`sql ssl customer-managed-certs
+  delete|list|update`** (new, GA). The vendored `google.golang.org/api`
+  sqladmin client (v0.307.0, and v0.319.0 too) has neither method, so these
+  use raw REST on gcloud-python's `sql/v1beta4` paths. The REST base honours
+  `api_endpoint_overrides/sql`, and the call needs a billing/quota project,
+  like other REST-backed commands. `update` reads the PEM files as bytes
+  (base64 in JSON), sends `primaryDnsRecord` only for the flags given, and
+  takes `--intent` (only `PG_LOGICAL`), `--allow-missing` and
+  `--update-mask`. `list` prints `CUSTOMER_MANAGED_CERTS_FORMAT` (`BUNDLE,
+  INTENT, PRIMARY_DNS, PRIMARY_IPV4_ADDRESS, FILE_PATHS`).
+- **`--[no-]msdtc-enabled` and `--msdtc-rpc-auth-mode` on `sql instances
+  create|patch`** promoted to GA (594.0.0). The v1 client's `Settings`
+  lacks these fields, so when either flag is set the instance goes through
+  REST (`sql/v1beta4`) with `settings.msdtcEnabled` / `msdtcRpcAuthMode`
+  merged into the body. That path doesn't send `create`'s
+  `x-goog-request-params` routing header. `patch --msdtc-enabled` asks
+  Python's restart confirmation, and `turn-off-rpc-security` prints Python's
+  warning.
+- **`--skip-precheck` on `sql instances patch`** (GA) sets the instance's
+  `skipPrecheck`. gcloud-go's `patch` takes `databaseVersion` from
+  `--config-file`.
+
+No code change needed:
+
+- **`POSTGRES_19` in `--database-version`** (590.0.0) — gcloud-go's
+  `--database-version` is free-form on `instances create` and `flags list`.
+- **`cloud-sql-proxy` component bumps to 2.26.2 / 2.26.3** — gcloud-go does
+  not ship the proxy component.
+- **`--no-replication-lag-max-seconds-for-recreate`** — alpha/beta-only.
+- **`--view` on `sql users describe|list`** and the credential-audit findings
+  column — the flag is hidden in gcloud-python.
+- **`sql instances list` help** no longer promises name order (use
+  `--sort-by=name`) — help text only.
+- **`--endpoint-mode` on `ssl customer-managed-certs`**
+  (`@base.RegionalEndpointsSupported`) — gcloud-go's sql commands have no
+  regional-endpoint support yet.
+- **Hidden additions**: `instances execute-sql-read-only`, the PSC endpoint
+  allowlisting flags, the Entra ID manager flags and `--initial-users`
+  (hidden or alpha/beta). Also the rename of `--enable-accelerated-replica-mode`
+  to `--enable-accelerated-replication`, which gcloud-go didn't have.
+
+## Cloud Shell 592.0.0–593.0.0 (#2169)
+
+No code change needed. gcloud-go's `cloud-shell get-mount-command`, `scp`
+and `ssh` are still "Not yet implemented" stubs (#314), so these changes
+apply when they are ported:
+
+- **`cloud-shell get-mount-command` deprecated** (593.0.0). gcloud-python
+  prints the `@base.Deprecate` warning ("`gcloud cloud-shell
+  get-mount-command` is deprecated and will be removed in a future release.
+  Please use `gcloud cloud-shell scp` or `gcloud cloud-shell ssh` instead.")
+  and still runs.
+- **Passwordless `cloud-shell scp`** (592.0.0). It prepares the environment
+  without adding a key (`PrepareEnvironmentNoKey`). It then tries the
+  Cloud Shell TCP tunnel to remote ports 22 and 2222 with password-only
+  auth (`PubkeyAuthentication=no`, `PreferredAuthentications=password`,
+  `BatchMode=yes`, `LogLevel=QUIET`). Only if both fail does it add the
+  public key and retry port 22 with key auth.
+- **`cloud-shell ssh` skips uploading the SSH public key** for passwordless
+  connections (592.0.0). The key is added only for the key-auth fallback
+  attempt.
+
+## Cloud Spanner 590.0.0–593.0.0 (#2170)
+
+Implemented:
+
+- **Re-encryption notice on `spanner databases update`** (593.0.0). After a
+  KMS key change, gcloud-python prints how to wait for background CMEK
+  re-encryption: "Database encryption configuration updated. ..." after
+  waiting, or "Encryption update request issued. ..." with `--async`. The
+  notice includes the `gcloud alpha spanner databases
+  wait-for-reencryption` command line. gcloud-go's `update` only took
+  `--config-file`, so it now also has Python's GA flags:
+  `--[no-]enable-drop-protection`, `--kms-keys` and `--clear-kms-keys`
+  (exactly one, with Python's "No updates requested" / "Multiple updates
+  requested" errors) and `--async`. They send the same `Database` patch and
+  update mask (`enable_drop_protection` / `encryption_config`, with an
+  explicit null `encryptionConfig` for `--clear-kms-keys`). Unless `--async`
+  is given, they wait with "Updating database....done." and print the
+  database. The `--config-file` / `--update-mask` form is unchanged and
+  can't be combined with these flags.
+
+No code change needed:
+
+- **`spanner databases wait-for-reencryption`** (593.0.0) — alpha-only.
+- **`spanner cli` error for an incompatible `spanner-cli` on `PATH`**
+  (590.0.0) — gcloud-go's `spanner cli` is a stub and ships no
+  `spanner-cli` component.
+- **`spanner backups copy --instance-partition-mappings`** — alpha-only.
+
+## Cloud Speech API 594.0.0 (#2171)
+
+No code change needed:
+
+- **`ml speech recognizers` promoted to beta** (594.0.0). It is still
+  alpha/beta-only (`@base.ReleaseTracks(BETA, ALPHA)`), and gcloud-go follows
+  GA. That includes the new `ValidateRecognizerResourceFlag` in
+  `command_lib/ml/speech/flag_validations.py`, used by
+  `recognizers create|update|run-short|run-batch`: `--location` falls back
+  to `ml_engine/location`, and with no recognizer the default `_` recognizer
+  is used. gcloud-go's GA `ml speech operations`, `recognize` and
+  `recognize-long-running` are unchanged.
+
+## Cloud Storage 590.0.1–594.0.0 (#2172)
+
+No code change needed:
+
+- **`storage buckets update` merges repeated `--update-labels` /
+  `--remove-labels`** (594.0.0) and **`--labels` / `--labels-file` on
+  `storage buckets create`** (591.0.0) — gcloud-go has only `storage buckets
+  list` and `describe`; `create` and `update` are not ported.
+- **`storage rsync` file sorting on Windows** (593.0.0) — Python's rsync
+  writes sorted listing files and merges them, and on Windows `file://`
+  paths sorted with `\` instead of `/`. gcloud-go's rsync compares source and
+  destination as maps keyed by slash-separated relative paths
+  (`filepath.ToSlash`), so ordering doesn't affect it.
+- **`gsutil` component updated to 5.38** (590.0.1) — gcloud-go ships no
+  `gsutil` component.
+- **`--gemini-enrichments-config-file`** (`command_lib/storage/flags.py`,
+  `api_lib/storage/feature_config_api.py`) — used only by the alpha
+  `storage feature-configs` group.
+- **`storage objects describe-context`** — hidden and alpha-only.
+- **`CheckHashes` / `StoragePreferredApi` moved to
+  `properties.VALUES.storage`** (`fast_crc32c_util.py`, `rsync_command_util.py`,
+  `tasks/cp/*`, `api_factory.py`) — refactor only; `storage/check_hashes`
+  values and behaviour are unchanged.
+- **`StorageClient.CreateBucketIfNotListed`** (`api_lib/storage/storage_api.py`)
+  — a list-first variant of `CreateBucketIfNotExists` for Cloud Run source
+  deploys (`check_source_bucket_via_list`); covered by the Cloud Run sync
+  (#2167).
+
+## Cluster Director 593.0.0–594.0.0 (#2175)
+
+- **`cluster-director clusters export` and `import`** (593.0.0) —
+  implemented. They work like Python's generated declarative commands
+  (`command_lib/export/util.py`), using the hypercomputecluster v1 export
+  schemas (copied into `internal/cli/schemas/`):
+  - `export` writes the cluster as YAML without the fields the schema
+    disallows (output-only `createTime`, `updateTime`, `reconciling`, …),
+    and with int64 fields as numbers. Output goes to `--destination` (then
+    `Exported [NAME] to 'FILE'.`) or stdout. Other schema errors are logged
+    as warnings, as Python's `_FilterYAML` does.
+  - `import` reads `--source` (or stdin) and rejects YAML that fails the
+    schema with jsonschema's message (for example `Additional properties are
+    not allowed ('createTime' was unexpected)`, `'loginNodes' is a required
+    property`). gcloud-go prints only the message's first line, without
+    Python's "Failed validating …" dump of the schema. If the cluster exists,
+    `import` patches it with update mask `*`, or prints `Request not sent for
+    [NAME]: No changes detected.` when the imported cluster equals it. If the
+    cluster doesn't exist, it creates it. Then it prints `Request issued for:
+    [ID]` and waits (or, with `--async`, prints `Check operation [...] for
+    status.`).
+  - As in the 594.0.1 schemas, map values (`computeResources`,
+    `networkResources`, `storageResources`) are not checked or filtered.
+  - `--endpoint-mode` is not ported, as on the other `cluster-director`
+    commands.
+- **`--config` removed from `clusters create` and `update`, and
+  `--update-mask` from `update`** (593.0.0). Python now only builds clusters
+  from its granular flags, which gcloud-go doesn't port (#1946). gcloud-go
+  keeps `--config` / `--update-mask`, since they are its only way to describe
+  a cluster. Use `export`/`import` for the same declarative workflow.
+- **`--quickstart-cluster` folded into `--reference-architecture=quickstart`,
+  and the fix for `startupScript`, `labels` and `bootDisk` under
+  `computeInstance` in `--update-slurm-node-sets` being ignored**
+  (593.0.0) — these change granular flags, which gcloud-go doesn't port.
+- **`--existing-instances`, `--add-existing-instances`,
+  `--remove-existing-instances`, the managed-instance-group flags and
+  `resourcePolicyConfig` in `--slurm-node-sets`** (593.0.0–594.0.0) —
+  alpha/beta-only.
+- **`clusters ssh` and `update --controller-version`** — alpha-only.
+
+## Cloud Tasks 594.0.0 (#2173)
+
+No code change needed, because gcloud-go has only the queue-level `tasks`
+commands (`tasks queues|locations|cmek-config`):
+
+- **`tasks batch-create`, `--tasks-from-file` / `--failed-tasks-file` on
+  `tasks delete`, and the task-level retry flags (`--max-attempts`,
+  `--max-retry-duration`, `--min-backoff`, `--max-backoff`,
+  `--max-doublings`) on `tasks create-http-task` /
+  `create-app-engine-task`** (594.0.0) — promoted to GA. They all belong to
+  task-level commands (`create-*-task`, `delete`, `batch-create`), which
+  gcloud-go has not ported (see #1944). Queue-level retry configuration
+  can still be set through `tasks queues create|update --config-file`.
+- **`--from-file` deprecated on `alpha|beta tasks delete`** — alpha/beta
+  only.
+
+## Cloud Workstations 590.0.0–593.0.0 (#2174)
+
+- **`--disk-provisioned-iops` and `--disk-provisioned-throughput` on
+  `workstations configs create|update` promoted to GA** (593.0.0) —
+  gcloud-go's `configs create|update` take the `WorkstationConfig` from
+  `--config-file`, where these are
+  `persistentDirectories[].gceHd.provisionedIops` /
+  `provisionedThroughput` (Python sets them only for
+  `--pd-disk-type=hyperdisk-balanced-ha`). The vendored workstations/v1 Go
+  client doesn't have those fields, and decoding the file into its
+  `WorkstationConfig` silently dropped them. google.golang.org/api only
+  gained them after v0.311.0, and v0.312.0 removed the Data Catalog v1
+  client gcloud-go uses, so the module isn't bumped. Instead, `configs create`
+  and `update` now send the file's body with raw REST (honouring
+  `api_endpoint_overrides/workstations` and `--endpoint-mode`), so every field
+  in it reaches the API. This also covers
+  `host.gceInstance.boostConfigs[].enableAutomaticFailover` (590.0.0,
+  beta flag). As with other raw-REST commands, a quota project is required.
+- **`--direct-access-ports` on `workstations clusters create|update`**
+  (592.0.0) and **`enable-automatic-failover` in `--boost-config`**
+  (590.0.0) — alpha/beta-only flags.
+- **`configs create` marked `UniverseCompatible`, and the persistent-storage
+  flag group no longer varies by release track** — no behaviour change for
+  gcloud-go, which uses `--config-file`.
+
+## Components and Packaging 590.0.0–594.0.0 (#2176)
+
+No code change needed:
+
+- **Config Connector 1.160.0 / 1.161.0, cbt-emulator rebuilds (Go 1.26.9,
+  CVE-2026-39820), Cloud Spanner Emulator 1.5.59 and Cloud Firestore
+  Emulator 1.23.0 with its fixes and features** — component releases.
+  gcloud-go ships no components. Its `emulators` commands start the emulator
+  binaries a Cloud SDK install already provides.
+- **Datastore and Firestore emulators require Java 25** (`emulators
+  datastore|firestore start` drop the Java 21 deprecation warning) —
+  already implemented for `emulators datastore start` by the Breaking Changes
+  sync (#2132, `internal/cli/emulators_java.go`). `emulators firestore start`
+  is still a stub.
+
+## Compute Engine 590.0.0–594.0.0 (#2177)
+
+Implemented:
+
+- **`compute instance-templates export` and `import`** (590.0.0, all
+  tracks) — work like Python's `surface/compute/instance_templates/export.py`
+  and `import.py`, using the compute v1 `InstanceTemplate` export schemas
+  (copied into `internal/cli/schemas/compute/v1/`) and the schema code from
+  #2175:
+  - The template is global unless `--region` (or a regional URL) is given.
+    `--global` and `--region` are mutually exclusive.
+  - `export` writes the template to `--destination` or stdout without the
+    output-only fields. The output was checked byte-for-byte against
+    Python's `export_util.Export`.
+  - `import` validates `--source` (or stdin) against the schema, with
+    jsonschema's first error line as the message (checked against
+    `/usr/bin/gcloud`). It then sets the name from the argument, inserts the
+    template, waits, and prints it as a `---` YAML document. As in Python, it
+    never updates an existing template.
+- **Help links in compute operation errors** (592.0.0) — failed operations
+  that gcloud-go waits for (`waitForGlobalOp` / `waitForRegionOp`) append the
+  `errorDetails[].help.links` lines, as `CreateHelpLinksMsg` does
+  (`\n\tDESCRIPTION: URL`).
+- **`compute ssh` / `scp` status messages** (594.0.0) — on stderr:
+  `Generated SSH keys at [KEY] and [KEY.pub].`, `Uploading public SSH key
+  [KEY.pub] to project metadata.`, `Uploading public SSH key to OS Login.`
+  and, for `ssh` without `--plain` (and not with `--dry-run`), `Using private
+  SSH key [KEY] to log in.` gcloud-go has no OS Login certificates, security
+  keys or instance-metadata key upload, so Python's variants of these
+  messages for those paths, the certificate clean-up message and the
+  known-hosts mismatch check don't apply.
+
+No code change needed: these flags belong to commands gcloud-go has not
+ported, or are on commands where gcloud-go has only a subset of flags:
+
+- **`addresses create`**: the `PASSTHROUGH_LOAD_BALANCER_AVAILABILITY_GROUP0|1`
+  `--purpose` values pass through gcloud-go's free-form `--purpose`.
+  `--network-attachment` / `--service-class-id` (GA) aren't added, because
+  the vendored compute v1 client's `Address` has no `networkAttachment` /
+  `serviceClassId` fields.
+- **`instances create` / `update` / `bulk create` and `instance-templates
+  create`**: `--svsm-config` (needs `--confidential-compute-type=SEV_SNP`)
+  and `--identity-type` (part of the workload-identity flags, now without
+  `WORKLOAD_IDENTITY`). gcloud-go's `instances create` has neither the
+  confidential-compute nor the workload-identity flags, and `instances
+  update` only handles labels and deletion protection.
+- **`instance-groups managed create|update`**: `--instance-flexibility-policy`
+  and its overrides, and the beta `--update-policy-allowed-actions` /
+  `--allowed-actions`. gcloud-go's command takes only `--size`, `--template`
+  and `--region`. The `list-instances` column colouring is cosmetic and not
+  ported.
+- **Commands gcloud-go only has as `describe`/`list`, or doesn't have**:
+  `public-delegated-prefixes create --purpose`, `forwarding-rules` /
+  `backend-services` `EXTERNAL_PASSTHROUGH` and circuit-breaker flags,
+  `--service-lb-policy`, `url-maps import|export|validate`
+  (`imageOptimizationPolicy`) and `invalidate-cdn-cache` matchers,
+  `routers add-bgp-peer`, `reservations update
+  --require-specific-reservation`, `hosts` / `reservations hosts
+  --reservation-subblock`, `advice`, `future-reservations`.
+- **Alpha/preview-only**: `accelerator-pod-controllers`,
+  `folder-rollout-plans`, `folder-rollouts`, `interconnects
+  set-iam-policy`, `operations describe|list --folder|--organization`,
+  `forwarding-rules create --network-attachment|--service-class-id`, and the
+  hidden `network-location-bindings`.
+
+## Database Migration 590.0.0–593.0.0 (#2178)
+
+- **`--failback` on `database-migration migration-jobs promote`** (590.0.0)
+  — implemented. It sets `failback: true` in the `PromoteMigrationJobRequest`,
+  which promotes the job from destination back to source during the FAILBACK
+  phase.
+- **`--schemas-filter`, `--tables-filter`, `--excluded-schemas-filter`,
+  `--excluded-tables-filter` on `migration-jobs create|update`** (593.0.0)
+  — gcloud-go's `create` and `update` take the `MigrationJob` from
+  `--config-file`. These flags only build
+  `objectsConfig.sourceObjectsConfig` (`objectsSelectionType:
+  SPECIFIED_OBJECTS` with schema and table `SourceObjectConfig`s), which
+  can be written in the file. The vendored datamigration/v1 client has
+  those types.
+- **`--ai-processing-location` on `conversion-workspaces create|update`**
+  (591.0.0) — Python stores it as the `ai_processing_location` key of
+  `globalSettings`, which can be set (or omitted to remove it) in the
+  `--config-file` `ConversionWorkspace`.
+
+## Design Center 594.0.0 (#2179)
+
+No code change needed:
+
+- **`design-center spaces application-templates export` and
+  `application-templates revisions export`** (594.0.0) — these export IaC
+  for an application template or revision. gcloud-go's `design-center`
+  has only the `spaces` commands (`create|delete|describe|list|update` and
+  the IAM commands). The `spaces application-templates` group, GA in
+  gcloud-python, is not ported, so its new `export` commands are not
+  either.
+
+## Device Run 593.0.0 (#2180)
+
+No code change needed:
+
+- **`--target-app`, `--pre-target-apps`, `--post-target-apps` on `beta
+  device-run sessions submit instrumentation`, and the deprecation of its
+  `--apps`** (593.0.0) — `device-run` is beta-only in gcloud-python, and
+  gcloud-go doesn't implement it.
+
+## Eventarc 593.0.0 (#2181)
+
+No code change needed:
+
+- **`eventarc triggers list` failing for triggers without event filters**
+  (593.0.0) — Python's `EventFiltersDictToType` raised on a trigger with no
+  `eventFilters`. gcloud-go's `triggerEventType` loops over
+  `Trigger.EventFilters` and returns an empty TYPE when there are none, so
+  it never had the bug.
+
+## Firebase 590.0.0–594.0.1 (#2182)
+
+No code change needed:
+
+- **`firebase auth domains list`** (new group, alpha only) — gcloud-go
+  follows the GA track, so it does not apply.
+- **Hidden `firebase sql services create|delete|describe|list|update`**
+  — the `firebase sql` group is hidden and alpha only, so it does not
+  apply either.
+
+## Firebase Test Lab 592.0.0 (#2183)
+
+- **`firebase test` group deprecated** (592.0.0) — Python marks the group
+  `@base.Deprecate(is_removed=False)`, so every command under it logs
+  `WARNING: Firebase Test Lab is deprecated and will be fully shut down on
+  September 30, 2027. ...` before it runs, and the group help starts with
+  `(DEPRECATED)` and the same text. gcloud-go prints the same warning on
+  stderr before every `firebase test` command (it is suppressed by
+  `--verbosity=error|critical|none`, like `log.warning`), and its help
+  carries the `(DEPRECATED)` notice.
+- **`firebase test android locales list` was mis-named** — gcloud-go
+  registered it as `firebase test android locales locales`; it is now
+  `list`, as in Python.
+- The release-track changes on the `firebase test android` catalog
+  commands (now in ALPHA and BETA as well as GA) need nothing, since
+  gcloud-go does not split tracks.
+
+## GKE Hub 590.0.0–593.0.0 (#2184)
+
+No code change needed:
+
+- **`--auto-rollout-scope` and `--ignored-clusters-selector` on
+  `container fleet|hub rolloutsequences create|update`, and
+  `--clear-ignored-clusters-selector` on `rolloutsequences update`**
+  (593.0.0), plus **`--prioritized` on `rolloutsequences upgrade`**
+  (promoted to GA in 591.0.0) — gcloud-go's `rolloutsequences` commands
+  are still "not yet implemented" stubs, so these flags will come with
+  their implementation.
+- **`container fleet|hub config-management update`** (promoted to GA in
+  591.0.0) and **`--view`, `--memberships`, `--filter`, `--sort-by` on
+  `config-management describe`** (promoted to GA in 590.0.0; Python
+  merged `DescribeBeta` into `Describe`) — gcloud-go's `config-management`
+  subcommands are stubs too.
+- **`--read-only`** (593.0.0) **and `--no-install-connect-agent`**
+  (590.0.0) **on `container fleet|hub memberships register`** — gcloud-go
+  has no `memberships register`. Its own `memberships create` sends a
+  Membership from `--config-file` straight to the API and never touches
+  the cluster or installs the Connect agent.
+- **`gwkubeconfig_util`** — Python renamed the attribute it reads from
+  `container.use_app_default_credentials` to
+  `container.use_application_default_credentials`. The property is still
+  `container/use_application_default_credentials`, so behaviour is
+  unchanged, and gcloud-go does not port the fleet kubeconfig helpers
+  (`memberships get-credentials`) anyway.
+
+## Google Cloud CLI 590.0.0–594.0.1 (#2185)
+
+- **`config set core/format|core/default_format` validate choices**
+  (594.0.0) — gcloud-go's `config set` now rejects values other than
+  `config, default, disable, flattened, json, list, none, object, text`
+  with Python's `Invalid value for property [core/format]: [X] is not one
+  of ['config', ...]` error (`config.ValidatePropertyValue`). Other
+  properties with choices are still not validated by gcloud-go.
+- **Error details for failed long-running operations** (594.0.0) — Python
+  now appends a failed operation's `error.details` to the error line
+  (LocalizedMessage, Help links, the rest as YAML, as for HTTP errors).
+  gcloud-go renders no error details for HTTP errors either, and its ~50
+  per-API operation waiters each format the failure their own way, so this
+  needs a shared LRO error type first; not done here.
+- **`config config-helper` with `auth/credential_file_override`** (594.0.0)
+  — gcloud-go has no `config config-helper`.
+- **Properties added/removed** (`api_endpoint_overrides/identitytoolkit`,
+  `orchestration`, `ml_engine/location`, ...; removed
+  `access_context_manager/enable_gcsl`, `run/enable_unified_build`, ...) —
+  gcloud-go checks only that property names are well formed, so nothing
+  to change.
+- **Universe-domain changes** (credential universe checks, `auth revoke`
+  skipping the server-side revoke, `auth configure-docker` registry hosts,
+  `auth/auth_host` and `auth/token_host` handling, workforce login config
+  redirect, regional endpoints refused outside the default universe, no
+  DirectPath outside it) — gcloud-go supports only the default
+  `googleapis.com` universe, where behaviour is unchanged.
+- **Regional endpoints** — `@base.RegionalEndpointsNotSupported` commands
+  (`run multi-region-services`, `bigtable instances apply-ddl`) now say
+  `this command only supports global endpoints`. gcloud-go implements
+  neither. `IsRegionalEndpointRequired` and friends serve `run`'s
+  `@base.RegionalEndpointsRequired` handling, which gcloud-go does not
+  model.
+- **`ACCOUNT_NAME` positional precedence** — covered under Breaking
+  Changes 590.0.0–594.0.0 (#2132).
+- **Help text of `--configuration` and `--verbosity`** — gcloud-go uses
+  its own short flag help, so nothing to change.
+- **`CLOUDSDK_CORE_LOG_FILE` reuse, `gl-go/` User-Agent token, ECP HTTP
+  proxy headers, read-only `<command>.yaml` hints, bundled Python,
+  `certifi`, `grpcio`, `pip`, pyOpenSSL/cryptography and
+  `enterprise-certificate-proxy` updates, Windows bundled Python, deb/rpm
+  Java dependencies** — Python packaging or runtime internals with no
+  gcloud-go counterpart.
+
+## Kubernetes Engine 590.0.0–594.0.0 (#2186)
+
+- **New cluster and node-pool settings** — `--enable-cluster-scale-to-zero`
+  and `--cluster-scale-to-zero-delay` (594.0.0), `--default-compute-class`
+  (593.0.0), `--enable-dataplane-v2` on `clusters update` and
+  `--datapath-provider` on `node-pools update` (592.0.0),
+  `--node-config-update-mode` on `node-pools update` (591.0.0), the
+  `reservedSystemCpus` kubelet option (590.0.0), and the new `bmsai`
+  `--confidential-node-type` and `ltsc2025` `--windows-os-version`
+  choices. gcloud-go's `clusters create|update` and `node-pools
+  create|update` take their request body from `--config-file`, so these are
+  `autoscaling.scaleToZeroConfig` (`enabled`, `delay`;
+  `desiredClusterAutoscaling` on update),
+  `autoscaling.defaultComputeClassConfig`, `desiredDatapathProvider:
+  ADVANCED_DATAPATH`, `nodeNetworkConfig.datapathProvider`,
+  `nodeConfigUpdateMode: LIVE_UPDATE_WITHOUT_DRAIN`,
+  `kubeletConfig.reservedSystemCpus`, `confidentialNodes.confidentialInstanceType:
+  BMSAI` and `windowsNodeConfig.osVersion: OS_VERSION_LTSC2025`.
+  The vendored container/v1 structs (google.golang.org/api v0.307) lack
+  several of these fields (`scaleToZeroConfig`, `reservedSystemCpus`,
+  `nodeConfigUpdateMode`, `NodeNetworkConfig.datapathProvider`), and
+  decoding the file into them silently dropped them. These four commands
+  now send the file's fields unchanged (`internal/cli/container_raw.go`,
+  over `gcp.Clients.RawHTTP`) and decode only the returned Operation, so
+  any field the API accepts gets through. This also corrects the #1961
+  note's claim that scale-to-zero was reachable through `--config-file`.
+- **`--num-nodes=0` on `clusters create` and the default-pool-only flags
+  it rejects** (590.0.0, 593.0.0) — gcloud-go has no `--num-nodes`. A
+  cluster without a default node pool is `initialNodeCount: 0` (and no
+  `nodePools`) in the `--config-file` body.
+- **`NUM_NODES` shows `0` instead of empty** (593.0.0) — gcloud-go's
+  `clusters list` table already printed `0`; `TestCtnClDefaultTable` now
+  covers it. gcloud-go's `clusters create` prints the operation, not the
+  cluster table.
+- **`clusters describe` no longer suggests a node upgrade for clusters
+  without node pools** (593.0.0) — gcloud-go's `describe` never prints an
+  upgrade hint.
+- **Clear errors from `clusters upgrade`, `clusters resize` and `clusters
+  update --enable-autoscaling` for clusters without node pools** (593.0.0)
+  — gcloud-go implements neither `upgrade` nor `resize`, and has no
+  `--enable-autoscaling` flag.
+- **`--stack-type=ipv6` with `--no-enable-ip-alias`** (593.0.0) — alpha and
+  beta only, and gcloud-go has no such flags.
+- **Bundled `kubectl` versions** (590.0.0, 593.0.0) — gcloud-go does not
+  bundle `kubectl` (see #1809).
+- **`kubeconfig.py`** — Python renamed the attribute it reads to
+  `container.use_application_default_credentials`; the property is
+  unchanged, and gcloud-go does not implement `clusters get-credentials`.
+
+## Looker 593.0.0 (#2187)
+
+No code change needed:
+
+- **`--workforce-auth-enabled` and `--google-auth-enabled` on `looker
+  instances create|update` promoted to GA, and `--oauth-client-id` /
+  `--oauth-client-secret` no longer required on create** (593.0.0) —
+  gcloud-go's `looker instances create|update` take the `Instance` from
+  `--config-file`, so these are `authType.workforceAuthEnabled`,
+  `authType.googleAuthEnabled` and `oauthConfig.clientId|clientSecret`
+  there (the vendored looker/v1 client has `AuthType`). Python's new
+  `ValidateOAuthConfig` hook demands both OAuth flags when Google auth is
+  on, which is the default when no auth type is given. gcloud-go never
+  required them and leaves that check to the API.
+
+## ML Diagnostics 590.0.0–594.0.1 (#2188)
+
+No code change needed:
+
+- **`mldiagnostics machine-learning-run start-continuous-profiling|stop-continuous-profiling`
+  and `mldiagnostics profiler-session describe`** — the whole
+  `mldiagnostics` group is alpha only in gcloud-python, and gcloud-go
+  follows the GA track (it has no `mldiagnostics` group).
+
+## Model Armor 593.0.0 (#2189)
+
+No code change needed:
+
+- **`--filter-version-selector` and `--filter-version-selector-alias` on
+  `model-armor templates create|update`** (593.0.0) — they set
+  `templateMetadata.filterVersionSelector.version` (e.g. `v1`) or
+  `.alias` (`FILTER_VERSION_ALIAS_STABLE`, `_LATEST`, `_LEGACY`,
+  `_RETIRED`). gcloud-go's `templates create|update` send the
+  `--config-file` body to the API unchanged (Model Armor has no generated
+  Go client), so those fields already pass through. On update, pass
+  `--update-mask=templateMetadata.filterVersionSelector`. The default
+  mask is the file's top-level keys (`templateMetadata`), which replaces
+  the whole metadata.
+
+## NetApp 590.0.0–594.0.1 (#2190)
+
+No code change needed:
+
+- **Hidden `netapp inventory describe` with `--view=basic|full`** — the
+  `inventory` group is hidden and alpha/beta only in gcloud-python, and
+  gcloud-go follows the GA track.
+
+## Network Connectivity 590.0.0–593.0.0 (#2191)
+
+- **`--export-psc-published-services-and-regional-google-apis` and
+  `--export-psc-global-google-apis` on `network-connectivity hubs
+  create|update` promoted to GA** (593.0.0; Python's GA `hubs update` is
+  now the former beta command) — these set
+  `exportPscConfig.publishedServicesAndRegionalGoogleApis` and
+  `exportPscConfig.globalGoogleApis`. gcloud-go's `hubs create|update` take
+  the `Hub` from `--config-file`, but decoded it into the vendored
+  networkconnectivity/v1 struct (google.golang.org/api v0.307), which has
+  no `exportPscConfig`, so the field was silently dropped. Every
+  `network-connectivity` create and update built on `ncCRUD` (hubs, spokes,
+  internal ranges, policy-based routes, regional endpoints, service
+  connection policies, multicloud data transfer configs, transports) now
+  sends the file's fields unchanged, through the same
+  `rawConfigCall`/`gcp.Clients.RawHTTP` path as `container` (#2186). On
+  update, the default `updateMask` is the file's top-level keys, as before.
+- **`hubs` and `policy-based-routes` describe/delete/update used the wrong
+  resource path** — gcloud-go requested
+  `projects/P/locations/global/global/hubs/H` (with "global" twice), so
+  they could never find the resource. They now use
+  `projects/P/locations/global/hubs/H` and
+  `.../global/policyBasedRoutes/R`, as Python does.
+- **`--purpose` on `network-connectivity internal-ranges create`**
+  (590.0.0) — `purpose` (`VPC_SUBNET`, `INTERNAL_ADDRESS`, ...) in the
+  `InternalRange` body of `--config-file`.
+- **`--group` on `beta network-connectivity transports create`** (591.0.0)
+  — beta only, setting the v1beta `Transport.group`. gcloud-go follows the
+  GA track and calls v1.
+- **`hubs list-spokes` help** — new `--view=detailed` examples only.
+
+## Network Management 593.0.0 (#2192)
+
+- **`--source-datastream-private-connection` on `network-management
+  connectivity-tests create|update`, and
+  `--clear-source-datastream-private-connection` on `update`** (593.0.0) —
+  added to gcloud-go. The value must match gcloud-python's private
+  connection pattern (`projects/PROJECT/locations/LOCATION/privateConnections/NAME`),
+  with Python's `Invalid value for flag source_datastream_private_connection`
+  error otherwise, and the two update flags are mutually exclusive. On
+  update they patch `source.datastreamPrivateConnection` (the clear flag
+  sends `""`), as Python's `ClearEndpointAttrs` does.
+- **`--config-from-file` dropped `source.datastreamPrivateConnection`** —
+  the vendored networkmanagement/v1 `Endpoint` (google.golang.org/api
+  v0.307) has no such field. `connectivity-tests create|update` now send
+  the test as a JSON object (the file's fields overlaid with the flags)
+  through `rawConfigCall`, as `container` (#2186) and
+  `network-connectivity` (#2191) do. Without flags, the update mask is
+  still the file's top-level keys.
+
+## Network Security 590.0.0–592.0.0 (#2193)
+
+No code change needed:
+
+- **WildFire promoted to GA** — the WildFire flags on `network-security
+  firewall-endpoints create|update` (591.0.0) and `--wildfire-analysis-profile`
+  on `security-profile-groups create|update` (590.0.0). gcloud-go's
+  commands take the resource from `--config-file`, and the vendored
+  networksecurity/v1 structs already have the fields:
+  `wildfireSettings` (`enabled`, `wildfireRegion`,
+  `wildfireRealtimeLookupDuration`, `wildfireRealtimeLookupTimeoutAction`,
+  `wildfireInlineCloudAnalysisSettings`), `endpointSettings`
+  (`contentCloudRegion`, `httpPartialResponseBlocked`) and
+  `SecurityProfileGroup.wildfireAnalysisProfile`. A WildFire analysis
+  profile is a `security-profiles create` body with `type:
+  WILDFIRE_ANALYSIS` and `wildfireAnalysisProfile` (overrides, inline ML
+  exceptions, submission and inline cloud analysis rules). The 592.0.0
+  YAML schema updates are for Python's export/import, which gcloud-go's
+  `security-profiles` and `security-profile-groups` don't have.
+- **`security-profiles wildfire-analysis` subcommands promoted to GA**
+  (`create|delete|describe|list|update`, `add-override|update-override|delete-override`,
+  `add-|delete-inline-ml-exception`, `add-|delete-submission-rule`,
+  `add-|delete-inline-cloud-analysis-rule`; 590.0.0–591.0.0), including the
+  fix for full resource URIs without `--location=global` — gcloud-go has
+  only the generic `security-profiles` CRUD, not the per-type subgroups.
+- **`firewall-endpoints wildfire-verdict-change-requests create|get|list`
+  promoted to GA, and `--async` removed from `create`** (591.0.0) — not
+  ported to gcloud-go.
+- **`server-tls-policies create|update` promoted to GA** (591.0.0) —
+  gcloud-go already has them (from `--config-file`).
+- **`--wildfire-analysis-profile-project` on `security-profile-groups
+  update`** (591.0.0) — names a project-scoped profile. In gcloud-go it's
+  the full profile name (`projects/P/locations/global/securityProfiles/N`)
+  in the `wildfireAnalysisProfile` field of the `--config-file` body.
+- **`--scm-profile*` and `--clear-scm-profile` on
+  `security-profile-groups create|update`, and `security-profiles scm`**
+  — alpha only.
+- **Hidden `cost-per-token-policies`, `token-aggregation-policies` and
+  `token-budget-policies` groups** — hidden in gcloud-python, so not ported.
+
+## Onboarding 590.0.0–594.0.1 (#2195)
+
+No code change needed:
+
+- **`onboarding express get-project`** — the new `onboarding` group is
+  alpha only, and gcloud-go follows the GA track.
+
+## Network Services 593.0.0 (#2194)
+
+- **`network-services multicast-group-consumer-activations list` uses one
+  default table for every track** (`NAME`, `CREATE_TIME`,
+  `MULTICAST_CONSUMER_ASSOCIATION`, `MULTICAST_GROUP_RANGE_ACTIVATION`) —
+  gcloud-go's `list` printed the raw resources as YAML. It now prints that
+  table (and `Listed 0 items.` on stderr when empty) unless `--format` is
+  given.
+- **`multicast-group-producer-activations create` drops the alpha
+  `--multicast-group`, and its `list` uses one table** — gcloud-go's
+  `multicast-group-producer-activations` commands are not-yet-implemented
+  stubs.
+- **`network-services express-links`** (593.0.0) — alpha/beta only.
+- **Hidden `network-services registered-clusters`** — hidden and alpha only.
+- **`service-lb-policies create|update`** — help-text escaping only.
+
+## Oracle Database 593.0.0 (#2196)
+
+The vendored oracledatabase/v1 client (google.golang.org/api v0.307, and
+v0.311, the newest gcloud-go can use) has none of these methods and
+fields, so the new commands call the REST API directly
+(`internal/cli/oracle_database_raw.go`, over `rawConfigCall`/`rawList`).
+They print what gcloud-python's declarative commands print (`Create
+request issued for: [ID]`, `Waiting for operation [OP] to complete...done.`,
+`Created KIND [ID].`, the resource), and take `--async` where Python does.
+
+- **`cloud-vm-clusters|exadb-vm-clusters enable-identity-connector|disable-identity-connector`**
+  — added (`POST NAME:enableIdentityConnector`), printing the cluster when
+  done.
+- **`database-connections create|delete|describe|execute-sql|list|test|update`**
+  — added with Python's flags: `create` takes `--connection-string`
+  (required), `--display-name`, `--username`, `--password-secret-version`,
+  `--wallet-secret-version`, `--odb-network`, `--labels`, `--request-id`.
+  `update` takes `--[clear-]wallet-secret-version`,
+  `--[clear-]password-secret-version` and the labels flags, with a sorted
+  update mask as in Python. `execute-sql` takes `--sql-statement` and
+  repeated `--params name=NAME,value=JSON[,typeName=TYPE]`. The secret
+  version and network flags take full resource names; Python's
+  `--region`-style resource attribute flags are not modelled.
+- **`db-system-compute-performances list`, `flex-components list`** — added.
+- **`odb-networks odb-dns-zones create|delete|describe|list`** — added
+  (`--odb-network`, `--location`; `create` takes `--domain` and `--labels`).
+  The hidden `odb-dns-zones update` is not.
+- **`odb-networks update`** — added with
+  `--psc-interface-config-network-attachment` (mask
+  `serviceConnectivityConfig.pscInterfaceConfig.networkAttachment`),
+  `--clear-service-connectivity-config` (mask `serviceConnectivityConfig`)
+  and the labels flags. Python's nested `--clear-psc-interface-config-network-attachment`
+  and `--region` attribute flag are not modelled.
+- **`--identity-connector-disabled` and `--odb-dns-zone` on
+  `cloud-vm-clusters create`, `--identity-connector-disabled` on
+  `exadb-vm-clusters create`, `--psc-interface-config-network-attachment`
+  on `odb-networks create`** — these are `identityConnectorDisabled`,
+  `odbDnsZone` and `serviceConnectivityConfig` in the `--config-file` body.
+  The vendored structs lack them and dropped them, so these three creates
+  now send the file unchanged. Their `describe` and `list` now return the
+  API's JSON too, so new output fields such as `identityConnector` show.
+- **`lh` choice of `--properties-db-workload` on `autonomous-databases
+  create`** — `properties.dbWorkload: LH` in the `--config-file` body (a
+  string field, so it passes through).
+
+## Secret Manager 590.0.0–594.0.1 (#2197)
+
+No code change needed:
+
+- **`secrets enable-managed-rotation`** — Python now looks up the request
+  message as `CloudSqlSingleUserCredentials` (falling back to
+  `CloudSQLSingleUserCredentials`), a client-library class rename. The wire
+  field is still `cloudSqlSingleUserCredentials`, which gcloud-go already
+  sends. The help examples now pass `--instance-id=my-instance` without a
+  project prefix; gcloud-go passes `--instance-id` through unchanged either
+  way.
+
+## Secure Source Manager 591.0.0–593.0.0 (#2198)
+
+- **`--[no-]enable-vulnerability-scanning` on `source-manager repos
+  create|update`** (593.0.0) — added. It sets
+  `scanConfig.vulnerabilityScanConfig.enabled`, and on update adds it to
+  the update mask, as Python does. The vendored securesourcemanager/v1
+  `Repository` (google.golang.org/api v0.307) has no `scanConfig`, so `repos
+  create|update` now send the repository as a JSON object through
+  `rawConfigCall`.
+- **`source-manager branch-rules`, `hooks`, `issues` (and `issues
+  comments`), `pull-requests` (and `pull-requests comments`) promoted to
+  beta** (591.0.0) — still alpha/beta only, so gcloud-go (GA track) doesn't
+  have them.
+
+## Service Extensions 590.0.0 (#2199)
+
+No code change needed:
+
+- **`service-extensions extension-bindings`** (alpha/beta) and
+  **`service-extensions cdn-edge-extensions`** (beta) — not GA, and
+  gcloud-go follows the GA track.
+
+## Service Health 593.0.0 (#2200)
+
+No code change needed:
+
+- **`service-health impacts describe|list`** (593.0.0) — alpha/beta only,
+  and gcloud-go follows the GA track.
+
+## Software Delivery Trust 590.0.0–594.0.1 (#2201)
+
+No code change needed:
+
+- **`software-delivery-trust attestations create`, `authorities`,
+  `policies verify` and `settings binauthz-config describe|update`** —
+  alpha only, and gcloud-go follows the GA track.
+
+## Workload Manager 590.0.0–594.0.1 (#2202)
+
+No code change needed:
+
+- **`workload-manager evaluations|rules` commands** — the new
+  `workload-manager` group is alpha only, and gcloud-go follows the GA
+  track.
+
+## Workspace Add Ons 594.0.0 (#2203)
+
+No code change needed:
+
+- **`beta workspace-add-ons chat-app-config describe|update`** (594.0.0) —
+  beta only, and gcloud-go follows the GA track.
+- **`beta workspace-add-ons deployments` and `beta workspace-add-ons
+  get-authorization`** (594.0.0) — beta copies of the existing GA commands,
+  which is what gcloud-go implements.
+
+## Workspace Key Access 591.0.0 (#2204)
+
+No code change needed:
+
+- **`beta workspace-key-access configs|endpoints|operations`** (591.0.0) —
+  beta only, and gcloud-go follows the GA track.
+
 ## Breaking Changes 584.0.0–589.0.0 (#1915)
 
 The Cloud Services items (586.0.0) are implemented: `services api-keys

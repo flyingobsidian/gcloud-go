@@ -101,7 +101,7 @@ func composerBetaWaitOp(ctx context.Context, svc *composerbeta.Service, op *comp
 		op = got
 	}
 	if op.Error != nil {
-		return fmt.Errorf("Operation [%s] failed: %s", op.Name, op.Error.Message)
+		return verbatimErrorf("Operation [%s] failed: %s", op.Name, op.Error.Message)
 	}
 	return nil
 }

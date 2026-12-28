@@ -76,6 +76,7 @@ func migratedGroups(inv *invocation) []*cobra.Command {
 		newAuditManagerCmd(inv),
 		newMemcacheCmd(inv),
 		newAppTopologyCmd(inv),
+		newAppLifecycleManagerCmd(inv),
 		newAccessApprovalCmd(inv),
 		newWorkstationsCmd(inv),
 		newDesignCenterCmd(inv),

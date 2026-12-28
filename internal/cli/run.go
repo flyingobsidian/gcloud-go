@@ -130,6 +130,7 @@ type runCmds struct {
 	inv *invocation
 
 	runCmd                          *cobra.Command
+	flagRunEndpointMode             string
 	flagRunDeployRegion             string
 	flagRunDeployImage              string
 	flagRunDeployFormat             string
@@ -283,6 +284,7 @@ type runCmds struct {
 	flagRunWPMemory                       string
 	flagRunWPCPU                          string
 	flagRunWPVpcConnector                 string
+	flagRunWPClearVpcConn                 bool
 	flagRunWPIamMember                    string
 	flagRunWPIamRole                      string
 	flagRunWPIamCondExpr                  string
@@ -574,5 +576,6 @@ func newRunCmds(inv *invocation) *runCmds {
 	s.initRunScalingTargets()
 	s.initRunServices()
 	s.initRunWorkerPools()
+	s.addRunEndpointModeFlags()
 	return s
 }

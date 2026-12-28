@@ -16,7 +16,8 @@ func (s *emulatorsCmds) initEmulators() {
 // emulatorsCmds holds the commands and flag values of one invocation's "emulators"
 // command group, so invocations don't share state (#2070).
 type emulatorsCmds struct {
-	inv *invocation
+	inv  *invocation
+	java javaProbe
 
 	emulatorsCmd                *cobra.Command
 	flagEmuBigtableHostPort     string
@@ -46,7 +47,7 @@ func newEmulatorsCmd(inv *invocation) *cobra.Command {
 
 // newEmulatorsCmds builds the "emulators" command group for inv and returns its state.
 func newEmulatorsCmds(inv *invocation) *emulatorsCmds {
-	s := &emulatorsCmds{inv: inv}
+	s := &emulatorsCmds{inv: inv, java: defaultJavaProbe()}
 	s.emulatorsCmd = &cobra.Command{Use: "emulators", Short: "Local emulators"}
 	s.emuBigtableCmd = &cobra.Command{Use: "bigtable", Short: "Manage local Bigtable emulator"}
 	s.emuBigtableStartCmd = &cobra.Command{

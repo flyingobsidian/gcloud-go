@@ -114,6 +114,7 @@ type databaseMigrationCmds struct {
 	flagDMMJAsync               bool
 	flagDMMJSkipValidate        bool
 	flagDMMJRestartFailed       bool
+	flagDMMJFailback            bool
 	flagDMMJDryRun              bool
 	flagDMMJSSHVM               string
 	flagDMMJSSHVMPort           int64

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/flyingobsidian/gcloud-go/internal/gfilter"
 )
 
 func TestProjectResourceName(t *testing.T) {
@@ -144,6 +146,52 @@ func TestProjectsCommandRegistered(t *testing.T) {
 	for _, name := range want {
 		if !got[name] {
 			t.Errorf("projects subcommand %q not registered", name)
+		}
+	}
+}
+
+// TestProjectsListRewrite checks the --filter split against the output of
+// gcloud-python 594.0.1's filter_rewrite.ListRewriter().Rewrite (#2231).
+func TestProjectsListRewrite(t *testing.T) {
+	cases := []struct{ expr, frontend, backend string }{
+		{"NOT projectId:fo", "", "NOT id:fo"},
+		{"-projectId:gcloud-go projectId:fo", "", "NOT id:gcloud-go AND id:fo"},
+		{"name~fo", "name~fo", ""},
+		{"projectNumber!=12", "", "NOT (projectNumber=12)"},
+		{"labels.Env:x", "", "labels.Env:x"},
+		{"Labels.env:x", "Labels.env:x", ""},
+		{"createTime>2020", "createTime>2020", ""},
+		{"NOT (a:b OR projectId:c)", "NOT (a:b OR projectId:c)", ""},
+		{`name:"a b"`, "", `name:"a b"`},
+		{"PROJECT_ID:x@y.z", "", "id:x@y.z"},
+		{"name:a+b", "", `name:"a+b"`},
+		{"parent.type:folder parent.id=5", "", "parent.type:folder AND parent.id=5"},
+		{`id:abc OR name:"x y"`, "", `id:abc OR name:"x y"`},
+		{"projectId=007", "", "id=7"},
+		{"foo:bar projectId:x", "foo:bar projectId:x", "id:x"},
+		{"NOT name~x projectId:y", "NOT name~x projectId:y", "id:y"},
+	}
+	for _, c := range cases {
+		fe, be, err := gfilter.Rewrite(c.expr, projectsListRewriteTerm)
+		if err != nil {
+			t.Errorf("Rewrite(%q): %v", c.expr, err)
+			continue
+		}
+		if fe != c.frontend || be != c.backend {
+			t.Errorf("Rewrite(%q) = (%q, %q), want (%q, %q)", c.expr, fe, be, c.frontend, c.backend)
+		}
+	}
+}
+
+func TestProjectsActiveFilter(t *testing.T) {
+	cases := map[string]string{
+		"":                                "lifecycleState:ACTIVE",
+		"id:x":                            "lifecycleState:ACTIVE AND (id:x)",
+		"lifecycleState:DELETE_REQUESTED": "lifecycleState:DELETE_REQUESTED",
+	}
+	for in, want := range cases {
+		if got := projectsActiveFilter(in); got != want {
+			t.Errorf("projectsActiveFilter(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

@@ -44,7 +44,7 @@ func postureWaitOp(ctx context.Context, svc *securityposture.Service, op *securi
 		op = got
 	}
 	if op.Error != nil {
-		return op, fmt.Errorf("operation %s failed: %s", op.Name, op.Error.Message)
+		return op, newOperationError(op.Error)
 	}
 	return op, nil
 }

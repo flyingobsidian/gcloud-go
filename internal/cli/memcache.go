@@ -87,7 +87,7 @@ func (s *memcacheCmds) mcFinishOp(ctx context.Context, svc *memcache.Service, op
 		op = got
 	}
 	if op.Error != nil {
-		return fmt.Errorf("operation %s failed: %s", op.Name, op.Error.Message)
+		return newOperationError(op.Error)
 	}
 	fmt.Fprintf(s.inv.stdout, "%s [%s] completed.\n", verb, name)
 	if op.Response != nil {

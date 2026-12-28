@@ -25,6 +25,12 @@ func newFakeAPIInvocation(t *testing.T, api http.Handler) (*invocation, *bytes.B
 // returns a function that makes invocations using them.
 func newFakeAPIFactory(t *testing.T, api http.Handler) func() (*invocation, *bytes.Buffer, *bytes.Buffer) {
 	t.Helper()
+	return newFakeAPIFactoryEnv(t, api, nil)
+}
+
+// newFakeAPIFactoryEnv is newFakeAPIFactory with extra environment variables.
+func newFakeAPIFactoryEnv(t *testing.T, api http.Handler, vars map[string]string) func() (*invocation, *bytes.Buffer, *bytes.Buffer) {
+	t.Helper()
 	tokenSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Write([]byte(`{"access_token":"fake-token","token_type":"Bearer","expires_in":3600}`))
@@ -58,7 +64,11 @@ func newFakeAPIFactory(t *testing.T, api http.Handler) func() (*invocation, *byt
 	}
 
 	return func() (*invocation, *bytes.Buffer, *bytes.Buffer) {
-		inv, stdout, stderr := newTestInvocation(t, map[string]string{"CLOUDSDK_CONFIG": dir}, "")
+		env := map[string]string{"CLOUDSDK_CONFIG": dir}
+		for k, v := range vars {
+			env[k] = v
+		}
+		inv, stdout, stderr := newTestInvocation(t, env, "")
 		inv.clientOptions = []option.ClientOption{option.WithEndpoint(apiSrv.URL + "/")}
 		return inv, stdout, stderr
 	}

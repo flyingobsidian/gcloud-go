@@ -11,7 +11,7 @@
 //	andExpr = notExpr ( ("AND"|)  notExpr)*        // implicit AND between terms
 //	notExpr = "NOT" notExpr | atom
 //	atom    = "(" expr ")" | term
-//	term    = KEY OP VALUE
+//	term    = ["-"] KEY OP VALUE              // leading "-" negates the term
 //	OP      = ":" | "=" | "!=" | "~" | "!~" | "<" | "<=" | ">" | ">="
 //	KEY     = dotted identifier (may include [] indexing; array traversal is
 //	          implicit — see match())
@@ -133,6 +133,12 @@ type term struct {
 
 func (t *term) eval(v any) bool {
 	values := lookup(v, t.key)
+	if len(values) == 0 && t.op == "!=" {
+		// As in gcloud's resource_expr, a missing key's value is None, which
+		// is not equal to any operand: deprecated.state!=OBSOLETE keeps
+		// resources that have no deprecated.state.
+		return true
+	}
 	for _, x := range values {
 		if compare(x, t.op, t.val, t) {
 			return true
@@ -410,6 +416,12 @@ func (p *parser) parseAtom() (node, error) {
 
 func (p *parser) parseTerm() (node, error) {
 	p.skipSpace()
+	// A leading '-' inverts the term, matching gcloud-python's
+	// `term : '-'key operator operand` (resource_filter._ParseTerm).
+	invert := p.peek() == '-'
+	if invert {
+		p.pos++
+	}
 	key, err := p.readKey()
 	if err != nil {
 		return nil, err
@@ -424,7 +436,11 @@ func (p *parser) parseTerm() (node, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &term{key: key, op: op, val: val}, nil
+	var n node = &term{key: key, op: op, val: val}
+	if invert {
+		n = notNode{x: n}
+	}
+	return n, nil
 }
 
 func (p *parser) peek() byte {

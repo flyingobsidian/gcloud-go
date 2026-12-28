@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"path"
 
 	"github.com/spf13/cobra"
 	networkservices "google.golang.org/api/networkservices/v1"
@@ -149,5 +150,32 @@ func (s *networkServicesCmds) runNsMgcaList(cmd *cobra.Command, args []string) e
 		}
 		pageToken = resp.NextPageToken
 	}
-	return emitFormattedTo(s.inv.stdout, all, s.flagNsMgcaFormat)
+	if s.flagNsMgcaFormat != "" {
+		return emitFormattedTo(s.inv.stdout, all, s.flagNsMgcaFormat)
+	}
+	if len(all) == 0 {
+		fmt.Fprintln(s.inv.stderr, "Listed 0 items.")
+		return nil
+	}
+	return emitFormattedTo(s.inv.stdout, nsMgcaTableRows(all), nsMgcaListFormat)
+}
+
+// nsMgcaListFormat is gcloud-python's default `list` table, the same for
+// every release track since 594.0.0 (#2194), over nsMgcaTableRows.
+const nsMgcaListFormat = "table(name,createTime,multicastConsumerAssociation,multicastGroupRangeActivation)"
+
+// nsMgcaTableRows projects activations onto the table's columns
+// (name.basename(), create_time, multicast_consumer_association,
+// multicast_group_range_activation).
+func nsMgcaTableRows(acts []*networkservices.MulticastGroupConsumerActivation) []map[string]any {
+	rows := make([]map[string]any, 0, len(acts))
+	for _, a := range acts {
+		rows = append(rows, map[string]any{
+			"name":                          path.Base(a.Name),
+			"createTime":                    a.CreateTime,
+			"multicastConsumerAssociation":  a.MulticastConsumerAssociation,
+			"multicastGroupRangeActivation": a.MulticastGroupRangeActivation,
+		})
+	}
+	return rows
 }

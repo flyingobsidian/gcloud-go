@@ -13,7 +13,6 @@ import (
 	accessapproval "google.golang.org/api/accessapproval/v1"
 	accesscontextmanager "google.golang.org/api/accesscontextmanager/v1"
 	agentidentity "google.golang.org/api/agentidentity/v1"
-	agentidentityalpha "google.golang.org/api/agentidentity/v1alpha"
 	agentregistry "google.golang.org/api/agentregistry/v1alpha"
 	aiplatform "google.golang.org/api/aiplatform/v1"
 	aiplatformbeta "google.golang.org/api/aiplatform/v1beta1"
@@ -44,6 +43,7 @@ import (
 	cloudidentity "google.golang.org/api/cloudidentity/v1"
 	cloudkms "google.golang.org/api/cloudkms/v1"
 	cloudlocationfinder "google.golang.org/api/cloudlocationfinder/v1"
+	cloudresourcemanagerv1 "google.golang.org/api/cloudresourcemanager/v1"
 	cloudresourcemanager "google.golang.org/api/cloudresourcemanager/v3"
 	cloudscheduler "google.golang.org/api/cloudscheduler/v1"
 	cloudtasks "google.golang.org/api/cloudtasks/v2"
@@ -208,9 +208,25 @@ func (c *Clients) CloudResourceManager(ctx context.Context) (*cloudresourcemanag
 	return newService(ctx, c, cloudresourcemanager.NewService)
 }
 
+// CloudResourceManagerV1 returns a client for the CloudResourceManager v1
+// API, which gcloud-python's projects list uses.
+func (c *Clients) CloudResourceManagerV1(ctx context.Context) (*cloudresourcemanagerv1.Service, error) {
+	return newService(ctx, c, cloudresourcemanagerv1.NewService)
+}
+
 // AuditManager returns an Audit Manager v1 client.
 func (c *Clients) AuditManager(ctx context.Context) (*auditmanager.Service, error) {
 	return newService(ctx, c, auditmanager.NewService)
+}
+
+// AuditManagerAt returns an Audit Manager v1 client. A non-empty endpoint
+// overrides the global base URL (for --endpoint-mode).
+func (c *Clients) AuditManagerAt(ctx context.Context, endpoint string) (*auditmanager.Service, error) {
+	var opts []option.ClientOption
+	if endpoint != "" {
+		opts = append(opts, option.WithEndpoint(endpoint))
+	}
+	return newService(ctx, c, auditmanager.NewService, opts...)
 }
 
 // AssuredWorkloads returns an Assured Workloads v1 client. A non-empty
@@ -674,16 +690,14 @@ func (c *Clients) AgentIdentity(ctx context.Context) (*agentidentity.Service, er
 	return newService(ctx, c, agentidentity.NewService)
 }
 
-// AgentIdentityAlpha returns an agentidentity v1alpha client. The
-// v1alpha surface carries the auth-provider authorization IAM methods that
-// v1 does not expose. A non-empty endpoint overrides the global base URL
-// (used for --endpoint-mode=regional).
-func (c *Clients) AgentIdentityAlpha(ctx context.Context, endpoint string) (*agentidentityalpha.Service, error) {
+// AgentIdentityAt returns an agentidentity v1 client. A non-empty endpoint
+// overrides the global base URL (used for --endpoint-mode=regional).
+func (c *Clients) AgentIdentityAt(ctx context.Context, endpoint string) (*agentidentity.Service, error) {
 	var opts []option.ClientOption
 	if endpoint != "" {
 		opts = append(opts, option.WithEndpoint(endpoint))
 	}
-	return newService(ctx, c, agentidentityalpha.NewService, opts...)
+	return newService(ctx, c, agentidentity.NewService, opts...)
 }
 
 // CloudIdentity returns a client for the CloudIdentity API.
@@ -936,9 +950,19 @@ func (c *Clients) ParameterManager(ctx context.Context) (*parametermanager.Servi
 // endpoint or a region name (e.g. "us-central1") to route calls through
 // https://REGION-run.googleapis.com/.
 func (c *Clients) RunV1(ctx context.Context, region string) (*runv1.APIService, error) {
-	var opts []option.ClientOption
+	endpoint := ""
 	if region != "" {
-		opts = append(opts, option.WithEndpoint(fmt.Sprintf("https://%s-run.googleapis.com/", region)))
+		endpoint = fmt.Sprintf("https://%s-run.googleapis.com/", region)
+	}
+	return c.RunV1At(ctx, endpoint)
+}
+
+// RunV1At returns a Cloud Run v1 client pointed at endpoint, or the global
+// endpoint when endpoint is "".
+func (c *Clients) RunV1At(ctx context.Context, endpoint string) (*runv1.APIService, error) {
+	var opts []option.ClientOption
+	if endpoint != "" {
+		opts = append(opts, option.WithEndpoint(endpoint))
 	}
 	return newService(ctx, c, runv1.NewService, opts...)
 }
@@ -947,9 +971,19 @@ func (c *Clients) RunV1(ctx context.Context, region string) (*runv1.APIService, 
 // global and per-region endpoint; pass a region to pin the call to
 // https://REGION-run.googleapis.com/ (recommended for regional resources).
 func (c *Clients) RunV2(ctx context.Context, region string) (*runv2.Service, error) {
-	var opts []option.ClientOption
+	endpoint := ""
 	if region != "" {
-		opts = append(opts, option.WithEndpoint(fmt.Sprintf("https://%s-run.googleapis.com/", region)))
+		endpoint = fmt.Sprintf("https://%s-run.googleapis.com/", region)
+	}
+	return c.RunV2At(ctx, endpoint)
+}
+
+// RunV2At returns a Cloud Run v2 client pointed at endpoint, or the global
+// endpoint when endpoint is "".
+func (c *Clients) RunV2At(ctx context.Context, endpoint string) (*runv2.Service, error) {
+	var opts []option.ClientOption
+	if endpoint != "" {
+		opts = append(opts, option.WithEndpoint(endpoint))
 	}
 	return newService(ctx, c, runv2.NewService, opts...)
 }

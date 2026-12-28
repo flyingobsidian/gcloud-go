@@ -141,18 +141,49 @@ func convertYAMLKeys(v any) any {
 	}
 }
 
-// waitForDMOperation polls a long-running operation until it completes.
-// Returns the terminal Operation state.
-func waitForDMOperation(ctx context.Context, svc *datamigration.Service, op *datamigration.Operation) (*datamigration.Operation, error) {
+// pollDMOperation polls a long-running operation until it completes and
+// returns it, failed or not.
+func pollDMOperation(ctx context.Context, svc *datamigration.Service, op *datamigration.Operation) (*datamigration.Operation, error) {
 	for !op.Done {
+		name := op.Name
 		var err error
-		op, err = svc.Projects.Locations.Operations.Get(op.Name).Context(ctx).Do()
+		op, err = svc.Projects.Locations.Operations.Get(name).Context(ctx).Do()
 		if err != nil {
-			return nil, fmt.Errorf("polling operation %s: %w", op.Name, err)
+			return nil, fmt.Errorf("polling operation %s: %w", name, err)
 		}
 	}
+	return op, nil
+}
+
+// waitForDMOperation waits for a long-running operation as gcloud-python's
+// CloudDmsOperationPoller does: a failed operation's error is the whole
+// error Status, pretty-printed. Returns the terminal Operation state.
+func waitForDMOperation(ctx context.Context, svc *datamigration.Service, op *datamigration.Operation) (*datamigration.Operation, error) {
+	op, err := pollDMOperation(ctx, svc, op)
+	if err != nil {
+		return nil, err
+	}
 	if op.Error != nil {
-		return op, fmt.Errorf("operation %s failed: %s", op.Name, op.Error.Message)
+		status := newOperationError(op.Error).status
+		if status == nil {
+			status = map[string]any{}
+		}
+		return op, &verbatimError{msg: "\n" + pyPformat(status)}
+	}
+	return op, nil
+}
+
+// waitForDMOperationNoResource waits for a long-running operation that has
+// no resource result (api_util.HandleLRO with no_resource): gcloud-python
+// waits with CloudOperationPollerNoResources, so a failed operation is the
+// shared operation error.
+func waitForDMOperationNoResource(ctx context.Context, svc *datamigration.Service, op *datamigration.Operation) (*datamigration.Operation, error) {
+	op, err := pollDMOperation(ctx, svc, op)
+	if err != nil {
+		return nil, err
+	}
+	if op.Error != nil {
+		return op, newOperationError(op.Error)
 	}
 	return op, nil
 }

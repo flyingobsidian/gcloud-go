@@ -82,8 +82,8 @@ func TestOfferEnableAPIDeclines(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			inv, _, _ := newTestInvocation(t, map[string]string{"CLOUDSDK_CORE_PROJECT": "my-project"}, tt.answer)
 			inv.interactive = tt.interactive
-			if inv.offerEnableAPI(context.Background(), tt.err) {
-				t.Error("offerEnableAPI = true, want false")
+			if retry, err := inv.offerEnableAPI(context.Background(), tt.err); retry || err != nil {
+				t.Errorf("offerEnableAPI = %v, %v, want false, nil", retry, err)
 			}
 		})
 	}

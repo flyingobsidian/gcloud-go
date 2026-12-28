@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/spf13/cobra"
 	cloudkms "google.golang.org/api/cloudkms/v1"
@@ -90,7 +91,7 @@ func (s *kmsCmds) runKmsKCreate(cmd *cobra.Command, args []string) error {
 			body.VersionTemplate.ProtectionLevel = s.flagKmsKProtectionLevel
 		}
 		if s.flagKmsKAlgorithm != "" {
-			body.VersionTemplate.Algorithm = s.flagKmsKAlgorithm
+			body.VersionTemplate.Algorithm = kmsAlgorithmEnum(s.flagKmsKAlgorithm)
 		}
 	}
 	if s.flagKmsKRotationPeriod != "" {
@@ -462,7 +463,7 @@ func (s *kmsCmds) runKmsVCreate(cmd *cobra.Command, args []string) error {
 		}
 	}
 	if s.flagKmsVAlgorithm != "" {
-		body.Algorithm = s.flagKmsVAlgorithm
+		body.Algorithm = kmsAlgorithmEnum(s.flagKmsVAlgorithm)
 	}
 	if s.flagKmsVProtection != "" {
 		body.ProtectionLevel = s.flagKmsVProtection
@@ -653,4 +654,11 @@ func (s *kmsCmds) runKmsVRestore(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("restoring crypto key version: %w", err)
 	}
 	return emitFormattedTo(s.inv.stdout, out, s.flagKmsVFormat)
+}
+
+// kmsAlgorithmEnum maps gcloud-python's --default-algorithm/--algorithm
+// choices (e.g. "kem-ecdh-p256", added in 592.0.0, #2162) to the API enum
+// ("KEM_ECDH_P256") as ChoiceEnumMapper does; enum names pass through.
+func kmsAlgorithmEnum(v string) string {
+	return strings.ToUpper(strings.ReplaceAll(v, "-", "_"))
 }

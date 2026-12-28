@@ -9,7 +9,7 @@ func TestIamWorkforcePoolsSubcommands(t *testing.T) {
 	}
 	assertSubcommands(t, g, []string{
 		"create", "delete", "describe", "list", "update", "undelete",
-		"providers", "subjects", "create-cred-config", "create-login-config",
+		"providers", "subjects", "installed-apps", "create-cred-config", "create-login-config",
 	})
 	providers := findSub(g, "providers")
 	if providers == nil {

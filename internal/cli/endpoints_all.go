@@ -202,7 +202,7 @@ func epWaitOp(ctx context.Context, svc *servicemanagement.APIService, name strin
 		}
 		if got.Done {
 			if got.Error != nil {
-				return got, fmt.Errorf("operation %s failed: %s", name, got.Error.Message)
+				return got, newOperationError(got.Error)
 			}
 			return got, nil
 		}

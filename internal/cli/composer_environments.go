@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -36,13 +38,18 @@ func (s *composerCmds) initComposerEnvironments() {
 	s.composerEnvListCmd.Flags().StringVar(&s.flagComposerEnvLocation, "location", "", "Composer location")
 	_ = s.composerEnvListCmd.Flags().MarkHidden("location")
 	s.composerEnvListCmd.Flags().Int64Var(&s.flagComposerEnvListLimit, "limit", 0, "Maximum number of environments to list (0 = no limit)")
-	for _, c := range []*cobra.Command{s.composerEnvCreateCmd, s.composerEnvUpdateCmd} {
-		c.Flags().StringVar(&s.flagComposerEnvConfigFile, "config-file", "",
-			"Path to a YAML/JSON file with the Environment body (required)")
-		_ = c.MarkFlagRequired("config-file")
-	}
+	s.composerEnvCreateCmd.Flags().StringVar(&s.flagComposerEnvConfigFile, "config-file", "",
+		"Path to a YAML/JSON file with the Environment body (required)")
+	_ = s.composerEnvCreateCmd.MarkFlagRequired("config-file")
+	s.composerEnvUpdateCmd.Flags().StringVar(&s.flagComposerEnvConfigFile, "config-file", "",
+		"Path to a YAML/JSON file with the Environment body")
+	s.composerEnvUpdateCmd.Flags().BoolVar(&s.flagComposerEnvRollbackImageVersion, "rollback-image-version", false,
+		"Roll back the environment to the previous image version in-place, supported in Composer 3 environments or greater")
+	s.composerEnvUpdateCmd.MarkFlagsOneRequired("config-file", "rollback-image-version")
+	s.composerEnvUpdateCmd.MarkFlagsMutuallyExclusive("config-file", "rollback-image-version")
 	s.composerEnvUpdateCmd.Flags().StringVar(&s.flagComposerEnvUpdateMask, "update-mask", "",
 		"Comma-separated list of fields to update (defaults to every populated field)")
+	s.composerEnvUpdateCmd.MarkFlagsMutuallyExclusive("update-mask", "rollback-image-version")
 	s.composerEnvListCmd.Flags().StringVar(&s.flagComposerEnvFilter, "filter", "", "Server-side filter expression")
 	s.composerEnvListCmd.Flags().Int64Var(&s.flagComposerEnvPageSize, "page-size", 0, "Maximum results per page")
 
@@ -257,18 +264,30 @@ func (s *composerCmds) runComposerEnvUpdate(cmd *cobra.Command, args []string) e
 	if err != nil {
 		return err
 	}
-	body := &composer.Environment{}
-	if err := loadYAMLOrJSONInto(s.flagComposerEnvConfigFile, body); err != nil {
-		return err
-	}
-	mask := s.flagComposerEnvUpdateMask
-	if mask == "" {
-		mask = joinMask(nonEmptyJSONFields(body))
-	}
 	ctx := cmd.Context()
 	svc, err := s.inv.clients().Composer(ctx)
 	if err != nil {
 		return err
+	}
+	var body *composer.Environment
+	var mask string
+	if s.flagComposerEnvRollbackImageVersion {
+		env, err := svc.Projects.Locations.Environments.Get(name).Context(ctx).Do()
+		if err != nil {
+			return fmt.Errorf("getting environment: %w", err)
+		}
+		if body, mask, err = s.composerEnvRollbackPatch(env); err != nil {
+			return err
+		}
+	} else {
+		body = &composer.Environment{}
+		if err := loadYAMLOrJSONInto(s.flagComposerEnvConfigFile, body); err != nil {
+			return err
+		}
+		mask = s.flagComposerEnvUpdateMask
+		if mask == "" {
+			mask = joinMask(nonEmptyJSONFields(body))
+		}
 	}
 	call := svc.Projects.Locations.Environments.Patch(name, body).Context(ctx)
 	if mask != "" {
@@ -280,6 +299,55 @@ func (s *composerCmds) runComposerEnvUpdate(cmd *cobra.Command, args []string) e
 	}
 	fmt.Fprintf(s.inv.stdout, "Update request issued for environment [%s] (operation: %s).\n", args[0], op.Name)
 	return emitFormattedTo(s.inv.stdout, op, s.flagComposerEnvFormat)
+}
+
+// composerEnvRollbackPatch mirrors gcloud-python 594.0.0's
+// `environments update --rollback-image-version`: it requires a Composer 3
+// environment with a rollback target, confirms the rollback, and returns a
+// patch setting config.softwareConfig.imageVersion to the first target (#2153).
+func (s *composerCmds) composerEnvRollbackPatch(env *composer.Environment) (*composer.Environment, string, error) {
+	var sw *composer.SoftwareConfig
+	if env.Config != nil {
+		sw = env.Config.SoftwareConfig
+	}
+	current := ""
+	if sw != nil {
+		current = sw.ImageVersion
+	}
+	if !composerIsVersion3Compatible(current) {
+		return nil, "", fmt.Errorf("Cannot specify rollback-image-version. Composer version 3 or greater is required.")
+	}
+	if sw == nil || len(sw.ImageVersionRollbackTargets) == 0 {
+		return nil, "", fmt.Errorf("No rollback targets available for this environment.")
+	}
+	target := sw.ImageVersionRollbackTargets[0].ImageVersion
+	msg := fmt.Sprintf("You are about to roll back the image version of environment [%s] from [%s] to [%s].",
+		env.Name, current, target)
+	if err := s.inv.promptContinue(msg, "Rollback aborted by user."); err != nil {
+		return nil, "", err
+	}
+	body := &composer.Environment{Config: &composer.EnvironmentConfig{
+		SoftwareConfig: &composer.SoftwareConfig{ImageVersion: target},
+	}}
+	return body, "config.software_config.image_version", nil
+}
+
+// composerImageVersionRe is gcloud-python's _ImageVersionItem regex; its
+// first group is the Composer version.
+var composerImageVersionRe = regexp.MustCompile(`^composer-(\d+(?:(?:\.\d+\.\d+(?:-[a-z]+\.\d+)?)?)?|latest)-airflow-(\d+(?:\.\d+(?:\.\d+)?)?)`)
+
+// composerIsVersion3Compatible mirrors IsVersionComposer3Compatible: the
+// image version's Composer version is "latest" or at least 3.
+func composerIsVersion3Compatible(imageVersion string) bool {
+	m := composerImageVersionRe.FindStringSubmatch(imageVersion)
+	if m == nil {
+		return false
+	}
+	if m[1] == "latest" {
+		return true
+	}
+	major, err := strconv.Atoi(strings.SplitN(m[1], ".", 2)[0])
+	return err == nil && major >= 3
 }
 
 func (s *composerCmds) runComposerEnvCheckUpgrade(cmd *cobra.Command, args []string) error {

@@ -147,7 +147,8 @@ func (s *composerCmds) runComposerOpWait(cmd *cobra.Command, args []string) erro
 		}
 		if op.Done {
 			if op.Error != nil {
-				return fmt.Errorf("operation failed: %s", op.Error.Message)
+				// command_util.OperationError, not waiter.OperationError: no details.
+				return fmt.Errorf("Operation [%s] failed: %s", op.Name, op.Error.Message)
 			}
 			fmt.Fprintf(s.inv.stdout, "Operation %s completed.\n", args[0])
 			return emitFormattedTo(s.inv.stdout, op, s.flagComposerOpFormat)

@@ -36,6 +36,7 @@ type composerCmds struct {
 	flagComposerEnvFormat                 string
 	flagComposerEnvConfigFile             string
 	flagComposerEnvUpdateMask             string
+	flagComposerEnvRollbackImageVersion   bool
 	flagComposerEnvFilter                 string
 	flagComposerEnvListLocations          []string
 	flagComposerEnvListLimit              int64

@@ -118,7 +118,7 @@ func (s *aiPlatformCmds) runAIPlatformOpsWait(cmd *cobra.Command, args []string)
 		}
 		if op.Done {
 			if op.Error != nil {
-				return fmt.Errorf("operation %s failed: %s (code %d)", args[0], op.Error.Message, op.Error.Code)
+				return newOperationError(op.Error)
 			}
 			return emitFormattedTo(s.inv.stdout, op, s.flagAIPlatformOpsFormat)
 		}

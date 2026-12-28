@@ -2,12 +2,19 @@ package cli
 
 import (
 	"fmt"
+	"net/http"
+	"net/url"
 
 	"github.com/spf13/cobra"
 	workstations "google.golang.org/api/workstations/v1"
 )
 
 // --- gcloud workstations clusters (#1259) ---
+//
+// create, describe, list and update use raw REST (#2354): the vendored
+// workstations/v1 client lacks consoleBaseUrl (GA in gcloud-python 595.0.0,
+// `--console-base-url`), so its typed WorkstationCluster would drop it from
+// the --config-file body and from the output.
 
 func (s *workstationsCmds) initWorkstationsClusters() {
 	all := []*cobra.Command{
@@ -37,17 +44,17 @@ func (s *workstationsCmds) runWsClCreate(cmd *cobra.Command, args []string) erro
 	if err != nil {
 		return err
 	}
-	body := &workstations.WorkstationCluster{}
-	if err := loadYAMLOrJSONInto(s.flagWsClConfigFile, body); err != nil {
+	body := map[string]any{}
+	if err := loadYAMLOrJSONInto(s.flagWsClConfigFile, &body); err != nil {
 		return err
 	}
-	ctx := cmd.Context()
-	svc, err := s.wsService(ctx, parent)
+	rc, err := s.wsRESTClient(parent)
 	if err != nil {
 		return err
 	}
-	op, err := svc.Projects.Locations.WorkstationClusters.Create(parent, body).WorkstationClusterId(args[0]).Context(ctx).Do()
-	if err != nil {
+	op := &workstations.Operation{}
+	q := url.Values{"workstationClusterId": {args[0]}}
+	if err := rc.do(cmd.Context(), http.MethodPost, "/"+parent+"/workstationClusters", q, body, op); err != nil {
 		return fmt.Errorf("creating workstation cluster: %w", err)
 	}
 	fmt.Fprintf(s.inv.stdout, "Create workstation cluster [%s] initiated (operation: %s).\n", args[0], op.Name)
@@ -77,13 +84,12 @@ func (s *workstationsCmds) runWsClDescribe(cmd *cobra.Command, args []string) er
 	if err != nil {
 		return err
 	}
-	ctx := cmd.Context()
-	svc, err := s.wsService(ctx, name)
+	rc, err := s.wsRESTClient(name)
 	if err != nil {
 		return err
 	}
-	got, err := svc.Projects.Locations.WorkstationClusters.Get(name).Context(ctx).Do()
-	if err != nil {
+	got := map[string]any{}
+	if err := rc.do(cmd.Context(), http.MethodGet, "/"+name, nil, nil, &got); err != nil {
 		return fmt.Errorf("describing workstation cluster: %w", err)
 	}
 	return emitFormattedTo(s.inv.stdout, got, s.flagWsClFormat)
@@ -94,23 +100,25 @@ func (s *workstationsCmds) runWsClList(cmd *cobra.Command, args []string) error 
 	if err != nil {
 		return err
 	}
-	ctx := cmd.Context()
-	svc, err := s.wsService(ctx, parent)
+	rc, err := s.wsRESTClient(parent)
 	if err != nil {
 		return err
 	}
-	var all []*workstations.WorkstationCluster
+	var all []map[string]any
 	pageToken := ""
 	for {
-		call := svc.Projects.Locations.WorkstationClusters.List(parent).Context(ctx)
+		q := url.Values{}
 		if s.flagWsClPageSize > 0 {
-			call = call.PageSize(s.flagWsClPageSize)
+			q.Set("pageSize", fmt.Sprint(s.flagWsClPageSize))
 		}
 		if pageToken != "" {
-			call = call.PageToken(pageToken)
+			q.Set("pageToken", pageToken)
 		}
-		resp, err := call.Do()
-		if err != nil {
+		var resp struct {
+			WorkstationClusters []map[string]any `json:"workstationClusters"`
+			NextPageToken       string           `json:"nextPageToken"`
+		}
+		if err := rc.do(cmd.Context(), http.MethodGet, "/"+parent+"/workstationClusters", q, nil, &resp); err != nil {
 			return fmt.Errorf("listing workstation clusters: %w", err)
 		}
 		all = append(all, resp.WorkstationClusters...)
@@ -127,26 +135,25 @@ func (s *workstationsCmds) runWsClUpdate(cmd *cobra.Command, args []string) erro
 	if err != nil {
 		return err
 	}
-	body := &workstations.WorkstationCluster{}
-	if err := loadYAMLOrJSONInto(s.flagWsClConfigFile, body); err != nil {
+	body := map[string]any{}
+	if err := loadYAMLOrJSONInto(s.flagWsClConfigFile, &body); err != nil {
 		return err
 	}
-	body.Name = name
+	body["name"] = name
 	mask := s.flagWsClUpdateMask
 	if mask == "" {
 		mask = joinMask(nonEmptyJSONFields(body))
 	}
-	ctx := cmd.Context()
-	svc, err := s.wsService(ctx, name)
+	rc, err := s.wsRESTClient(name)
 	if err != nil {
 		return err
 	}
-	call := svc.Projects.Locations.WorkstationClusters.Patch(name, body).Context(ctx)
+	q := url.Values{}
 	if mask != "" {
-		call = call.UpdateMask(mask)
+		q.Set("updateMask", mask)
 	}
-	op, err := call.Do()
-	if err != nil {
+	op := &workstations.Operation{}
+	if err := rc.do(cmd.Context(), http.MethodPatch, "/"+name, q, body, op); err != nil {
 		return fmt.Errorf("updating workstation cluster: %w", err)
 	}
 	fmt.Fprintf(s.inv.stdout, "Update workstation cluster [%s] initiated (operation: %s).\n", args[0], op.Name)

@@ -1,8 +1,11 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/url"
 	"path"
 	"strings"
 
@@ -48,6 +51,10 @@ func (g *dataplexCmds) initDataplex() {
 		"For data-documentation and data-profile scans, publish the latest scan results to Dataplex Catalog.")
 	g.dataplexDatascansCreateCmd.Flags().StringVar(&g.flagDataplexProfileMode, "mode", "",
 		"For data-profile scans, the execution mode (STANDARD or LIGHTWEIGHT).")
+	g.dataplexDatascansCreateCmd.Flags().StringVar(&g.flagDataplexCustomInstructions, "custom-instructions", "",
+		"For data-documentation scans, custom instructions to guide the data documentation generation.")
+	g.dataplexDatascansCreateCmd.Flags().StringVar(&g.flagDataplexSQLDialect, "sql-dialect", "",
+		"For data-documentation scans, SQL dialect to use in the generated SQL queries (GOOGLE_SQL or SPARK_SQL).")
 	g.dataplexDatascansDeleteCmd.Flags().StringVar(&g.flagDataplexLocation, "location", "", "Location of the data scan")
 	// --quiet is provided by the global persistent flag
 
@@ -379,18 +386,72 @@ func (g *dataplexCmds) runDataplexDatascansCreate(cmd *cobra.Command, args []str
 		if g.flagDataplexCatalogPublish {
 			spec.CatalogPublishingEnabled = true
 		}
+		if cmd.Flags().Changed("sql-dialect") {
+			if g.flagDataplexSQLDialect != "GOOGLE_SQL" && g.flagDataplexSQLDialect != "SPARK_SQL" {
+				return fmt.Errorf("argument --sql-dialect: Invalid choice: '%s'. Valid choices are [GOOGLE_SQL, SPARK_SQL].", g.flagDataplexSQLDialect)
+			}
+			spec.SqlDialect = g.flagDataplexSQLDialect
+		}
 		scan.DataDocumentationSpec = spec
 	default:
 		return fmt.Errorf("unsupported scan type: %s (use data-quality, data-profile, or data-documentation)", g.flagDataplexScanType)
 	}
-
-	op, err := svc.Projects.Locations.DataScans.Create(parent, scan).DataScanId(args[0]).Context(ctx).Do()
-	if err != nil {
-		return fmt.Errorf("creating data scan: %w", err)
+	if scan.DataDocumentationSpec == nil {
+		for _, f := range []string{"custom-instructions", "sql-dialect"} {
+			if cmd.Flags().Changed(f) {
+				return fmt.Errorf("--%s can only be used with --type=data-documentation", f)
+			}
+		}
 	}
 
-	fmt.Fprintf(g.inv.stdout, "Created data scan [%s] (operation: %s).\n", args[0], op.Name)
+	var opName string
+	if cmd.Flags().Changed("custom-instructions") {
+		opName, err = g.dataplexCreateScanREST(ctx, dataplexRest(), parent, args[0], scan, g.flagDataplexCustomInstructions)
+		if err != nil {
+			return err
+		}
+	} else {
+		op, err := svc.Projects.Locations.DataScans.Create(parent, scan).DataScanId(args[0]).Context(ctx).Do()
+		if err != nil {
+			return fmt.Errorf("creating data scan: %w", err)
+		}
+		opName = op.Name
+	}
+
+	fmt.Fprintf(g.inv.stdout, "Created data scan [%s] (operation: %s).\n", args[0], opName)
 	return nil
+}
+
+// dataplexRest is the Dataplex v1 REST endpoint, used where the vendored
+// client lacks a field.
+func dataplexRest() *restClient {
+	return newRESTClient("https://dataplex.googleapis.com/v1")
+}
+
+// dataplexCreateScanREST creates scan over REST so that
+// dataDocumentationSpec.customInstructions (gcloud-python 592.0.0, #2156),
+// which the vendored google.golang.org/api dataplex/v1 client does not
+// model, reaches the API. It returns the operation name.
+func (g *dataplexCmds) dataplexCreateScanREST(ctx context.Context, rc *restClient, parent, id string,
+	scan *dataplex.GoogleCloudDataplexV1DataScan, customInstructions string) (string, error) {
+	rows, err := jsonRows(scan)
+	if err != nil {
+		return "", err
+	}
+	body := rows[0]
+	spec, _ := body["dataDocumentationSpec"].(map[string]any)
+	if spec == nil {
+		spec = map[string]any{}
+	}
+	spec["customInstructions"] = customInstructions
+	body["dataDocumentationSpec"] = spec
+	var op struct {
+		Name string `json:"name"`
+	}
+	if err := g.inv.rest(rc).do(ctx, http.MethodPost, "/"+parent+"/dataScans", url.Values{"dataScanId": {id}}, body, &op); err != nil {
+		return "", fmt.Errorf("creating data scan: %w", err)
+	}
+	return op.Name, nil
 }
 
 func (g *dataplexCmds) runDataplexDatascansDelete(cmd *cobra.Command, args []string) error {
@@ -446,6 +507,8 @@ type dataplexCmds struct {
 	flagDataplexScanType             string
 	flagDataplexCatalogPublish       bool
 	flagDataplexProfileMode          string
+	flagDataplexCustomInstructions   string
+	flagDataplexSQLDialect           string
 	dataplexDatascansDeleteCmd       *cobra.Command
 	flagDataplexLocation             string
 	flagDataplexDatascan             string

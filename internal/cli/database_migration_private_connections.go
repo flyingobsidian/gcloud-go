@@ -133,7 +133,7 @@ func (s *databaseMigrationCmds) runDMPCDelete(cmd *cobra.Command, args []string)
 		fmt.Fprintf(s.inv.stderr, "Delete in progress (operation: %s).\n", op.Name)
 		return emitFormattedTo(s.inv.stdout, op, "")
 	}
-	if _, err := waitForDMOperation(ctx, svc, op); err != nil {
+	if _, err := waitForDMOperationNoResource(ctx, svc, op); err != nil {
 		return err
 	}
 	fmt.Fprintf(s.inv.stderr, "Deleted private connection [%s].\n", args[0])

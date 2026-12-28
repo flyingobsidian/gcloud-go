@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
-	agentidentityalpha "google.golang.org/api/agentidentity/v1alpha"
+	agentidentity "google.golang.org/api/agentidentity/v1"
 	"google.golang.org/api/googleapi"
 	"gopkg.in/yaml.v3"
 )
@@ -21,18 +21,12 @@ import (
 // Ports the 588.0.0 addition of the authorization IAM commands
 // (get-iam-policy, set-iam-policy, add-iam-policy-binding,
 // remove-iam-policy-binding, test-iam-permissions). gcloud-python ships these
-// on the alpha/beta tracks only, backed by the agentidentity v1alpha API; v1
-// does not expose IAM methods on authorizations, so gcloud-go uses v1alpha.
+// on all tracks since 593.0.0; the GA track (which gcloud-go follows) uses the
+// agentidentity v1 API.
 //
 // Output goes through the global --format/--filter/--flatten pipeline. The
 // IAM spec in the reference YAML sets enable_condition: false, so the binding
 // commands take no condition flags.
-
-const (
-	aiEndpointModeGlobal            = "global"
-	aiEndpointModeRegional          = "regional"
-	aiEndpointModeRegionalPreferred = "regional-preferred"
-)
 
 func (g *agentIdentityCmds) initAgentIdentityAuthorizations() {
 	all := []*cobra.Command{g.aiAuthzGetIamCmd, g.aiAuthzSetIamCmd, g.aiAuthzAddIamCmd, g.aiAuthzRemoveIamCmd, g.aiAuthzTestIamCmd}
@@ -41,8 +35,7 @@ func (g *agentIdentityCmds) initAgentIdentityAuthorizations() {
 		// they are only needed when AUTHORIZATION is not a full resource name.
 		c.Flags().StringVar(&g.flagAIAuthzLocation, "location", "", "The location id of the authorization resource")
 		c.Flags().StringVar(&g.flagAIAuthzAuthProvider, "auth-provider", "", "The authProvider id of the authorization resource")
-		c.Flags().StringVar(&g.flagAIAuthzEndpointMode, "endpoint-mode", "",
-			"Endpoint mode: global (default), regional, or regional-preferred")
+		addEndpointModeFlag(c, &g.flagAIAuthzEndpointMode)
 	}
 
 	// get-iam-policy is a ListCommand in gcloud-python. The policy is a single
@@ -94,37 +87,18 @@ func (g *agentIdentityCmds) aiAuthorizationName(arg string) (string, error) {
 		project, g.flagAIAuthzLocation, g.flagAIAuthzAuthProvider, arg), nil
 }
 
-// aiAuthzEndpoint returns the base URL override for the given endpoint mode
-// and location, or "" for the global endpoint. It mirrors gcloud-python's
-// _ShouldUseRegionalEndpoints for a command annotated
-// regional_endpoint_compatibility: SUPPORTED. The 589.0.0 API map lists no
-// known regional endpoints for agentidentity, so regional-preferred always
-// resolves to global, while an explicit regional request is let through to
-// the {service}.{region}.rep.googleapis.com form.
-func aiAuthzEndpoint(mode, location string) (string, error) {
-	switch mode {
-	case "", aiEndpointModeGlobal, aiEndpointModeRegionalPreferred:
-		return "", nil
-	case aiEndpointModeRegional:
-		return fmt.Sprintf("https://agentidentity.%s.rep.googleapis.com/", location), nil
-	default:
-		return "", fmt.Errorf("argument --endpoint-mode: Invalid choice: '%s'. Valid choices are [%s, %s, %s]",
-			mode, aiEndpointModeGlobal, aiEndpointModeRegional, aiEndpointModeRegionalPreferred)
-	}
-}
-
-// aiAuthzService resolves the authorization name and returns a v1alpha client
+// aiAuthzService resolves the authorization name and returns a v1 client
 // pointed at the endpoint selected by --endpoint-mode.
-func (g *agentIdentityCmds) aiAuthzService(ctx context.Context, arg string) (*agentidentityalpha.Service, string, error) {
+func (g *agentIdentityCmds) aiAuthzService(ctx context.Context, arg string) (*agentidentity.Service, string, error) {
 	name, err := g.aiAuthorizationName(arg)
 	if err != nil {
 		return nil, "", err
 	}
-	endpoint, err := aiAuthzEndpoint(g.flagAIAuthzEndpointMode, strings.Split(name, "/")[3])
+	endpoint, err := g.aiEndpointFor(g.flagAIAuthzEndpointMode, strings.Split(name, "/")[3])
 	if err != nil {
 		return nil, "", err
 	}
-	svc, err := g.inv.clients().AgentIdentityAlpha(ctx, endpoint)
+	svc, err := g.inv.clients().AgentIdentityAt(ctx, endpoint)
 	if err != nil {
 		return nil, "", err
 	}
@@ -134,7 +108,7 @@ func (g *agentIdentityCmds) aiAuthzService(ctx context.Context, arg string) (*ag
 // aiAuthzAddBinding mirrors iam_util.AddBindingToIamPolicy: the member is
 // appended to the first binding for role, or a new binding is created. It is
 // a no-op when the member already holds the role.
-func aiAuthzAddBinding(pol *agentidentityalpha.Policy, role, member string) {
+func aiAuthzAddBinding(pol *agentidentity.Policy, role, member string) {
 	for _, b := range pol.Bindings {
 		if b.Role != role {
 			continue
@@ -151,13 +125,13 @@ func aiAuthzAddBinding(pol *agentidentityalpha.Policy, role, member string) {
 			return
 		}
 	}
-	pol.Bindings = append(pol.Bindings, &agentidentityalpha.Binding{Role: role, Members: []string{member}})
+	pol.Bindings = append(pol.Bindings, &agentidentity.Binding{Role: role, Members: []string{member}})
 }
 
 // aiAuthzRemoveBinding mirrors iam_util.RemoveBindingFromIamPolicy: the
 // member is removed from the first binding for role that contains it, then
 // empty bindings are dropped.
-func aiAuthzRemoveBinding(pol *agentidentityalpha.Policy, role, member string) error {
+func aiAuthzRemoveBinding(pol *agentidentity.Policy, role, member string) error {
 	found := false
 	for _, b := range pol.Bindings {
 		if b.Role != role {
@@ -247,7 +221,7 @@ func (g *agentIdentityCmds) runAIAuthzGetIam(cmd *cobra.Command, args []string) 
 }
 
 func (g *agentIdentityCmds) runAIAuthzSetIam(cmd *cobra.Command, args []string) error {
-	pol := &agentidentityalpha.Policy{}
+	pol := &agentidentity.Policy{}
 	if err := loadYAMLOrJSONInto(args[1], pol); err != nil {
 		return err
 	}
@@ -261,7 +235,7 @@ func (g *agentIdentityCmds) runAIAuthzSetIam(cmd *cobra.Command, args []string) 
 		return err
 	}
 	out, err := svc.Projects.Locations.AuthProviders.Authorizations.SetIamPolicy(name,
-		&agentidentityalpha.SetIamPolicyRequest{Policy: pol, UpdateMask: mask}).Context(ctx).Do()
+		&agentidentity.SetIamPolicyRequest{Policy: pol, UpdateMask: mask}).Context(ctx).Do()
 	if err != nil {
 		g.aiAuthzLintHint(err, false)
 		return fmt.Errorf("setting IAM policy: %w", err)
@@ -282,7 +256,7 @@ func (g *agentIdentityCmds) runAIAuthzAddIam(cmd *cobra.Command, args []string) 
 		return fmt.Errorf("getting IAM policy: %w", err)
 	}
 	aiAuthzAddBinding(pol, g.flagAIAuthzRole, g.flagAIAuthzMember)
-	out, err := authz.SetIamPolicy(name, &agentidentityalpha.SetIamPolicyRequest{Policy: pol}).Context(ctx).Do()
+	out, err := authz.SetIamPolicy(name, &agentidentity.SetIamPolicyRequest{Policy: pol}).Context(ctx).Do()
 	if err != nil {
 		g.aiAuthzLintHint(err, true)
 		return fmt.Errorf("adding IAM binding: %w", err)
@@ -305,7 +279,7 @@ func (g *agentIdentityCmds) runAIAuthzRemoveIam(cmd *cobra.Command, args []strin
 	if err := aiAuthzRemoveBinding(pol, g.flagAIAuthzRole, g.flagAIAuthzMember); err != nil {
 		return err
 	}
-	out, err := authz.SetIamPolicy(name, &agentidentityalpha.SetIamPolicyRequest{Policy: pol}).Context(ctx).Do()
+	out, err := authz.SetIamPolicy(name, &agentidentity.SetIamPolicyRequest{Policy: pol}).Context(ctx).Do()
 	if err != nil {
 		return fmt.Errorf("removing IAM binding: %w", err)
 	}
@@ -320,7 +294,7 @@ func (g *agentIdentityCmds) runAIAuthzTestIam(cmd *cobra.Command, args []string)
 		return err
 	}
 	resp, err := svc.Projects.Locations.AuthProviders.Authorizations.TestIamPermissions(name,
-		&agentidentityalpha.TestIamPermissionsRequest{Permissions: g.flagAIAuthzPermissions}).Context(ctx).Do()
+		&agentidentity.TestIamPermissionsRequest{Permissions: g.flagAIAuthzPermissions}).Context(ctx).Do()
 	if err != nil {
 		return fmt.Errorf("testing IAM permissions: %w", err)
 	}

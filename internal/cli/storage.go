@@ -4,10 +4,12 @@ import (
 	"context"
 	"crypto/md5"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"hash/crc32"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -53,7 +55,7 @@ func (s *storageCmds) initStorage() {
 
 	s.storageCpCmd.Flags().BoolVarP(&s.flagStorageCpRecurse, "recursive", "r", false, "Copy recursively")
 	s.storageCpCmd.Flags().BoolVarP(&s.flagStorageCpNoClobber, "no-clobber", "n", false, "Do not overwrite existing files")
-	s.storageCpCmd.Flags().StringVar(&s.flagStorageCpStorageClass, "storage-class", "", "Storage class for uploaded objects")
+	s.storageCpCmd.Flags().StringVarP(&s.flagStorageClass, "storage-class", "s", "", storageClassHelp)
 	s.storageCpCmd.Flags().StringVar(&s.flagStorageCpContentType, "content-type", "", "Content-Type for uploaded objects")
 	s.storageCpCmd.Flags().StringVar(&s.flagStorageCpCacheControl, "cache-control", "", "Cache-Control header for uploaded objects")
 	s.storageCpCmd.Flags().BoolVar(&s.flagStorageCpContinueOnErr, "continue-on-error", false, "Skip failures and continue")
@@ -71,6 +73,8 @@ func (s *storageCmds) initStorage() {
 	s.storageRsyncCmd.Flags().BoolVarP(&s.flagRsyncRecurse, "recursive", "r", false, "Sync recursively")
 	s.storageRsyncCmd.Flags().BoolVarP(&s.flagRsyncDeleteUnmatched, "delete-unmatched-destination-objects", "d", false, "Delete destination objects not in source")
 	s.storageRsyncCmd.Flags().BoolVarP(&s.flagRsyncDryRun, "dry-run", "n", false, "Show what would be synced")
+	// gcloud-python 595.0.0 added --storage-class to rsync (no -s shorthand).
+	s.storageRsyncCmd.Flags().StringVar(&s.flagStorageClass, "storage-class", "", storageClassHelp)
 
 	s.storageDuCmd.Flags().BoolVarP(&s.flagDuSummarize, "summarize", "s", false, "Show total only")
 	s.storageDuCmd.Flags().BoolVarP(&s.flagDuReadable, "readable-sizes", "r", false, "Human-readable sizes")
@@ -239,6 +243,9 @@ func isGCSPath(p string) bool {
 
 func (s *storageCmds) runStorageCp(cmd *cobra.Command, args []string) error {
 	src, dst := args[0], args[1]
+	if err := s.validateStorageClass(dst); err != nil {
+		return err
+	}
 
 	ctx := cmd.Context()
 	svc, err := s.inv.clients().Storage(ctx)
@@ -249,7 +256,10 @@ func (s *storageCmds) runStorageCp(cmd *cobra.Command, args []string) error {
 	switch {
 	case isGCSPath(src) && !isGCSPath(dst):
 		// Download: gs://bucket/obj -> local
-		return s.storageDownload(ctx, svc, src, dst)
+		if err := s.storageDownload(ctx, svc, src, dst); err != nil && !errors.Is(err, errStorageDownloadSkipped) {
+			return err
+		}
+		return nil
 	case !isGCSPath(src) && isGCSPath(dst):
 		// Upload: local -> gs://bucket/obj
 		return s.storageUpload(ctx, svc, src, dst)
@@ -275,17 +285,21 @@ func (s *storageCmds) storageDownload(ctx context.Context, svc *storage.Service,
 }
 
 func (s *storageCmds) storageDownloadFile(ctx context.Context, svc *storage.Service, bucket, object, dst string) error {
+	// If dst is a directory, use the object's base name.
+	info, statErr := os.Stat(dst)
+	if statErr == nil && info.IsDir() {
+		if storageDownloadOutside(dst, path.Base(object)) {
+			s.storageSkipOutside(bucket, object, dst)
+			return errStorageDownloadSkipped
+		}
+		dst = filepath.Join(dst, filepath.Base(object))
+	}
+
 	resp, err := svc.Objects.Get(bucket, object).Context(ctx).Download()
 	if err != nil {
 		return fmt.Errorf("downloading object: %w", err)
 	}
 	defer resp.Body.Close()
-
-	// If dst is a directory, use the object's base name.
-	info, statErr := os.Stat(dst)
-	if statErr == nil && info.IsDir() {
-		dst = filepath.Join(dst, filepath.Base(object))
-	}
 
 	if s.flagStorageCpNoClobber {
 		if _, err := os.Stat(dst); err == nil {
@@ -343,13 +357,17 @@ func (s *storageCmds) storageDownloadRecursive(ctx context.Context, svc *storage
 			continue
 		}
 		relPath := strings.TrimPrefix(obj.Name, prefix)
+		if storageDownloadOutside(dst, relPath) {
+			s.storageSkipOutside(bucket, obj.Name, dst)
+			continue
+		}
 		localPath := filepath.Join(dst, filepath.FromSlash(relPath))
 
 		if err := os.MkdirAll(filepath.Dir(localPath), 0755); err != nil {
 			return fmt.Errorf("creating directory: %w", err)
 		}
 
-		if err := s.storageDownloadFile(ctx, svc, bucket, obj.Name, localPath); err != nil {
+		if err := s.storageDownloadFile(ctx, svc, bucket, obj.Name, localPath); err != nil && !errors.Is(err, errStorageDownloadSkipped) {
 			return err
 		}
 	}
@@ -390,8 +408,8 @@ func (s *storageCmds) storageUploadFile(ctx context.Context, svc *storage.Servic
 	}
 
 	obj := &storage.Object{Name: objectName}
-	if s.flagStorageCpStorageClass != "" {
-		obj.StorageClass = s.flagStorageCpStorageClass
+	if s.flagStorageClass != "" {
+		obj.StorageClass = s.flagStorageClass
 	}
 	if s.flagStorageCpContentType != "" {
 		obj.ContentType = s.flagStorageCpContentType
@@ -462,8 +480,7 @@ func (s *storageCmds) storageGCSCopy(ctx context.Context, svc *storage.Service, 
 		dstObject += filepath.Base(srcObject)
 	}
 
-	_, err = svc.Objects.Copy(srcBucket, srcObject, dstBucket, dstObject, nil).Context(ctx).Do()
-	if err != nil {
+	if err := s.storageCopyObject(ctx, svc, srcBucket, srcObject, dstBucket, dstObject); err != nil {
 		return fmt.Errorf("copying object: %w", err)
 	}
 
@@ -509,7 +526,7 @@ func (s *storageCmds) storageGCSCopyRecursive(ctx context.Context, svc *storage.
 		relPath := strings.TrimPrefix(obj.Name, srcPrefix)
 		dstObject := dstPrefix + relPath
 
-		_, err := svc.Objects.Copy(srcBucket, obj.Name, dstBucket, dstObject, nil).Context(ctx).Do()
+		err := s.storageCopyObject(ctx, svc, srcBucket, obj.Name, dstBucket, dstObject)
 		if err != nil {
 			return fmt.Errorf("copying gs://%s/%s: %w", srcBucket, obj.Name, err)
 		}
@@ -767,8 +784,11 @@ func (s *storageCmds) runStorageMv(cmd *cobra.Command, args []string) error {
 	case isGCSPath(src) && isGCSPath(dst):
 		return s.storageMvGCS(ctx, svc, src, dst)
 	case isGCSPath(src) && !isGCSPath(dst):
-		// Download then delete source.
+		// Download then delete source (kept when the download is skipped).
 		if err := s.storageDownload(ctx, svc, src, dst); err != nil {
+			if errors.Is(err, errStorageDownloadSkipped) {
+				return nil
+			}
 			return err
 		}
 		return storageDeleteObject(ctx, svc, src)
@@ -860,6 +880,9 @@ func storageDeleteObject(ctx context.Context, svc *storage.Service, gcsPath stri
 
 func (s *storageCmds) runStorageRsync(cmd *cobra.Command, args []string) error {
 	src, dst := args[0], args[1]
+	if err := s.validateStorageClass(dst); err != nil {
+		return err
+	}
 
 	ctx := cmd.Context()
 	svc, err := s.inv.clients().Storage(ctx)
@@ -884,11 +907,13 @@ func (s *storageCmds) runStorageRsync(cmd *cobra.Command, args []string) error {
 		if _, exists := dstFiles[relPath]; exists {
 			continue
 		}
-		if !rsyncSafeRelPath(relPath) {
-			fmt.Fprintf(s.inv.stderr, "Skipping %q: path escapes destination directory\n", relPath)
+		srcPath := joinPath(src, relPath)
+		if isGCSPath(src) && !isGCSPath(dst) && storageDownloadOutside(dst, relPath) {
+			abs, _ := filepath.Abs(dst)
+			fmt.Fprintf(s.inv.stderr, "Skipping copy of source URL %s because it would be copied outside the expected destination directory: %s.\n",
+				srcPath, abs)
 			continue
 		}
-		srcPath := joinPath(src, relPath)
 		dstPath := joinPath(dst, relPath)
 		if s.flagRsyncDryRun {
 			fmt.Fprintf(s.inv.stdout, "Would copy %s to %s\n", srcPath, dstPath)
@@ -898,11 +923,14 @@ func (s *storageCmds) runStorageRsync(cmd *cobra.Command, args []string) error {
 		if isGCSPath(src) && isGCSPath(dst) {
 			srcBucket, srcObj, _ := parseGCSPath(srcPath)
 			dstBucket, dstObj, _ := parseGCSPath(dstPath)
-			if _, err := svc.Objects.Copy(srcBucket, srcObj, dstBucket, dstObj, nil).Context(ctx).Do(); err != nil {
+			if err := s.storageCopyObject(ctx, svc, srcBucket, srcObj, dstBucket, dstObj); err != nil {
 				return fmt.Errorf("copying %s: %w", srcPath, err)
 			}
 		} else if isGCSPath(src) {
 			if err := s.storageDownloadFile(ctx, svc, mustBucket(srcPath), mustObject(srcPath), dstPath); err != nil {
+				if errors.Is(err, errStorageDownloadSkipped) {
+					continue
+				}
 				return err
 			}
 		} else {
@@ -941,28 +969,86 @@ func (s *storageCmds) runStorageRsync(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-// rsyncSafeRelPath reports whether a relative path derived from the source
-// listing stays within the destination directory when joined. Reject absolute
-// paths and any component that resolves to `..`, matching gcloud-python's
-// 580.0.0 behaviour of skipping files that escape the destination.
-func rsyncSafeRelPath(rel string) bool {
-	if rel == "" {
-		return false
+// storageDownloadOutside reports whether downloading the object at rel
+// (relative to the source container) into the local directory dir would land
+// outside dir. It follows gcloud-python's
+// copy_util.should_skip_file_download_if_outside_destination (596.0.0) for
+// directory downloads: keys that are or start with `..` are outside, and so
+// is any key whose lexically normalized destination is not strictly inside
+// dir. On Windows `\` also separates path components.
+func storageDownloadOutside(dir, rel string) bool {
+	key := strings.TrimLeft(filepath.ToSlash(rel), "/")
+	if key == ".." || strings.HasPrefix(key, "../") {
+		return true
 	}
-	if strings.HasPrefix(rel, "/") || strings.HasPrefix(rel, `\`) {
-		return false
+	container, err := filepath.Abs(dir)
+	if err != nil {
+		return true
 	}
-	// Reject rooted paths on Windows too (e.g. `C:\foo`).
-	if len(rel) >= 2 && rel[1] == ':' {
-		return false
+	target, err := filepath.Abs(filepath.Join(dir, filepath.FromSlash(rel)))
+	if err != nil {
+		return true
 	}
-	normalized := strings.ReplaceAll(rel, `\`, "/")
-	for _, part := range strings.Split(normalized, "/") {
-		if part == ".." {
-			return false
+	if filepath.VolumeName(target) != filepath.VolumeName(container) {
+		return true
+	}
+	prefix := container
+	if !strings.HasSuffix(prefix, string(filepath.Separator)) {
+		prefix += string(filepath.Separator)
+	}
+	return !strings.HasPrefix(target, prefix)
+}
+
+// errStorageDownloadSkipped is returned by storageDownloadFile when it skips
+// a download that would land outside the destination directory (the skip
+// message is already printed).
+var errStorageDownloadSkipped = errors.New("download skipped")
+
+// storageSkipOutside prints gcloud-python's message for a cp/mv download
+// skipped by storageDownloadOutside.
+func (s *storageCmds) storageSkipOutside(bucket, object, dst string) {
+	fmt.Fprintf(s.inv.stderr, "Skipping copy of source URL gs://%s/%s because it would be copied outside the expected destination directory: %s.\n",
+		bucket, object, dst)
+}
+
+// storageClassHelp is gcloud-python's --storage-class help for cp and rsync.
+const storageClassHelp = "Specify the storage class of the destination object. Applies only when objects are copied " +
+	"to the destination, and does not change the storage class of existing destination objects that are skipped or " +
+	"not overwritten. If not specified, the default storage class of the destination bucket is used. This option is " +
+	"not valid for copying to non-cloud destinations."
+
+// validateStorageClass is gcloud-python's cp_command_util.validate_storage_class:
+// --storage-class is an error for a local destination.
+func (s *storageCmds) validateStorageClass(dst string) error {
+	if s.flagStorageClass == "" || isGCSPath(dst) {
+		return nil
+	}
+	return fmt.Errorf("Cannot specify storage class for a non-cloud destination: file://%s", strings.TrimPrefix(dst, "file://"))
+}
+
+// storageCopyObject copies an object within Cloud Storage. With
+// --storage-class it sends destination metadata copied from the source (as
+// gcloud-python's copy_object_metadata does) with the requested storage class.
+func (s *storageCmds) storageCopyObject(ctx context.Context, svc *storage.Service, srcBucket, srcObject, dstBucket, dstObject string) error {
+	var body *storage.Object
+	if s.flagStorageClass != "" {
+		src, err := svc.Objects.Get(srcBucket, srcObject).Context(ctx).Do()
+		if err != nil {
+			return err
+		}
+		body = &storage.Object{
+			CacheControl:       src.CacheControl,
+			ContentDisposition: src.ContentDisposition,
+			ContentEncoding:    src.ContentEncoding,
+			ContentLanguage:    src.ContentLanguage,
+			ContentType:        src.ContentType,
+			CustomTime:         src.CustomTime,
+			Metadata:           src.Metadata,
+			StorageClass:       s.flagStorageClass,
 		}
 	}
-	return true
+	_, err := svc.Objects.Copy(srcBucket, srcObject, dstBucket, dstObject, body).Context(ctx).Do()
+	return err
 }
 
 func listFiles(ctx context.Context, svc *storage.Service, path string, recursive bool) (map[string]bool, error) {
@@ -1182,7 +1268,7 @@ type storageCmds struct {
 	storageCpCmd                  *cobra.Command
 	flagStorageCpRecurse          bool
 	flagStorageCpNoClobber        bool
-	flagStorageCpStorageClass     string
+	flagStorageClass              string
 	storageCatCmd                 *cobra.Command
 	storageRmCmd                  *cobra.Command
 	flagStorageRmRecurse          bool

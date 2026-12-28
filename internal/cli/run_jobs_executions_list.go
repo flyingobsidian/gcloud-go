@@ -133,7 +133,7 @@ func (s *runCmds) runJobsExecList(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV1(ctx, s.flagRunJobsRegion)
+	svc, err := s.runV1(ctx, s.flagRunJobsRegion)
 	if err != nil {
 		return err
 	}

@@ -181,7 +181,7 @@ func (s *databaseMigrationCmds) runDMCWDelete(cmd *cobra.Command, args []string)
 	if err != nil {
 		return fmt.Errorf("deleting conversion workspace: %w", err)
 	}
-	return s.dmFinishOp(ctx, svc, op, "Delete", args[0], s.flagDMCWAsync)
+	return s.dmFinishOpWith(ctx, svc, op, "Delete", args[0], s.flagDMCWAsync, waitForDMOperationNoResource)
 }
 
 func (s *databaseMigrationCmds) runDMCWDescribe(cmd *cobra.Command, args []string) error {

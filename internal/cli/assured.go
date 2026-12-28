@@ -335,6 +335,7 @@ type assuredCmds struct {
 	flagAssuredCloudControlCfg   []string
 	flagAssuredCloudControlFile  string
 	flagAssuredCmekKeyRing       string
+	flagAssuredKajEnrollment     string
 	flagAssuredCmekDedicated     map[string]string
 }
 

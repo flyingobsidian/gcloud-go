@@ -42,8 +42,9 @@ func (s *backupDRCmds) initBackupDr() {
 		for _, sub := range g.subs {
 			sub := sub
 			group.AddCommand(&cobra.Command{
-				Use:   sub,
-				Short: "Not yet implemented",
+				Use:         sub,
+				Short:       "Not yet implemented",
+				Annotations: map[string]string{stubAnnotation: "true"},
 				RunE: func(cmd *cobra.Command, args []string) error {
 					return fmt.Errorf("backup-dr %s %s: not yet implemented", g.name, sub)
 				},

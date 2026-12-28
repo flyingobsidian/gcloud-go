@@ -27,6 +27,8 @@ func setBTRestoreFlags(t *testing.T, grp *bigtableCmds, vals map[string]string) 
 		grp.flagBTTblRestoreEnableAutoBackup = false
 		grp.flagBTTblRestoreAutoBackupRetention = ""
 		grp.flagBTTblRestoreAutoBackupLocations = nil
+		grp.flagBTTblRestoreNoEnableAutoBackup = false
+		grp.flagBTTblRestoreAutoBackupKeepHot = ""
 	}
 }
 
@@ -81,6 +83,21 @@ func TestApplyBTRestoreTableProperties(t *testing.T) {
 			&bigtableadmin.Table{AutomatedBackupPolicy: &bigtableadmin.AutomatedBackupPolicy{
 				RetentionPeriod: "604800s",
 				Locations:       []string{"projects/p/locations/z"},
+			}},
+			"automated_backup_policy",
+		},
+		{
+			"no enable automated backup",
+			map[string]string{"no-enable-automated-backup": "true"},
+			&bigtableadmin.Table{AutomatedBackupPolicy: &bigtableadmin.AutomatedBackupPolicy{Disabled: true}},
+			"automated_backup_policy",
+		},
+		{
+			"keep hot duration",
+			map[string]string{"automated-backup-keep-hot-duration": "24h"},
+			&bigtableadmin.Table{AutomatedBackupPolicy: &bigtableadmin.AutomatedBackupPolicy{
+				RetentionPeriod: "604800s",
+				KeepHotDuration: "86400s",
 			}},
 			"automated_backup_policy",
 		},

@@ -86,7 +86,11 @@ func Main(ctx context.Context, args []string) int {
 	inv.ctx = ctx
 	executed, err := root.ExecuteContextC(ctx)
 	if err != nil {
-		if inv.offerEnableAPI(ctx, err) {
+		retry, enErr := inv.offerEnableAPI(ctx, err)
+		switch {
+		case enErr != nil:
+			err = enErr
+		case retry:
 			executed, err = root.ExecuteContextC(ctx)
 		}
 	}

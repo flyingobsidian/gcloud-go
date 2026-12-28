@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -78,6 +79,31 @@ func ValidatePropertyName(section, key string) error {
 		return fmt.Errorf("invalid property name [%s] in section [%s]", key, section)
 	}
 	return nil
+}
+
+// propertyChoices returns the values gcloud-python accepts for section/key,
+// or nil when gcloud-go doesn't restrict them.
+func propertyChoices(section, key string) []string {
+	if section == "core" && (key == "format" || key == "default_format") {
+		// core/format and core/default_format choices (gcloud-python 594.0.0).
+		return []string{"config", "default", "disable", "flattened", "json", "list", "none", "object", "text"}
+	}
+	return nil
+}
+
+// ValidatePropertyValue returns gcloud-python's error when value is not one
+// of the choices of section/key. Properties without choices accept any value.
+func ValidatePropertyValue(section, key, value string) error {
+	choices := propertyChoices(section, key)
+	if choices == nil || slices.Contains(choices, value) {
+		return nil
+	}
+	quoted := make([]string, len(choices))
+	for i, c := range choices {
+		quoted[i] = "'" + c + "'"
+	}
+	return fmt.Errorf("Invalid value for property [%s/%s]: [%s] is not one of [%s].",
+		section, key, value, strings.Join(quoted, ", "))
 }
 
 // editActiveConfig validates section/key, applies edit to the active

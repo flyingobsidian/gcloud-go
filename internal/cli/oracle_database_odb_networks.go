@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"github.com/spf13/cobra"
-	oracledatabase "google.golang.org/api/oracledatabase/v1"
 )
 
 // --- gcloud oracle-database odb-networks (#1276) ---
@@ -33,25 +32,7 @@ func (s *oracleDatabaseCmds) oracleOdbNetName(id string) (string, error) {
 }
 
 func (s *oracleDatabaseCmds) runOracleOdbNetCreate(cmd *cobra.Command, args []string) error {
-	parent, err := s.odbLocationParent(s.flagOdbNetLocation)
-	if err != nil {
-		return err
-	}
-	body := &oracledatabase.OdbNetwork{}
-	if err := loadYAMLOrJSONInto(s.flagOdbNetConfigFile, body); err != nil {
-		return err
-	}
-	ctx := cmd.Context()
-	svc, err := s.inv.clients().OracleDatabase(ctx)
-	if err != nil {
-		return err
-	}
-	op, err := svc.Projects.Locations.OdbNetworks.Create(parent, body).OdbNetworkId(args[0]).Context(ctx).Do()
-	if err != nil {
-		return fmt.Errorf("creating ODB network: %w", err)
-	}
-	fmt.Fprintf(s.inv.stdout, "Create ODB network [%s] initiated (operation: %s).\n", args[0], op.Name)
-	return emitFormattedTo(s.inv.stdout, op, s.flagOdbNetFormat)
+	return s.odbRawCreate(cmd, odbRawCreateTargets()["odb-networks"], s.flagOdbNetLocation, s.flagOdbNetConfigFile, s.flagOdbNetFormat, args[0], "ODB network")
 }
 
 func (s *oracleDatabaseCmds) runOracleOdbNetDelete(cmd *cobra.Command, args []string) error {
@@ -73,54 +54,9 @@ func (s *oracleDatabaseCmds) runOracleOdbNetDelete(cmd *cobra.Command, args []st
 }
 
 func (s *oracleDatabaseCmds) runOracleOdbNetDescribe(cmd *cobra.Command, args []string) error {
-	name, err := s.oracleOdbNetName(args[0])
-	if err != nil {
-		return err
-	}
-	ctx := cmd.Context()
-	svc, err := s.inv.clients().OracleDatabase(ctx)
-	if err != nil {
-		return err
-	}
-	got, err := svc.Projects.Locations.OdbNetworks.Get(name).Context(ctx).Do()
-	if err != nil {
-		return fmt.Errorf("describing ODB network: %w", err)
-	}
-	return emitFormattedTo(s.inv.stdout, got, s.flagOdbNetFormat)
+	return s.odbRawDescribe(cmd.Context(), odbRawCreateTargets()["odb-networks"], s.flagOdbNetLocation, args[0], s.flagOdbNetFormat)
 }
 
 func (s *oracleDatabaseCmds) runOracleOdbNetList(cmd *cobra.Command, args []string) error {
-	parent, err := s.odbLocationParent(s.flagOdbNetLocation)
-	if err != nil {
-		return err
-	}
-	ctx := cmd.Context()
-	svc, err := s.inv.clients().OracleDatabase(ctx)
-	if err != nil {
-		return err
-	}
-	var all []*oracledatabase.OdbNetwork
-	pageToken := ""
-	for {
-		call := svc.Projects.Locations.OdbNetworks.List(parent).Context(ctx)
-		if s.flagOdbNetPageSize > 0 {
-			call = call.PageSize(s.flagOdbNetPageSize)
-		}
-		if s.flagOdbNetFilter != "" {
-			call = call.Filter(s.flagOdbNetFilter)
-		}
-		if pageToken != "" {
-			call = call.PageToken(pageToken)
-		}
-		resp, err := call.Do()
-		if err != nil {
-			return fmt.Errorf("listing ODB networks: %w", err)
-		}
-		all = append(all, resp.OdbNetworks...)
-		if resp.NextPageToken == "" {
-			break
-		}
-		pageToken = resp.NextPageToken
-	}
-	return emitFormattedTo(s.inv.stdout, all, s.flagOdbNetFormat)
+	return s.odbRawListTarget(cmd.Context(), odbRawCreateTargets()["odb-networks"], s.flagOdbNetLocation, s.flagOdbNetFilter, s.flagOdbNetPageSize, s.flagOdbNetFormat)
 }

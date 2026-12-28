@@ -80,7 +80,7 @@ func (s *runCmds) runSvcDelete(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunServicesRegion)
+	svc, err := s.runV2(ctx, s.flagRunServicesRegion)
 	if err != nil {
 		return err
 	}
@@ -98,7 +98,7 @@ func (s *runCmds) runSvcDescribe(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunServicesRegion)
+	svc, err := s.runV2(ctx, s.flagRunServicesRegion)
 	if err != nil {
 		return err
 	}
@@ -116,7 +116,10 @@ func (s *runCmds) runSvcList(cmd *cobra.Command, args []string) error {
 	}
 	ctx := cmd.Context()
 	if s.flagRunServicesRegion == "" {
-		v1, err := s.inv.clients().RunV1(ctx, "")
+		if err := s.runRequireRegionForList(); err != nil {
+			return err
+		}
+		v1, err := s.runV1(ctx, "")
 		if err != nil {
 			return err
 		}
@@ -126,7 +129,7 @@ func (s *runCmds) runSvcList(cmd *cobra.Command, args []string) error {
 		}
 		return emitFormattedTo(s.inv.stdout, all, s.flagRunServicesFormat)
 	}
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunServicesRegion)
+	svc, err := s.runV2(ctx, s.flagRunServicesRegion)
 	if err != nil {
 		return err
 	}
@@ -167,7 +170,7 @@ func (s *runCmds) runSvcReplace(cmd *cobra.Command, args []string) error {
 	}
 	body.Name = s.runSvcName(project, args[0])
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunServicesRegion)
+	svc, err := s.runV2(ctx, s.flagRunServicesRegion)
 	if err != nil {
 		return err
 	}
@@ -195,7 +198,7 @@ func (s *runCmds) runSvcUpdate(cmd *cobra.Command, args []string) error {
 	}
 	body.Name = s.runSvcName(project, args[0])
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunServicesRegion)
+	svc, err := s.runV2(ctx, s.flagRunServicesRegion)
 	if err != nil {
 		return err
 	}
@@ -220,7 +223,7 @@ func (s *runCmds) runSvcUpdateTraffic(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunServicesRegion)
+	svc, err := s.runV2(ctx, s.flagRunServicesRegion)
 	if err != nil {
 		return err
 	}
@@ -333,7 +336,7 @@ func (s *runCmds) runSvcProxy(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunServicesRegion)
+	svc, err := s.runV2(ctx, s.flagRunServicesRegion)
 	if err != nil {
 		return err
 	}
@@ -408,7 +411,7 @@ func (s *runCmds) runSvcGetIam(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunServicesRegion)
+	svc, err := s.runV2(ctx, s.flagRunServicesRegion)
 	if err != nil {
 		return err
 	}
@@ -431,7 +434,7 @@ func (s *runCmds) runSvcSetIam(cmd *cobra.Command, args []string) error {
 	}
 	policy.Version = 3
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunServicesRegion)
+	svc, err := s.runV2(ctx, s.flagRunServicesRegion)
 	if err != nil {
 		return err
 	}
@@ -450,7 +453,7 @@ func (s *runCmds) runSvcAddIam(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunServicesRegion)
+	svc, err := s.runV2(ctx, s.flagRunServicesRegion)
 	if err != nil {
 		return err
 	}
@@ -478,7 +481,7 @@ func (s *runCmds) runSvcRemoveIam(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	ctx := cmd.Context()
-	svc, err := s.inv.clients().RunV2(ctx, s.flagRunServicesRegion)
+	svc, err := s.runV2(ctx, s.flagRunServicesRegion)
 	if err != nil {
 		return err
 	}

@@ -23,6 +23,9 @@ func (s *configCmds) initConfig() {
 
 func (s *configCmds) runConfigSet(cmd *cobra.Command, args []string) error {
 	section, key := parseProperty(args[0])
+	if err := config.ValidatePropertyValue(section, key, args[1]); err != nil {
+		return err
+	}
 	if err := s.inv.env.SetProperty(section, key, args[1]); err != nil {
 		return fmt.Errorf("setting property: %w", err)
 	}

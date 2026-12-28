@@ -1,0 +1,957 @@
+access-context-manager authorized-orgs create
+access-context-manager authorized-orgs delete
+access-context-manager levels create
+access-context-manager levels delete
+access-context-manager perimeters create
+access-context-manager perimeters delete
+access-context-manager policies create
+active-directory domains backups create
+active-directory domains backups delete
+active-directory domains backups update
+active-directory domains create
+active-directory domains delete
+active-directory domains extend-schema
+active-directory domains migration disable
+active-directory domains migration enable
+active-directory domains restore
+active-directory domains trusts create
+active-directory domains trusts delete
+active-directory domains trusts update
+active-directory domains trusts validate-state
+active-directory domains update
+active-directory domains update-ldaps-settings
+active-directory peerings create
+active-directory peerings delete
+active-directory peerings update
+agent-registry agents update
+agent-registry ai-applications agents create
+agent-registry ai-applications agents delete
+agent-registry ai-applications create
+agent-registry ai-applications delete
+agent-registry ai-applications endpoints create
+agent-registry ai-applications endpoints delete
+agent-registry ai-applications mcp-servers create
+agent-registry ai-applications mcp-servers delete
+agent-registry ai-applications update
+agent-registry bindings create
+agent-registry bindings delete
+agent-registry bindings update
+agent-registry endpoints update
+agent-registry mcp-servers update
+agent-registry operations wait
+agent-registry services create
+agent-registry services delete
+agent-registry services update
+agent-registry skill-encryption-spec update
+agent-registry skills create
+agent-registry skills delete
+agent-registry skills revisions create
+agent-registry skills revisions delete
+agent-registry skills update
+ai semantic-governance-policies create
+ai semantic-governance-policies delete
+ai semantic-governance-policies update
+ai semantic-governance-policy-engine deprovision
+ai semantic-governance-policy-engine update
+ai task-stores create
+ai task-stores delete
+ai task-stores update
+anthos config controller delete
+apihub addons manage-config
+apihub api-hub-instances create
+apihub api-hub-instances delete
+apihub locations configure-and-deploy-server
+apihub operations wait
+apihub plugins delete
+apihub plugins instances create
+apihub plugins instances delete
+app-optimize operations wait
+app-optimize reports create
+artifacts files delete
+artifacts packages delete
+artifacts repositories create
+artifacts repositories delete
+artifacts repositories reconcile
+artifacts versions delete
+authz-toolkit policies delete
+authz-toolkit policies import
+authz-toolkit target-associations delete
+authz-toolkit target-associations import
+backup-dr auto-protection-bindings create
+backup-dr auto-protection-policies delete
+backup-dr backup-insight-plans create
+backup-dr backup-insight-plans delete
+backup-dr backup-insight-plans link-dataset
+backup-dr backup-insight-plans unlink-dataset
+backup-dr backups purge-insights
+beyondcorp security-gateways applications create
+beyondcorp security-gateways applications delete
+beyondcorp security-gateways applications update
+beyondcorp security-gateways create
+beyondcorp security-gateways delete
+beyondcorp security-gateways update
+bigtable authorized-views create
+bigtable authorized-views update
+bigtable backups create
+bigtable instances tables undelete
+bigtable instances tables update
+bigtable schema-bundles create
+bigtable schema-bundles update
+blockchain-node-engine nodes create
+blockchain-node-engine nodes delete
+blockchain-validator blockchain-validator-configs create
+blockchain-validator blockchain-validator-configs delete
+blockchain-validator blockchain-validator-configs update
+blockchain-validator operations wait
+bms instances disable-hyperthreading
+bms instances disable-serial-console
+bms instances enable-hyperthreading
+bms instances enable-serial-console
+bms instances reset
+bms instances start
+bms instances stop
+bms operations wait
+builds connections create bitbucket-cloud
+builds connections create bitbucket-data-center
+builds connections create github
+builds connections create github-enterprise
+builds connections create gitlab
+builds connections delete
+builds connections update bitbucket-cloud
+builds connections update bitbucket-data-center
+builds connections update github
+builds connections update github-enterprise
+builds connections update gitlab
+builds pipeline-runs cancel
+builds pipelines delete
+builds pipelines triggers apply
+builds pipelines triggers delete
+builds repositories create
+builds repositories delete
+certificate-manager dns-authorizations create
+certificate-manager dns-authorizations delete
+certificate-manager dns-authorizations update
+certificate-manager issuance-configs create
+certificate-manager issuance-configs delete
+certificate-manager issuance-configs update
+certificate-manager trust-configs create
+certificate-manager trust-configs delete
+certificate-manager trust-configs import
+certificate-manager trust-configs update
+cluster-director clusters delete
+cluster-director clusters import
+compliance-manager framework-deployments create
+compliance-manager framework-deployments delete
+compliance-manager framework-deployments update
+compliance-manager operations wait
+compute accelerator-pod-controllers create
+compute accelerator-pod-controllers delete
+compute composite-health-checks create
+compute composite-health-checks delete
+compute composite-health-checks update
+compute future-reservations cancel
+compute future-reservations delete
+compute ha-controllers delete
+compute ha-controllers failover
+compute ha-controllers update
+compute health-aggregation-policies create
+compute health-aggregation-policies delete
+compute health-aggregation-policies update
+compute health-sources create
+compute health-sources delete
+compute health-sources update
+compute networks vpc-access connectors create
+compute networks vpc-access connectors delete
+compute networks vpc-access connectors update
+compute os-config os-policy-assignments create
+compute os-config os-policy-assignments delete
+compute os-config os-policy-assignments update
+compute os-config policy-orchestrators create
+compute os-config policy-orchestrators delete
+compute os-config policy-orchestrators update
+compute reservations delete
+compute storage-pools create
+compute storage-pools delete
+compute storage-pools update
+compute target-https-proxies set-quic-override
+compute tpus queued-resources create
+compute tpus queued-resources delete
+compute tpus queued-resources perform-maintenance
+compute tpus queued-resources reset
+compute tpus tpu-vm create
+compute tpus tpu-vm delete
+compute tpus tpu-vm perform-maintenance
+compute tpus tpu-vm simulate-maintenance-event
+compute tpus tpu-vm start
+compute tpus tpu-vm stop
+compute tpus tpu-vm update
+container backup-restore backup-channels create
+container backup-restore backup-channels delete
+container backup-restore backup-channels update
+container backup-restore backup-plans create
+container backup-restore backup-plans delete
+container backup-restore backup-plans update
+container backup-restore backups delete
+container backup-restore backups update
+container backup-restore restore-channels create
+container backup-restore restore-channels delete
+container backup-restore restore-channels update
+container backup-restore restore-plans create
+container backup-restore restore-plans delete
+container backup-restore restore-plans update
+container backup-restore restores delete
+container backup-restore restores update
+container fleet memberships create
+container fleet memberships delete
+container fleet scopes create
+container fleet scopes delete
+datalineage processes delete
+datalineage runs delete
+dataplex aspect-types delete
+dataplex assets delete
+dataplex data-products create
+dataplex data-products data-assets create
+dataplex data-products data-assets delete
+dataplex data-products data-assets update
+dataplex data-products delete
+dataplex data-products update
+dataplex datascan delete
+dataplex datascans delete
+dataplex entry-groups delete
+dataplex entry-types delete
+dataplex glossaries delete
+dataplex lakes delete
+dataplex tasks create
+dataplex tasks delete
+dataplex tasks update
+dataplex zones delete
+dataproc-gdc instances delete
+dataproc-gdc operations wait
+dataproc-gdc service-instances create
+dataproc-gdc service-instances delete
+dataproc-gdc service-instances spark-applications delete
+deploy custom-target-types delete
+deploy delivery-pipelines delete
+deploy deploy-policies delete
+design-center operations wait
+design-center spaces application-templates export
+design-center spaces application-templates revisions export
+design-center spaces application-templates snapshot
+design-center spaces applications delete
+design-center spaces applications export
+design-center spaces catalogs delete
+design-center spaces catalogs shares create
+design-center spaces catalogs shares delete
+design-center spaces catalogs shares sync
+design-center spaces catalogs templates delete
+design-center spaces catalogs templates revisions delete
+developer-connect account-connectors create
+developer-connect account-connectors delete
+developer-connect account-connectors update
+developer-connect connections create
+developer-connect connections delete
+developer-connect connections git-repository-links create
+developer-connect connections git-repository-links delete
+developer-connect connections update
+developer-connect insights-configs delete
+developer-connect operations wait
+dialogflow agent export
+dialogflow agent import
+dialogflow agent train
+edge-cache keysets create
+edge-cache keysets delete
+edge-cache keysets import
+edge-cache keysets update
+edge-cache origins create
+edge-cache origins delete
+edge-cache origins import
+edge-cache origins update
+edge-cache services delete
+edge-cache services import
+edge-cache services update
+edge-cloud api-keys create
+edge-cloud api-keys delete
+edge-cloud container clusters delete
+edge-cloud container clusters node-pools delete
+edge-cloud container clusters update
+edge-cloud container operations wait
+edge-cloud identity-providers create
+edge-cloud identity-providers delete
+edge-cloud networking interconnects attachments dedicated create
+edge-cloud networking interconnects attachments delete
+edge-cloud networking networks create
+edge-cloud networking networks delete
+edge-cloud networking operations wait
+edge-cloud networking routers create
+edge-cloud networking routers delete
+edge-cloud networking routes create
+edge-cloud networking routes delete
+edge-cloud networking subnets create
+edge-cloud networking subnets delete
+edge-cloud projects disable
+edge-cloud projects enable
+edge-cloud service-accounts create
+edge-cloud service-accounts delete
+edge-cloud services disable
+edge-cloud services enable
+filestore backups create
+filestore backups delete
+filestore backups update
+filestore instances pause-replica
+filestore instances promote-replica
+filestore instances restore
+filestore instances resume-replica
+filestore instances revert
+filestore instances snapshots create
+filestore instances snapshots delete
+filestore instances snapshots update
+filestore snapshots create
+filestore snapshots delete
+filestore snapshots update
+firebase-data-connect services connectors create
+firebase-data-connect services connectors delete
+firebase-data-connect services connectors update
+firebase-data-connect services create
+firebase-data-connect services delete
+firebase-data-connect services schemas create
+firebase-data-connect services schemas delete
+firebase-data-connect services schemas update
+firebase-data-connect services update
+firestore databases update
+firestore fields ttls update
+firestore indexes fields update
+gemini code-repository-indexes create
+gemini code-repository-indexes delete
+gemini code-repository-indexes repository-groups create
+gemini code-repository-indexes repository-groups delete
+gemini code-repository-indexes repository-groups update
+gemini code-repository-indexes update
+gemini code-tools-settings setting-bindings create
+gemini code-tools-settings setting-bindings delete
+gemini code-tools-settings setting-bindings update
+gemini data-sharing-with-google-settings setting-bindings create
+gemini data-sharing-with-google-settings setting-bindings delete
+gemini data-sharing-with-google-settings setting-bindings update
+gemini gda-observability-settings setting-bindings create
+gemini gda-observability-settings setting-bindings delete
+gemini gda-observability-settings setting-bindings update
+gemini gemini-gcp-enablement-settings setting-bindings create
+gemini gemini-gcp-enablement-settings setting-bindings delete
+gemini gemini-gcp-enablement-settings setting-bindings update
+gemini gibq-observability-settings setting-bindings create
+gemini gibq-observability-settings setting-bindings delete
+gemini gibq-observability-settings setting-bindings update
+gemini logging-settings setting-bindings create
+gemini logging-settings setting-bindings delete
+gemini logging-settings setting-bindings update
+gemini operations wait
+gemini release-channel-settings setting-bindings create
+gemini release-channel-settings setting-bindings delete
+gemini release-channel-settings setting-bindings update
+healthcare consent-stores query-accessible-data
+healthcare datasets create
+healthcare datasets deidentify
+healthcare dicom-stores deidentify
+healthcare dicom-stores export bq
+healthcare dicom-stores export gcs
+healthcare dicom-stores import gcs
+healthcare fhir-stores deidentify
+healthcare fhir-stores export bq
+healthcare fhir-stores export gcs
+healthcare fhir-stores import gcs
+healthcare hl7v2-stores export gcs
+healthcare hl7v2-stores import gcs
+iam access-policies create
+iam access-policies delete
+iam access-policies update
+iam policy-bindings create
+iam policy-bindings delete
+iam policy-bindings update
+iam principal-access-boundary-policies create
+iam principal-access-boundary-policies delete
+iam principal-access-boundary-policies update
+iam regional-access-boundary-policies create
+iam regional-access-boundary-policies delete
+iam regional-access-boundary-policies update
+iam workforce-pools delete
+iam workforce-pools providers create-oidc
+iam workforce-pools providers create-saml
+iam workforce-pools providers create-workspace-link
+iam workforce-pools providers delete
+iam workforce-pools providers keys create
+iam workforce-pools providers keys delete
+iam workforce-pools providers keys undelete
+iam workforce-pools providers undelete
+iam workforce-pools providers update-oidc
+iam workforce-pools providers update-saml
+iam workforce-pools subjects delete
+iam workforce-pools subjects revoke-sessions
+iam workforce-pools subjects undelete
+iam workforce-pools undelete
+iam workforce-pools update
+iam workload-identity-pools managed-identities create
+iam workload-identity-pools managed-identities delete
+iam workload-identity-pools managed-identities undelete
+iam workload-identity-pools managed-identities update
+iam workload-identity-pools managed-identities workload-sources delete
+iam workload-identity-pools namespaces create
+iam workload-identity-pools namespaces delete
+iam workload-identity-pools namespaces undelete
+iam workload-identity-pools namespaces update
+iam workload-identity-pools namespaces workload-sources delete
+iam workload-identity-pools providers keys create
+iam workload-identity-pools providers keys delete
+iam workload-identity-pools providers keys undelete
+immersive-stream xr contents build
+immersive-stream xr contents create
+immersive-stream xr contents delete
+immersive-stream xr contents update
+immersive-stream xr instances delete
+immersive-stream xr operations wait
+infra-manager automigrationconfig disable-auto-migration
+infra-manager automigrationconfig enable-auto-migration
+infra-manager deployments delete
+infra-manager previews delete
+infra-manager warm-pools create
+infra-manager warm-pools delete
+infra-manager warm-pools update
+looker backups delete
+looker instances create
+looker instances delete
+looker instances restart
+looker instances restore
+looker instances update
+lustre instances create
+lustre instances delete
+lustre instances directory-policies create
+lustre instances directory-policies delete
+lustre instances export-data
+lustre instances import-data
+lustre instances mirrors create
+lustre instances mirrors delete
+lustre instances mirrors update
+lustre instances reschedule-maintenance
+lustre instances update
+lustre operations wait
+managed-kafka clusters create
+managed-kafka clusters delete
+managed-kafka clusters update
+managed-kafka connect-clusters create
+managed-kafka connect-clusters delete
+managed-kafka connect-clusters update
+memcache instances apply-parameters
+memcache instances apply-software-update
+memcache instances create
+memcache instances delete
+memcache instances reschedule-maintenance
+memcache instances update
+memcache instances upgrade
+memorystore acl-policies delete
+memorystore acl-policies update
+memorystore backup-collections backups delete
+memorystore backup-collections backups export
+memorystore instances backup
+memorystore instances create
+memorystore instances create-token-auth-user
+memorystore instances delete
+memorystore instances finish-migration
+memorystore instances reschedule-maintenance
+memorystore instances start-migration
+memorystore instances token-auth-users auth-tokens delete
+memorystore instances token-auth-users create-auth-token
+memorystore instances token-auth-users delete
+memorystore instances update
+meridian operations wait
+meridian workspaces aggcurves batch-create
+meridian workspaces aggcurves batch-trigger
+meridian workspaces aggcurves create
+meridian workspaces aggcurves trigger
+meridian workspaces create
+meridian workspaces datasets batch-create
+meridian workspaces datasets batch-delete
+meridian workspaces datasets batch-update
+meridian workspaces datasets batch-validate
+meridian workspaces datasets create
+meridian workspaces datasets delete
+meridian workspaces datasets models artifacts batch-create
+meridian workspaces datasets models artifacts create
+meridian workspaces datasets models batch-create
+meridian workspaces datasets models batch-train
+meridian workspaces datasets models create
+meridian workspaces datasets models delete
+meridian workspaces datasets models infer
+meridian workspaces datasets models run-model-scenario-planning
+meridian workspaces datasets models train
+meridian workspaces datasets models update
+meridian workspaces datasets update
+meridian workspaces datasets validate
+meridian workspaces delete
+meridian workspaces generate-datasets
+meridian workspaces update
+metastore federations create
+metastore federations update
+metastore operations wait
+metastore services alter-metadata-resource-location
+metastore services alter-table-properties
+metastore services backups create
+metastore services backups delete
+metastore services create
+metastore services export gcs
+metastore services import gcs
+metastore services imports create
+metastore services imports update
+metastore services migrations cancel
+metastore services migrations complete
+metastore services migrations delete
+metastore services migrations start
+metastore services move-table-to-database
+metastore services restore
+metastore services update
+ml speech operations wait
+ml video detect-explicit-content
+ml video detect-labels
+ml video detect-object
+ml video detect-shot-changes
+ml video detect-text
+ml video operations wait
+ml video transcribe-speech
+ml vision product-search product-sets import
+mldiagnostics machine-learning-run create
+mldiagnostics machine-learning-run delete
+mldiagnostics machine-learning-run start-continuous-profiling
+mldiagnostics machine-learning-run stop-continuous-profiling
+mldiagnostics machine-learning-run update
+mldiagnostics profiler-session capture
+network-connectivity hubs create
+network-connectivity hubs delete
+network-connectivity interconnects macsec-key-groups create
+network-connectivity interconnects macsec-key-groups delete
+network-connectivity interconnects macsec-key-groups update
+network-connectivity internal-ranges create
+network-connectivity internal-ranges delete
+network-connectivity internal-ranges update
+network-connectivity multicloud-data-transfer-configs create
+network-connectivity multicloud-data-transfer-configs delete
+network-connectivity multicloud-data-transfer-configs destinations create
+network-connectivity multicloud-data-transfer-configs destinations delete
+network-connectivity multicloud-data-transfer-configs destinations update
+network-connectivity multicloud-data-transfer-configs update
+network-connectivity policy-based-routes create
+network-connectivity policy-based-routes delete
+network-connectivity regional-endpoints create
+network-connectivity regional-endpoints delete
+network-connectivity service-connection-policies create
+network-connectivity service-connection-policies delete
+network-connectivity service-connection-policies update
+network-connectivity spokes create
+network-connectivity spokes gateways advertised-routes create
+network-connectivity spokes gateways advertised-routes delete
+network-connectivity spokes gateways update
+network-connectivity spokes linked-interconnect-attachments create
+network-connectivity spokes linked-interconnect-attachments update
+network-connectivity spokes linked-router-appliances create
+network-connectivity spokes linked-router-appliances update
+network-connectivity spokes linked-vpn-tunnels create
+network-connectivity spokes linked-vpn-tunnels update
+network-connectivity spokes update
+network-connectivity transports create
+network-connectivity transports delete
+network-connectivity transports update
+network-management connectivity-tests create
+network-management connectivity-tests delete
+network-management connectivity-tests rerun
+network-management connectivity-tests update
+network-management hstprof collection-tasks create
+network-management hstprof collection-tasks delete
+network-management network-monitoring-providers create
+network-management network-monitoring-providers delete
+network-management vpc-flow-logs-configs create
+network-management vpc-flow-logs-configs delete
+network-management vpc-flow-logs-configs update
+network-security address-groups add-items
+network-security address-groups clone-items
+network-security address-groups create
+network-security address-groups delete
+network-security address-groups remove-items
+network-security address-groups update
+network-security authorization-policies delete
+network-security authorization-policies import
+network-security authz-policies delete
+network-security authz-policies import
+network-security backend-authentication-configs create
+network-security backend-authentication-configs delete
+network-security backend-authentication-configs import
+network-security client-tls-policies delete
+network-security client-tls-policies import
+network-security cost-per-token-policies create
+network-security cost-per-token-policies delete
+network-security cost-per-token-policies import
+network-security cost-per-token-policies update
+network-security gateway-security-policies delete
+network-security gateway-security-policies import
+network-security gateway-security-policies rules delete
+network-security gateway-security-policies rules import
+network-security mirroring-endpoints create
+network-security mirroring-endpoints delete
+network-security mirroring-endpoints update
+network-security operations wait
+network-security org-address-groups add-items
+network-security org-address-groups clone-items
+network-security org-address-groups create
+network-security org-address-groups delete
+network-security org-address-groups remove-items
+network-security org-address-groups update
+network-security rate-limit-policies create
+network-security rate-limit-policies delete
+network-security rate-limit-policies import
+network-security rate-limit-policies update
+network-security secure-access-connect attachments create
+network-security secure-access-connect attachments delete
+network-security secure-access-connect realms create
+network-security secure-access-connect realms delete
+network-security secure-service-edge partner environments add-dns-peering-zone
+network-security secure-service-edge partner environments create
+network-security secure-service-edge partner environments delete
+network-security secure-service-edge partner environments remove-dns-peering-zone
+network-security secure-service-edge partner gateways create
+network-security secure-service-edge partner gateways delete
+network-security secure-service-edge partner gateways update
+network-security secure-service-edge partner realms create
+network-security secure-service-edge partner realms delete
+network-security server-tls-policies create
+network-security server-tls-policies delete
+network-security server-tls-policies import
+network-security server-tls-policies update
+network-security tls-inspection-policies delete
+network-security tls-inspection-policies import
+network-security token-aggregation-policies create
+network-security token-aggregation-policies delete
+network-security token-aggregation-policies import
+network-security token-aggregation-policies update
+network-security token-budget-policies create
+network-security token-budget-policies delete
+network-security token-budget-policies import
+network-security token-budget-policies update
+network-security ull-mirroring-collectors create
+network-security ull-mirroring-collectors delete
+network-security ull-mirroring-collectors disable
+network-security ull-mirroring-collectors enable
+network-security ull-mirroring-collectors rules create
+network-security ull-mirroring-collectors rules delete
+network-security ull-mirroring-collectors rules update
+network-security ull-mirroring-collectors update
+network-security ull-mirroring-engines create
+network-security ull-mirroring-engines delete
+network-security ull-mirroring-engines update
+network-security url-lists delete
+network-security url-lists import
+network-services agent-connectivity-templates delete
+network-services agent-connectivity-templates import
+network-services agent-gateways delete
+network-services agent-gateways import
+network-services egress-routings create
+network-services egress-routings delete
+network-services egress-routings update
+network-services endpoint-policies delete
+network-services endpoint-policies import
+network-services express-links create
+network-services express-links delete
+network-services express-links import
+network-services express-links update
+network-services gateways delete
+network-services gateways import
+network-services grpc-routes delete
+network-services grpc-routes import
+network-services http-filters delete
+network-services http-filters import
+network-services http-routes delete
+network-services http-routes import
+network-services mcp-transcoders create
+network-services mcp-transcoders delete
+network-services mcp-transcoders refresh
+network-services mcp-transcoders update
+network-services meshes delete
+network-services meshes import
+network-services multicast-consumer-associations create
+network-services multicast-consumer-associations delete
+network-services multicast-consumer-associations update
+network-services multicast-domain-activations create
+network-services multicast-domain-activations delete
+network-services multicast-domain-activations update
+network-services multicast-domain-groups create
+network-services multicast-domain-groups delete
+network-services multicast-domain-groups update
+network-services multicast-domains create
+network-services multicast-domains delete
+network-services multicast-domains update
+network-services multicast-group-consumer-activations create
+network-services multicast-group-consumer-activations delete
+network-services multicast-group-consumer-activations update
+network-services multicast-group-producer-activations create
+network-services multicast-group-producer-activations delete
+network-services multicast-group-producer-activations update
+network-services multicast-group-range-activations create
+network-services multicast-group-range-activations delete
+network-services multicast-group-range-activations update
+network-services multicast-group-ranges create
+network-services multicast-group-ranges delete
+network-services multicast-group-ranges update
+network-services multicast-producer-associations create
+network-services multicast-producer-associations delete
+network-services multicast-producer-associations update
+network-services observability-policies delete
+network-services observability-policies import
+network-services operations wait
+network-services regional-multicast-consumer-associations create
+network-services regional-multicast-consumer-associations delete
+network-services regional-multicast-consumer-associations update
+network-services regional-multicast-domain-activations create
+network-services regional-multicast-domain-activations delete
+network-services regional-multicast-domain-activations update
+network-services regional-multicast-group-consumer-activations create
+network-services regional-multicast-group-consumer-activations delete
+network-services regional-multicast-group-consumer-activations update
+network-services regional-multicast-group-producer-activations create
+network-services regional-multicast-group-producer-activations delete
+network-services regional-multicast-group-producer-activations update
+network-services regional-multicast-group-range-activations create
+network-services regional-multicast-group-range-activations delete
+network-services regional-multicast-group-range-activations update
+network-services regional-multicast-producer-associations create
+network-services regional-multicast-producer-associations delete
+network-services regional-multicast-producer-associations update
+network-services registered-clusters create
+network-services registered-clusters delete
+network-services registered-clusters update
+network-services service-bindings create
+network-services service-bindings delete
+network-services service-bindings import
+network-services service-bindings update
+network-services service-lb-policies create
+network-services service-lb-policies delete
+network-services service-lb-policies import
+network-services service-lb-policies update
+network-services tcp-routes delete
+network-services tcp-routes import
+network-services telemetry-policies delete
+network-services telemetry-policies import
+network-services tls-routes delete
+network-services tls-routes import
+number-registry custom-ranges create
+number-registry custom-ranges delete
+number-registry custom-ranges update
+number-registry ipam-admin-scopes cleanup
+number-registry ipam-admin-scopes create
+number-registry ipam-admin-scopes delete
+number-registry ipam-admin-scopes disable
+number-registry ipam-admin-scopes update
+number-registry operations wait
+number-registry org-number-registries create
+number-registry org-number-registries delete
+number-registry realms create
+number-registry realms delete
+number-registry realms update
+number-registry registry-books create
+number-registry registry-books delete
+number-registry registry-books update
+observability buckets create
+observability buckets datasets links create
+observability buckets datasets links delete
+observability buckets datasets links update
+observability buckets update
+observability settings update
+oracle-database autonomous-databases change-disaster-recovery-config
+oracle-database autonomous-databases create
+oracle-database autonomous-databases delete
+oracle-database autonomous-databases failover
+oracle-database autonomous-databases refresh
+oracle-database autonomous-databases restart
+oracle-database autonomous-databases restore
+oracle-database autonomous-databases start
+oracle-database autonomous-databases stop
+oracle-database autonomous-databases switchover
+oracle-database autonomous-databases update
+oracle-database cloud-exadata-infrastructures configure-exascale
+oracle-database cloud-exadata-infrastructures create
+oracle-database cloud-exadata-infrastructures delete
+oracle-database cloud-exadata-infrastructures update
+oracle-database cloud-vm-clusters create
+oracle-database cloud-vm-clusters delete
+oracle-database cloud-vm-clusters disable-identity-connector
+oracle-database cloud-vm-clusters enable-identity-connector
+oracle-database cloud-vm-clusters update
+oracle-database database-connections create
+oracle-database database-connections delete
+oracle-database database-connections update
+oracle-database db-systems create
+oracle-database db-systems delete
+oracle-database db-systems update
+oracle-database exadb-vm-clusters create
+oracle-database exadb-vm-clusters delete
+oracle-database exadb-vm-clusters disable-identity-connector
+oracle-database exadb-vm-clusters enable-identity-connector
+oracle-database exadb-vm-clusters remove-virtual-machine
+oracle-database exadb-vm-clusters update
+oracle-database exascale-db-storage-vaults create
+oracle-database exascale-db-storage-vaults delete
+oracle-database exascale-db-storage-vaults update
+oracle-database goldengate-connection-assignments create
+oracle-database goldengate-connection-assignments delete
+oracle-database goldengate-connection-assignments update
+oracle-database goldengate-connections create
+oracle-database goldengate-connections delete
+oracle-database goldengate-connections update
+oracle-database goldengate-deployments create
+oracle-database goldengate-deployments delete
+oracle-database goldengate-deployments start
+oracle-database goldengate-deployments stop
+oracle-database goldengate-deployments update
+oracle-database odb-networks create
+oracle-database odb-networks delete
+oracle-database odb-networks odb-dns-zones create
+oracle-database odb-networks odb-dns-zones delete
+oracle-database odb-networks odb-dns-zones update
+oracle-database odb-networks odb-subnets create
+oracle-database odb-networks odb-subnets delete
+oracle-database odb-networks odb-subnets update
+oracle-database odb-networks update
+oracle-database operations wait
+oracle-database service-integrations create
+oracle-database service-integrations delete
+orglifecycle managed-organizations create
+orglifecycle managed-organizations delete
+orglifecycle managed-organizations undelete
+orglifecycle managed-organizations update
+orglifecycle operations wait
+pam entitlements create
+pam entitlements delete
+pam entitlements update
+pam grants revoke
+pam operations wait
+pam settings update
+pubsub lite-subscriptions seek
+rate-limiting cost-per-token-policies create
+rate-limiting cost-per-token-policies delete
+rate-limiting cost-per-token-policies import
+rate-limiting cost-per-token-policies update
+rate-limiting operations wait
+rate-limiting token-aggregation-policies create
+rate-limiting token-aggregation-policies delete
+rate-limiting token-aggregation-policies import
+rate-limiting token-aggregation-policies update
+rate-limiting token-budget-policies create
+rate-limiting token-budget-policies delete
+rate-limiting token-budget-policies import
+rate-limiting token-budget-policies update
+redis acl-policies delete
+redis acl-policies update
+redis clusters add-cluster-endpoints
+redis clusters backups delete
+redis clusters backups export
+redis clusters create
+redis clusters create-backup
+redis clusters create-token-auth-user
+redis clusters delete
+redis clusters detach
+redis clusters detach-secondaries
+redis clusters remove-cluster-endpoints
+redis clusters reschedule-maintenance
+redis clusters switchover
+redis clusters token-auth-users auth-tokens delete
+redis clusters token-auth-users create-auth-token
+redis clusters token-auth-users delete
+redis clusters update
+redis instances create
+redis instances delete
+redis instances export
+redis instances failover
+redis instances import
+redis instances reschedule-maintenance
+redis instances update
+redis instances upgrade
+remote-build-execution instances create
+remote-build-execution instances delete
+remote-build-execution instances delete-drained-zones
+remote-build-execution instances delete-feature-policy
+remote-build-execution instances set-drained-zones
+remote-build-execution instances set-feature-policy
+remote-build-execution worker-pools create
+remote-build-execution worker-pools delete
+remote-build-execution worker-pools update
+scc iac-validation-reports create
+scc posture-deployments create
+scc posture-deployments delete
+scc posture-deployments update
+scc posture-predictions create
+scc postures create
+scc postures delete
+scc postures extract
+scc postures update
+service-extensions authz-extensions delete
+service-extensions authz-extensions import
+service-extensions cdn-edge-extensions delete
+service-extensions cdn-edge-extensions import
+service-extensions extension-bindings create
+service-extensions extension-bindings delete
+service-extensions extension-bindings import
+service-extensions extension-bindings update
+service-extensions lb-edge-extensions delete
+service-extensions lb-edge-extensions import
+service-extensions lb-observability-extensions delete
+service-extensions lb-observability-extensions import
+service-extensions lb-route-extensions delete
+service-extensions lb-route-extensions import
+service-extensions lb-tcp-extensions delete
+service-extensions lb-tcp-extensions import
+service-extensions lb-traffic-extensions delete
+service-extensions lb-traffic-extensions import
+service-extensions producer-extensions create
+service-extensions producer-extensions delete
+service-extensions swp-security-extensions delete
+service-extensions swp-security-extensions import
+service-extensions wasm-actions delete
+service-extensions wasm-plugin-versions create
+service-extensions wasm-plugin-versions delete
+service-extensions wasm-plugins delete
+software-delivery-trust attestations create
+software-delivery-trust operations wait
+software-delivery-trust policies create
+software-delivery-trust policies delete
+software-delivery-trust policies update
+software-delivery-trust policy-bindings create
+software-delivery-trust policy-bindings delete
+sql workload-captures start
+sql workload-captures start-replay
+sql workload-captures stop
+sql workload-captures stop-replay
+telemetry fleets rollouts create
+telemetry policy-sets delete
+vector-search collections create
+vector-search collections delete
+vector-search collections export-data-objects
+vector-search collections import-data-objects
+vector-search collections indexes create
+vector-search collections indexes delete
+vector-search collections update
+vector-search operations wait
+workflows delete
+workspace-key-access configs create
+workspace-key-access configs delete
+workspace-key-access configs update
+workspace-key-access endpoints create
+workspace-key-access endpoints disable
+workspace-key-access endpoints enable
+workspace-key-access endpoints update
+workspace-key-access operations wait
+workstations clusters create
+workstations clusters delete
+workstations clusters update
+workstations configs delete
+workstations create
+workstations delete
+zone-management identity-providers create
+zone-management identity-providers delete
+zone-management projects enable
+zone-management service-accounts create
+zone-management service-accounts delete
+zone-management services enable

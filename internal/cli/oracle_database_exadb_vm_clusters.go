@@ -36,25 +36,7 @@ func (s *oracleDatabaseCmds) oracleExaVmName(id string) (string, error) {
 }
 
 func (s *oracleDatabaseCmds) runOracleExaVmCreate(cmd *cobra.Command, args []string) error {
-	parent, err := s.odbLocationParent(s.flagOdbExaVmLocation)
-	if err != nil {
-		return err
-	}
-	body := &oracledatabase.ExadbVmCluster{}
-	if err := loadYAMLOrJSONInto(s.flagOdbExaVmConfigFile, body); err != nil {
-		return err
-	}
-	ctx := cmd.Context()
-	svc, err := s.inv.clients().OracleDatabase(ctx)
-	if err != nil {
-		return err
-	}
-	op, err := svc.Projects.Locations.ExadbVmClusters.Create(parent, body).ExadbVmClusterId(args[0]).Context(ctx).Do()
-	if err != nil {
-		return fmt.Errorf("creating ExaDB VM cluster: %w", err)
-	}
-	fmt.Fprintf(s.inv.stdout, "Create ExaDB VM cluster [%s] initiated (operation: %s).\n", args[0], op.Name)
-	return emitFormattedTo(s.inv.stdout, op, s.flagOdbExaVmFormat)
+	return s.odbRawCreate(cmd, odbRawCreateTargets()["exadb-vm-clusters"], s.flagOdbExaVmLocation, s.flagOdbExaVmConfigFile, s.flagOdbExaVmFormat, args[0], "ExaDB VM cluster")
 }
 
 func (s *oracleDatabaseCmds) runOracleExaVmDelete(cmd *cobra.Command, args []string) error {
@@ -76,56 +58,11 @@ func (s *oracleDatabaseCmds) runOracleExaVmDelete(cmd *cobra.Command, args []str
 }
 
 func (s *oracleDatabaseCmds) runOracleExaVmDescribe(cmd *cobra.Command, args []string) error {
-	name, err := s.oracleExaVmName(args[0])
-	if err != nil {
-		return err
-	}
-	ctx := cmd.Context()
-	svc, err := s.inv.clients().OracleDatabase(ctx)
-	if err != nil {
-		return err
-	}
-	got, err := svc.Projects.Locations.ExadbVmClusters.Get(name).Context(ctx).Do()
-	if err != nil {
-		return fmt.Errorf("describing ExaDB VM cluster: %w", err)
-	}
-	return emitFormattedTo(s.inv.stdout, got, s.flagOdbExaVmFormat)
+	return s.odbRawDescribe(cmd.Context(), odbRawCreateTargets()["exadb-vm-clusters"], s.flagOdbExaVmLocation, args[0], s.flagOdbExaVmFormat)
 }
 
 func (s *oracleDatabaseCmds) runOracleExaVmList(cmd *cobra.Command, args []string) error {
-	parent, err := s.odbLocationParent(s.flagOdbExaVmLocation)
-	if err != nil {
-		return err
-	}
-	ctx := cmd.Context()
-	svc, err := s.inv.clients().OracleDatabase(ctx)
-	if err != nil {
-		return err
-	}
-	var all []*oracledatabase.ExadbVmCluster
-	pageToken := ""
-	for {
-		call := svc.Projects.Locations.ExadbVmClusters.List(parent).Context(ctx)
-		if s.flagOdbExaVmPageSize > 0 {
-			call = call.PageSize(s.flagOdbExaVmPageSize)
-		}
-		if s.flagOdbExaVmFilter != "" {
-			call = call.Filter(s.flagOdbExaVmFilter)
-		}
-		if pageToken != "" {
-			call = call.PageToken(pageToken)
-		}
-		resp, err := call.Do()
-		if err != nil {
-			return fmt.Errorf("listing ExaDB VM clusters: %w", err)
-		}
-		all = append(all, resp.ExadbVmClusters...)
-		if resp.NextPageToken == "" {
-			break
-		}
-		pageToken = resp.NextPageToken
-	}
-	return emitFormattedTo(s.inv.stdout, all, s.flagOdbExaVmFormat)
+	return s.odbRawListTarget(cmd.Context(), odbRawCreateTargets()["exadb-vm-clusters"], s.flagOdbExaVmLocation, s.flagOdbExaVmFilter, s.flagOdbExaVmPageSize, s.flagOdbExaVmFormat)
 }
 
 func (s *oracleDatabaseCmds) runOracleExaVmUpdate(cmd *cobra.Command, args []string) error {

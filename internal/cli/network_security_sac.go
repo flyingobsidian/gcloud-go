@@ -28,7 +28,7 @@ func nsSacWaitOp(ctx context.Context, svc *networksecuritybeta.Service, op *netw
 		op = got
 	}
 	if op.Error != nil {
-		return op, fmt.Errorf("operation %s failed: %s", op.Name, op.Error.Message)
+		return op, newOperationError(op.Error)
 	}
 	return op, nil
 }

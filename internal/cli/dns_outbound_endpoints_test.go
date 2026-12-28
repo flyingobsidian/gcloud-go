@@ -2,6 +2,8 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
+	"net/http"
 	"reflect"
 	"testing"
 
@@ -100,5 +102,26 @@ func TestEmitDNSOEList(t *testing.T) {
 	}
 	if out.Len() != 0 || errOut.String() != "Listed 0 items.\n" {
 		t.Errorf("empty: out=%q err=%q", out.String(), errOut.String())
+	}
+}
+
+// TestDNSOECreateWithoutEndpointIP checks --endpoint-ip is optional and
+// omitted from the request when not given (gcloud-python 591.0.0, #2154).
+func TestDNSOECreateWithoutEndpointIP(t *testing.T) {
+	var gotBody map[string]any
+	inv, _, _ := newFakeAPIInvocation(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodPost {
+			_ = json.NewDecoder(r.Body).Decode(&gotBody)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"name": "op1", "done": true})
+	}))
+	err := runInvocation(inv, "dns", "outbound-endpoints", "create", "ep", "--project=p", "--location=us-central1",
+		"--network=n", "--subnetwork=s", "--async")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := gotBody["endpointIp"]; ok || gotBody["subnetwork"] != "projects/p/regions/us-central1/subnetworks/s" {
+		t.Errorf("create body = %v", gotBody)
 	}
 }

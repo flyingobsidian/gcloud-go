@@ -13,15 +13,9 @@ import (
 func (grp *networkConnectivityCmds) registerNCHubs(root *cobra.Command) {
 	crud := &ncCRUD[networkconnectivity.Hub]{
 		s:     grp,
-		group: "hubs", singular: "hub", collection: "global/hubs",
+		group: "hubs", singular: "hub", collection: "hubs",
 		parentFn: func() (string, error) { return grp.ncGlobalParent() },
-		createFn: func(ctx context.Context, svc *networkconnectivity.Service, parent, id string, body *networkconnectivity.Hub, requestID string) (*networkconnectivity.GoogleLongrunningOperation, error) {
-			c := svc.Projects.Locations.Global.Hubs.Create(parent, body).HubId(id).Context(ctx)
-			if requestID != "" {
-				c = c.RequestId(requestID)
-			}
-			return c.Do()
-		},
+		idParam:  "hubId",
 		deleteFn: func(ctx context.Context, svc *networkconnectivity.Service, name, requestID string) (*networkconnectivity.GoogleLongrunningOperation, error) {
 			c := svc.Projects.Locations.Global.Hubs.Delete(name).Context(ctx)
 			if requestID != "" {
@@ -45,13 +39,6 @@ func (grp *networkConnectivityCmds) registerNCHubs(root *cobra.Command) {
 				return nil, "", err
 			}
 			return r.Hubs, r.NextPageToken, nil
-		},
-		patchFn: func(ctx context.Context, svc *networkconnectivity.Service, name string, body *networkconnectivity.Hub, mask, requestID string) (*networkconnectivity.GoogleLongrunningOperation, error) {
-			c := svc.Projects.Locations.Global.Hubs.Patch(name, body).UpdateMask(mask).Context(ctx)
-			if requestID != "" {
-				c = c.RequestId(requestID)
-			}
-			return c.Do()
 		},
 		nameCol:         func(h *networkconnectivity.Hub) string { return ncBasename(h.Name) },
 		secondaryCol:    func(h *networkconnectivity.Hub) string { return h.State },
@@ -182,13 +169,7 @@ func (grp *networkConnectivityCmds) registerNCSpokes(root *cobra.Command) {
 		s:     grp,
 		group: "spokes", singular: "spoke", collection: "spokes",
 		parentFn: grp.ncProjectParent,
-		createFn: func(ctx context.Context, svc *networkconnectivity.Service, parent, id string, body *networkconnectivity.Spoke, requestID string) (*networkconnectivity.GoogleLongrunningOperation, error) {
-			c := svc.Projects.Locations.Spokes.Create(parent, body).SpokeId(id).Context(ctx)
-			if requestID != "" {
-				c = c.RequestId(requestID)
-			}
-			return c.Do()
-		},
+		idParam:  "spokeId",
 		deleteFn: func(ctx context.Context, svc *networkconnectivity.Service, name, requestID string) (*networkconnectivity.GoogleLongrunningOperation, error) {
 			c := svc.Projects.Locations.Spokes.Delete(name).Context(ctx)
 			if requestID != "" {
@@ -212,13 +193,6 @@ func (grp *networkConnectivityCmds) registerNCSpokes(root *cobra.Command) {
 				return nil, "", err
 			}
 			return r.Spokes, r.NextPageToken, nil
-		},
-		patchFn: func(ctx context.Context, svc *networkconnectivity.Service, name string, body *networkconnectivity.Spoke, mask, requestID string) (*networkconnectivity.GoogleLongrunningOperation, error) {
-			c := svc.Projects.Locations.Spokes.Patch(name, body).UpdateMask(mask).Context(ctx)
-			if requestID != "" {
-				c = c.RequestId(requestID)
-			}
-			return c.Do()
 		},
 		nameCol:         func(s *networkconnectivity.Spoke) string { return ncBasename(s.Name) },
 		secondaryCol:    func(s *networkconnectivity.Spoke) string { return s.State },
